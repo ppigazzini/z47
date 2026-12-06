@@ -11,6 +11,7 @@ const progmem = @import("calc_state_progmem.zig");
 const build_options = @import("calc_state_build_options");
 const calc_state = @import("calc_state.zig");
 const calc_state_restore = @import("calc_state_restore.zig");
+const clampShortIntegerRegistersToWordSize = @import("calc_state_io_flow.zig").clampShortIntegerRegistersToWordSize;
 const state_old_hw: bool = build_options.state_old_hw;
 // OPTION_STRUCTURED_PGM: the running FOR structures are saved with the calculator,
 // so a loop survives a power cycle. A build without the structures has no table.
@@ -39,6 +40,7 @@ const REAL34_SIZE_IN_BYTES: usize = 16;
 const BACKUP_VERSION: u32 = 1023; // C saveRestoreBackup.c:14 (retainedPageFirstItem[], the page each retained-page softmenu reopens on; lastCatalogPosition[] written as hexDump, every catalog; 1021 and 1022 are taken on FIN-12C, 1021 also on units/algebra)
 const INVALID_VARIABLE: i16 = 2199;
 const CM_CONFIRMATION: u8 = 11;
+const CM_MIM: u8 = 12;
 const RM_HALF_EVEN: u8 = 0;
 const RM_HALF_UP: u8 = 1;
 const RM_FLOOR: u8 = 6;
@@ -128,8 +130,7 @@ extern var userAlphaItems: [360]u8;
 extern var lastTemp: [16]u8;
 extern var lastStateFileOpened: [32]u8;
 // c47.c declares these under PC_BUILD only: the firmware has no file chooser.
-// defines.h C47_PATH_MAX, at the 1024 fallback z47 binds every path copy to.
-const C47_PATH_MAX = 1024;
+const C47_PATH_MAX = abi.C47_PATH_MAX;
 extern var lastFolderData: [C47_PATH_MAX]u8;
 extern var lastFolderState: [C47_PATH_MAX]u8;
 extern var lastFolderPrograms: [C47_PATH_MAX]u8;
@@ -261,6 +262,17 @@ extern var xzero: [4]u8;
 extern var yzero: [4]u8;
 extern var regStatsXY: [2]u8;
 extern var matrixIndex: [2]u8;
+// openMatrixMIMPointer (any34Matrix_t): the matrix header and the element pointer,
+// bound at the byte view this owner dumps and rebuilds, as its other pool pointers.
+const OpenMatrixMIM = extern struct {
+    header: [4]u8 align(4),
+    matrixElements: [*c]u8,
+};
+comptime {
+    std.debug.assert(@sizeOf(OpenMatrixMIM) == @sizeOf(abi.Any34Matrix));
+    std.debug.assert(@offsetOf(OpenMatrixMIM, "matrixElements") == @offsetOf(abi.Real34Matrix, "matrixElements"));
+}
+extern var openMatrixMIMPointer: OpenMatrixMIM;
 extern var shadowI: [2]u8;
 extern var shadowJ: [2]u8;
 extern var currentViewRegister: [2]u8;
@@ -643,6 +655,12 @@ pub fn saveCalc() void {
     sv(std.mem.asBytes(&yzero[0]), 4, "yzero", "uint32");
     sv(std.mem.asBytes(&regStatsXY[0]), 2, "regStatsXY", "int16");
     sv(std.mem.asBytes(&matrixIndex[0]), 2, "matrixIndex", "uint16");
+    sv(std.mem.asBytes(&openMatrixMIMPointer.header), 4, "openMatrixMIMHeader", "hexDump");
+    {
+        // the open matrix stays allocated in the saved ram, as it stays in RAM on the calculator
+        var v: u32 = c47ptr(if (calcMode == CM_MIM) openMatrixMIMPointer.matrixElements else null);
+        sv(std.mem.asBytes(&v), 4, "openMatrixMIMElements", "c47Ptr");
+    }
     sv(std.mem.asBytes(&shadowI[0]), 2, "shadowI", "int16");
     sv(std.mem.asBytes(&shadowJ[0]), 2, "shadowJ", "int16");
     sv(std.mem.asBytes(&currentViewRegister[0]), 2, "currentViewRegister", "uint16");
@@ -1277,6 +1295,13 @@ pub fn restoreCalc() void {
         rv(std.mem.asBytes(&lastFolderState[0]), C47_PATH_MAX, "lastFolderState", "hexDump");
         rv(std.mem.asBytes(&lastFolderPrograms[0]), C47_PATH_MAX, "lastFolderPrograms", "hexDump");
     }
+    // The hexDump restore adds no NUL: a backup.cfg written by hand, or for the folders by a build with a longer C47_PATH_MAX, can fill these to the end.
+    lastStateFileOpened[lastStateFileOpened.len - 1] = 0;
+    if (comptime !is_dmcp_build) {
+        lastFolderData[C47_PATH_MAX - 1] = 0;
+        lastFolderState[C47_PATH_MAX - 1] = 0;
+        lastFolderPrograms[C47_PATH_MAX - 1] = 0;
+    }
     rv(std.mem.asBytes(&lastI[0]), 2, "lastI", "int16");
     rv(std.mem.asBytes(&lastJ[0]), 2, "lastJ", "int16");
     rv(std.mem.asBytes(&lastFunc[0]), 2, "lastFunc", "int16");
@@ -1365,6 +1390,7 @@ pub fn restoreCalc() void {
     rv(std.mem.asBytes(&imaginaryMantissaSignLocation[0]), 2, "imaginaryMantissaSignLocation", "int16");
     rv(std.mem.asBytes(&lineTWidth[0]), 2, "lineTWidth", "int16");
     rv(std.mem.asBytes(&lastIntegerBase[0]), 4, "lastIntegerBase", "uint32");
+    std.mem.writeInt(u32, &lastIntegerBase, abi.config_bounds.boundLastIntegerBase(std.mem.readInt(u32, &lastIntegerBase, .native)), .native);
     rv(std.mem.asBytes(&c47MemInBlocks[0]), 8, "c47MemInBlocks", "uint64");
     rv(std.mem.asBytes(&gmpMemInBytes[0]), 8, "gmpMemInBytes", "uint64");
     rv(std.mem.asBytes(&catalog[0]), 2, "catalog", "int16");
@@ -1435,6 +1461,9 @@ pub fn restoreCalc() void {
     rv(std.mem.asBytes(&yzero[0]), 4, "yzero", "uint32");
     rv(std.mem.asBytes(&regStatsXY[0]), 2, "regStatsXY", "int16");
     rv(std.mem.asBytes(&matrixIndex[0]), 2, "matrixIndex", "uint16");
+    rv(std.mem.asBytes(&openMatrixMIMPointer.header), 4, "openMatrixMIMHeader", "hexDump");
+    var mimElementsInThePool = true;
+    openMatrixMIMPointer.matrixElements = restoredPoolPointer(null, "openMatrixMIMElements", null, &mimElementsInThePool); // NULL opens the matrix from its register again
     rv(std.mem.asBytes(&shadowI[0]), 2, "shadowI", "int16");
     rv(std.mem.asBytes(&shadowJ[0]), 2, "shadowJ", "int16");
     rv(std.mem.asBytes(&currentViewRegister[0]), 2, "currentViewRegister", "uint16");
@@ -1503,6 +1532,8 @@ pub fn restoreCalc() void {
     grpGroupingHexBinDefault();
     rv(std.mem.asBytes(&firstDayOfWeek[0]), 1, "firstDayOfWeek", "uint8");
     rv(std.mem.asBytes(&firstWeekOfYearDay[0]), 1, "firstWeekOfYearDay", "uint8");
+    firstDayOfWeek[0] = abi.config_bounds.boundWeekday(firstDayOfWeek[0], 1);
+    firstWeekOfYearDay[0] = abi.config_bounds.boundWeekday(firstWeekOfYearDay[0], 4);
     rv(std.mem.asBytes(&dispBase[0]), 1, "dispBase", "uint8");
     rv(std.mem.asBytes(&printerState.print_on), @sizeOf(@TypeOf(printerState.print_on)), "printerState.print_on", "bool");
     rv(std.mem.asBytes(&printerState.printer_model), @sizeOf(@TypeOf(printerState.printer_model)), "printerState.printer_model", "uint8");
@@ -1551,6 +1582,10 @@ pub fn restoreCalc() void {
         setSystemFlag(FLAG_IRFRAC);
     }
     backupFreeParams();
+
+    // The backup restores raw register bytes, so a file written by an older build can carry values wider than the word size, and a short
+    // integer of a base outside 2 to 16. The mask and sign bit were restored above; clamp every short-integer register to the word size.
+    clampShortIntegerRegistersToWordSize();
 
     // Zeros occur in older cfg files; both are 1 based, so they are repaired here rather than through a version check.
     if (rdU16(&currentLocalStepNumber[0]) == 0) {

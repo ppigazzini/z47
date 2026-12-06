@@ -369,7 +369,8 @@ static void _prtScheduleUpdate(bool scroll) {
 //
 //  Decode one byte of the HP 82240 byte stream
 //
-void printerWindowByte(uint8_t c) {
+static void _prtByte(void *byte) {
+  const uint8_t c = (uint8_t)GPOINTER_TO_UINT(byte);
   _prtInit();
 
   if(prtEsc) {
@@ -424,6 +425,14 @@ void printerWindowByte(uint8_t c) {
   }
 
   _prtScheduleUpdate(false);
+}
+
+
+//
+//  The window and its bitmap are GTK's, so a byte from the calculator thread is decoded on the GTK thread
+//
+void printerWindowByte(uint8_t c) {
+  guiRunSync(_prtByte, GUINT_TO_POINTER(c));
 }
 
 //
@@ -679,10 +688,6 @@ static void _prtCreateWindow(void) {
   g_signal_connect(prtWindow, "delete-event", G_CALLBACK(_prtHide), NULL);
   g_signal_connect(prtWindow, "key-press-event", G_CALLBACK(_prtKeyPressed), NULL);
   g_signal_connect(prtWindow, "configure-event", G_CALLBACK(_prtConfigure), NULL);
-  g_signal_connect(prtWindow, "configure-event", G_CALLBACK(onUIActivity), NULL);  // the guard the calculator window has against a main loop run while Windows moves or resizes it
-  g_signal_connect(prtWindow, "button-press-event", G_CALLBACK(onUIActivity), NULL);
-  g_signal_connect(prtWindow, "focus-in-event", G_CALLBACK(onUIActivity), NULL);
-  g_signal_connect(prtWindow, "focus-out-event", G_CALLBACK(onUIActivity), NULL);
 
   box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_container_add(GTK_CONTAINER(prtWindow), box);

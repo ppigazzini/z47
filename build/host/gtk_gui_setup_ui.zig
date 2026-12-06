@@ -3,10 +3,11 @@
 // (PC_BUILD / SIMULATOR_ON_SCREEN_KEYBOARD == 1). Builds the GTK on-screen
 // keyboard: creates the ~260 button/label widgets, sets their tooltips/sizes/
 // signal handlers and lays them out with gtk_fixed. The widget globals remain
-// C-defined in gtkGui.c; this Zig code assigns them through extern var.
-// check_all_btn_widgets_for_consistency stays in C and is called via extern.
+// C-defined in gtkGui.c; this Zig code assigns them through extern var. A key
+// press or release on a widget goes to the key buffer, through the event owner.
 
 const display = @import("gtk_gui_display.zig");
+const events = @import("gtk_gui_events.zig");
 const g_signal_connect_data = @import("gtk_gui_host_decls.zig").g_signal_connect_data;
 const CSSFILE = "res/c47_pre.css";
 const SCREEN_WIDTH = 400;
@@ -398,10 +399,7 @@ extern fn gtk_label_get_text(label: ?*anyopaque) [*c]const u8;
 extern fn gtk_label_get_label(label: ?*anyopaque) [*c]const u8;
 extern fn z47_check_utf_string(widget_name: [*c]const u8, what: [*c]const u8, s: [*c]const u8) bool;
 extern fn z47_setupUI_preamble() void;
-extern fn z47_btnFnPressed_wrapper(a: ?*anyopaque, b: ?*anyopaque, c: ?*anyopaque) c_int;
-extern fn z47_btnFnReleased_wrapper(a: ?*anyopaque, b: ?*anyopaque, c: ?*anyopaque) c_int;
-extern fn z47_btnPressed_signal(a: ?*anyopaque, b: ?*anyopaque, c: ?*anyopaque) c_int;
-extern fn z47_btnReleased_signal(a: ?*anyopaque, b: ?*anyopaque, c: ?*anyopaque) c_int;
+extern var headlessMode: bool;
 
 fn isR47FAM() bool {
     return calcModel == USER_R47f_g or calcModel == USER_R47bk_fg or
@@ -412,7 +410,7 @@ fn sig(w: ?*anyopaque, ev: [*:0]const u8, cb: ?*const anyopaque, data: [*:0]cons
     _ = g_signal_connect_data(w, ev, cb, data, null, 0);
 }
 
-// Connected ahead of btnPressed / btnReleased, so the key is marked held before
+// Connected ahead of guiKeyPressed / guiKeyReleased, so the key is marked held before
 // the press rebuilds the keyboard.
 fn holdArrowKey(w: ?*anyopaque, ev: [*:0]const u8) void {
     _ = g_signal_connect_data(w, ev, &display.arrowKeyHoldTrack, null, null, 0);
@@ -475,18 +473,18 @@ pub fn setupUI() void {
     gtk_widget_set_name(btn14, "calcKey");
     gtk_widget_set_name(btn15, "calcKey");
     gtk_widget_set_name(btn16, "calcKey");
-    sig(btn11, "button-press-event", &z47_btnFnPressed_wrapper, "1");
-    sig(btn12, "button-press-event", &z47_btnFnPressed_wrapper, "2");
-    sig(btn13, "button-press-event", &z47_btnFnPressed_wrapper, "3");
-    sig(btn14, "button-press-event", &z47_btnFnPressed_wrapper, "4");
-    sig(btn15, "button-press-event", &z47_btnFnPressed_wrapper, "5");
-    sig(btn16, "button-press-event", &z47_btnFnPressed_wrapper, "6");
-    sig(btn11, "button-release-event", &z47_btnFnReleased_wrapper, "1");
-    sig(btn12, "button-release-event", &z47_btnFnReleased_wrapper, "2");
-    sig(btn13, "button-release-event", &z47_btnFnReleased_wrapper, "3");
-    sig(btn14, "button-release-event", &z47_btnFnReleased_wrapper, "4");
-    sig(btn15, "button-release-event", &z47_btnFnReleased_wrapper, "5");
-    sig(btn16, "button-release-event", &z47_btnFnReleased_wrapper, "6");
+    sig(btn11, "button-press-event", &events.guiKeyPressed, "1");
+    sig(btn12, "button-press-event", &events.guiKeyPressed, "2");
+    sig(btn13, "button-press-event", &events.guiKeyPressed, "3");
+    sig(btn14, "button-press-event", &events.guiKeyPressed, "4");
+    sig(btn15, "button-press-event", &events.guiKeyPressed, "5");
+    sig(btn16, "button-press-event", &events.guiKeyPressed, "6");
+    sig(btn11, "button-release-event", &events.guiKeyReleased, "1");
+    sig(btn12, "button-release-event", &events.guiKeyReleased, "2");
+    sig(btn13, "button-release-event", &events.guiKeyReleased, "3");
+    sig(btn14, "button-release-event", &events.guiKeyReleased, "4");
+    sig(btn15, "button-release-event", &events.guiKeyReleased, "5");
+    sig(btn16, "button-release-event", &events.guiKeyReleased, "6");
     gtk_widget_set_focus_on_click(btn11, 0);
     gtk_widget_set_focus_on_click(btn12, 0);
     gtk_widget_set_focus_on_click(btn13, 0);
@@ -584,30 +582,30 @@ pub fn setupUI() void {
     gtk_widget_set_size_request(btn24A, KEY_WIDTH_1, 0);
     gtk_widget_set_size_request(btn25A, KEY_WIDTH_1, 0);
     gtk_widget_set_size_request(btn26A, KEY_WIDTH_1, 0);
-    sig(btn21, "button-press-event", &z47_btnPressed_signal, "00");
-    sig(btn22, "button-press-event", &z47_btnPressed_signal, "01");
-    sig(btn23, "button-press-event", &z47_btnPressed_signal, "02");
-    sig(btn24, "button-press-event", &z47_btnPressed_signal, "03");
-    sig(btn25, "button-press-event", &z47_btnPressed_signal, "04");
-    sig(btn26, "button-press-event", &z47_btnPressed_signal, "05");
-    sig(btn21, "button-release-event", &z47_btnReleased_signal, "00");
-    sig(btn22, "button-release-event", &z47_btnReleased_signal, "01");
-    sig(btn23, "button-release-event", &z47_btnReleased_signal, "02");
-    sig(btn24, "button-release-event", &z47_btnReleased_signal, "03");
-    sig(btn25, "button-release-event", &z47_btnReleased_signal, "04");
-    sig(btn26, "button-release-event", &z47_btnReleased_signal, "05");
-    sig(btn21A, "button-press-event", &z47_btnPressed_signal, "00");
-    sig(btn22A, "button-press-event", &z47_btnPressed_signal, "01");
-    sig(btn23A, "button-press-event", &z47_btnPressed_signal, "02");
-    sig(btn24A, "button-press-event", &z47_btnPressed_signal, "03");
-    sig(btn25A, "button-press-event", &z47_btnPressed_signal, "04");
-    sig(btn26A, "button-press-event", &z47_btnPressed_signal, "05");
-    sig(btn21A, "button-release-event", &z47_btnReleased_signal, "00");
-    sig(btn22A, "button-release-event", &z47_btnReleased_signal, "01");
-    sig(btn23A, "button-release-event", &z47_btnReleased_signal, "02");
-    sig(btn24A, "button-release-event", &z47_btnReleased_signal, "03");
-    sig(btn25A, "button-release-event", &z47_btnReleased_signal, "04");
-    sig(btn26A, "button-release-event", &z47_btnReleased_signal, "05");
+    sig(btn21, "button-press-event", &events.guiKeyPressed, "00");
+    sig(btn22, "button-press-event", &events.guiKeyPressed, "01");
+    sig(btn23, "button-press-event", &events.guiKeyPressed, "02");
+    sig(btn24, "button-press-event", &events.guiKeyPressed, "03");
+    sig(btn25, "button-press-event", &events.guiKeyPressed, "04");
+    sig(btn26, "button-press-event", &events.guiKeyPressed, "05");
+    sig(btn21, "button-release-event", &events.guiKeyReleased, "00");
+    sig(btn22, "button-release-event", &events.guiKeyReleased, "01");
+    sig(btn23, "button-release-event", &events.guiKeyReleased, "02");
+    sig(btn24, "button-release-event", &events.guiKeyReleased, "03");
+    sig(btn25, "button-release-event", &events.guiKeyReleased, "04");
+    sig(btn26, "button-release-event", &events.guiKeyReleased, "05");
+    sig(btn21A, "button-press-event", &events.guiKeyPressed, "00");
+    sig(btn22A, "button-press-event", &events.guiKeyPressed, "01");
+    sig(btn23A, "button-press-event", &events.guiKeyPressed, "02");
+    sig(btn24A, "button-press-event", &events.guiKeyPressed, "03");
+    sig(btn25A, "button-press-event", &events.guiKeyPressed, "04");
+    sig(btn26A, "button-press-event", &events.guiKeyPressed, "05");
+    sig(btn21A, "button-release-event", &events.guiKeyReleased, "00");
+    sig(btn22A, "button-release-event", &events.guiKeyReleased, "01");
+    sig(btn23A, "button-release-event", &events.guiKeyReleased, "02");
+    sig(btn24A, "button-release-event", &events.guiKeyReleased, "03");
+    sig(btn25A, "button-release-event", &events.guiKeyReleased, "04");
+    sig(btn26A, "button-release-event", &events.guiKeyReleased, "05");
     gtk_fixed_put(grid, lbl21F, 0, 0);
     gtk_fixed_put(grid, lbl22F, 0, 0);
     gtk_fixed_put(grid, lbl23F, 0, 0);
@@ -740,30 +738,30 @@ pub fn setupUI() void {
     gtk_widget_set_size_request(btn34A, KEY_WIDTH_1, 0);
     gtk_widget_set_size_request(btn35A, KEY_WIDTH_1, 0);
     gtk_widget_set_size_request(btn36A, KEY_WIDTH_1, 0);
-    sig(btn31, "button-press-event", &z47_btnPressed_signal, "06");
-    sig(btn32, "button-press-event", &z47_btnPressed_signal, "07");
-    sig(btn33, "button-press-event", &z47_btnPressed_signal, "08");
-    sig(btn34, "button-press-event", &z47_btnPressed_signal, "09");
-    sig(btn35, "button-press-event", &z47_btnPressed_signal, "10");
-    sig(btn36, "button-press-event", &z47_btnPressed_signal, "11");
-    sig(btn31, "button-release-event", &z47_btnReleased_signal, "06");
-    sig(btn32, "button-release-event", &z47_btnReleased_signal, "07");
-    sig(btn33, "button-release-event", &z47_btnReleased_signal, "08");
-    sig(btn34, "button-release-event", &z47_btnReleased_signal, "09");
-    sig(btn35, "button-release-event", &z47_btnReleased_signal, "10");
-    sig(btn36, "button-release-event", &z47_btnReleased_signal, "11");
-    sig(btn31A, "button-press-event", &z47_btnPressed_signal, "06");
-    sig(btn32A, "button-press-event", &z47_btnPressed_signal, "07");
-    sig(btn33A, "button-press-event", &z47_btnPressed_signal, "08");
-    sig(btn34A, "button-press-event", &z47_btnPressed_signal, "09");
-    sig(btn35A, "button-press-event", &z47_btnPressed_signal, "10");
-    sig(btn36A, "button-press-event", &z47_btnPressed_signal, "11");
-    sig(btn31A, "button-release-event", &z47_btnReleased_signal, "06");
-    sig(btn32A, "button-release-event", &z47_btnReleased_signal, "07");
-    sig(btn33A, "button-release-event", &z47_btnReleased_signal, "08");
-    sig(btn34A, "button-release-event", &z47_btnReleased_signal, "09");
-    sig(btn35A, "button-release-event", &z47_btnReleased_signal, "10");
-    sig(btn36A, "button-release-event", &z47_btnReleased_signal, "11");
+    sig(btn31, "button-press-event", &events.guiKeyPressed, "06");
+    sig(btn32, "button-press-event", &events.guiKeyPressed, "07");
+    sig(btn33, "button-press-event", &events.guiKeyPressed, "08");
+    sig(btn34, "button-press-event", &events.guiKeyPressed, "09");
+    sig(btn35, "button-press-event", &events.guiKeyPressed, "10");
+    sig(btn36, "button-press-event", &events.guiKeyPressed, "11");
+    sig(btn31, "button-release-event", &events.guiKeyReleased, "06");
+    sig(btn32, "button-release-event", &events.guiKeyReleased, "07");
+    sig(btn33, "button-release-event", &events.guiKeyReleased, "08");
+    sig(btn34, "button-release-event", &events.guiKeyReleased, "09");
+    sig(btn35, "button-release-event", &events.guiKeyReleased, "10");
+    sig(btn36, "button-release-event", &events.guiKeyReleased, "11");
+    sig(btn31A, "button-press-event", &events.guiKeyPressed, "06");
+    sig(btn32A, "button-press-event", &events.guiKeyPressed, "07");
+    sig(btn33A, "button-press-event", &events.guiKeyPressed, "08");
+    sig(btn34A, "button-press-event", &events.guiKeyPressed, "09");
+    sig(btn35A, "button-press-event", &events.guiKeyPressed, "10");
+    sig(btn36A, "button-press-event", &events.guiKeyPressed, "11");
+    sig(btn31A, "button-release-event", &events.guiKeyReleased, "06");
+    sig(btn32A, "button-release-event", &events.guiKeyReleased, "07");
+    sig(btn33A, "button-release-event", &events.guiKeyReleased, "08");
+    sig(btn34A, "button-release-event", &events.guiKeyReleased, "09");
+    sig(btn35A, "button-release-event", &events.guiKeyReleased, "10");
+    sig(btn36A, "button-release-event", &events.guiKeyReleased, "11");
     gtk_fixed_put(grid, lbl31F, 0, 0);
     gtk_fixed_put(grid, lbl32F, 0, 0);
     gtk_fixed_put(grid, lbl33F, 0, 0);
@@ -872,22 +870,22 @@ pub fn setupUI() void {
     gtk_widget_set_size_request(btn42A, KEY_WIDTH_1, 0);
     gtk_widget_set_size_request(btn43A, KEY_WIDTH_1, 0);
     gtk_widget_set_size_request(btn44A, KEY_WIDTH_1, 0);
-    sig(btn41, "button-press-event", &z47_btnPressed_signal, "12");
-    sig(btn42, "button-press-event", &z47_btnPressed_signal, "13");
-    sig(btn43, "button-press-event", &z47_btnPressed_signal, "14");
-    sig(btn44, "button-press-event", &z47_btnPressed_signal, "15");
-    sig(btn45, "button-press-event", &z47_btnPressed_signal, "16");
-    sig(btn41, "button-release-event", &z47_btnReleased_signal, "12");
-    sig(btn42, "button-release-event", &z47_btnReleased_signal, "13");
-    sig(btn43, "button-release-event", &z47_btnReleased_signal, "14");
-    sig(btn44, "button-release-event", &z47_btnReleased_signal, "15");
-    sig(btn45, "button-release-event", &z47_btnReleased_signal, "16");
-    sig(btn42A, "button-press-event", &z47_btnPressed_signal, "13");
-    sig(btn43A, "button-press-event", &z47_btnPressed_signal, "14");
-    sig(btn44A, "button-press-event", &z47_btnPressed_signal, "15");
-    sig(btn42A, "button-release-event", &z47_btnReleased_signal, "13");
-    sig(btn43A, "button-release-event", &z47_btnReleased_signal, "14");
-    sig(btn44A, "button-release-event", &z47_btnReleased_signal, "15");
+    sig(btn41, "button-press-event", &events.guiKeyPressed, "12");
+    sig(btn42, "button-press-event", &events.guiKeyPressed, "13");
+    sig(btn43, "button-press-event", &events.guiKeyPressed, "14");
+    sig(btn44, "button-press-event", &events.guiKeyPressed, "15");
+    sig(btn45, "button-press-event", &events.guiKeyPressed, "16");
+    sig(btn41, "button-release-event", &events.guiKeyReleased, "12");
+    sig(btn42, "button-release-event", &events.guiKeyReleased, "13");
+    sig(btn43, "button-release-event", &events.guiKeyReleased, "14");
+    sig(btn44, "button-release-event", &events.guiKeyReleased, "15");
+    sig(btn45, "button-release-event", &events.guiKeyReleased, "16");
+    sig(btn42A, "button-press-event", &events.guiKeyPressed, "13");
+    sig(btn43A, "button-press-event", &events.guiKeyPressed, "14");
+    sig(btn44A, "button-press-event", &events.guiKeyPressed, "15");
+    sig(btn42A, "button-release-event", &events.guiKeyReleased, "13");
+    sig(btn43A, "button-release-event", &events.guiKeyReleased, "14");
+    sig(btn44A, "button-release-event", &events.guiKeyReleased, "15");
     gtk_fixed_put(grid, lbl41F, 0, 0);
     gtk_fixed_put(grid, lbl42F, 0, 0);
     gtk_fixed_put(grid, lbl43F, 0, 0);
@@ -992,27 +990,27 @@ pub fn setupUI() void {
     if (!isR47FAM()) {
         holdArrowKey(btn51, "button-press-event"); // btn51 is the arrow key on C47/DM42 only
     }
-    sig(btn51, "button-press-event", &z47_btnPressed_signal, "17");
-    sig(btn52, "button-press-event", &z47_btnPressed_signal, "18");
-    sig(btn53, "button-press-event", &z47_btnPressed_signal, "19");
-    sig(btn54, "button-press-event", &z47_btnPressed_signal, "20");
-    sig(btn55, "button-press-event", &z47_btnPressed_signal, "21");
+    sig(btn51, "button-press-event", &events.guiKeyPressed, "17");
+    sig(btn52, "button-press-event", &events.guiKeyPressed, "18");
+    sig(btn53, "button-press-event", &events.guiKeyPressed, "19");
+    sig(btn54, "button-press-event", &events.guiKeyPressed, "20");
+    sig(btn55, "button-press-event", &events.guiKeyPressed, "21");
     if (!isR47FAM()) {
         holdArrowKey(btn51, "button-release-event"); // btn51 is the arrow key on C47/DM42 only
     }
-    sig(btn51, "button-release-event", &z47_btnReleased_signal, "17");
-    sig(btn52, "button-release-event", &z47_btnReleased_signal, "18");
-    sig(btn53, "button-release-event", &z47_btnReleased_signal, "19");
-    sig(btn54, "button-release-event", &z47_btnReleased_signal, "20");
-    sig(btn55, "button-release-event", &z47_btnReleased_signal, "21");
-    sig(btn52A, "button-press-event", &z47_btnPressed_signal, "18");
-    sig(btn53A, "button-press-event", &z47_btnPressed_signal, "19");
-    sig(btn54A, "button-press-event", &z47_btnPressed_signal, "20");
-    sig(btn55A, "button-press-event", &z47_btnPressed_signal, "21");
-    sig(btn52A, "button-release-event", &z47_btnReleased_signal, "18");
-    sig(btn53A, "button-release-event", &z47_btnReleased_signal, "19");
-    sig(btn54A, "button-release-event", &z47_btnReleased_signal, "20");
-    sig(btn55A, "button-release-event", &z47_btnReleased_signal, "21");
+    sig(btn51, "button-release-event", &events.guiKeyReleased, "17");
+    sig(btn52, "button-release-event", &events.guiKeyReleased, "18");
+    sig(btn53, "button-release-event", &events.guiKeyReleased, "19");
+    sig(btn54, "button-release-event", &events.guiKeyReleased, "20");
+    sig(btn55, "button-release-event", &events.guiKeyReleased, "21");
+    sig(btn52A, "button-press-event", &events.guiKeyPressed, "18");
+    sig(btn53A, "button-press-event", &events.guiKeyPressed, "19");
+    sig(btn54A, "button-press-event", &events.guiKeyPressed, "20");
+    sig(btn55A, "button-press-event", &events.guiKeyPressed, "21");
+    sig(btn52A, "button-release-event", &events.guiKeyReleased, "18");
+    sig(btn53A, "button-release-event", &events.guiKeyReleased, "19");
+    sig(btn54A, "button-release-event", &events.guiKeyReleased, "20");
+    sig(btn55A, "button-release-event", &events.guiKeyReleased, "21");
     gtk_fixed_put(grid, lbl51F, 0, 0);
     gtk_fixed_put(grid, lbl52F, 0, 0);
     gtk_fixed_put(grid, lbl53F, 0, 0);
@@ -1114,26 +1112,26 @@ pub fn setupUI() void {
     gtk_widget_set_size_request(btn63A, KEY_WIDTH_2, 0);
     gtk_widget_set_size_request(btn64A, KEY_WIDTH_2, 0);
     gtk_widget_set_size_request(btn65A, KEY_WIDTH_2, 0);
-    holdArrowKey(btn61, "button-press-event"); // mark held before btnPressed rebuilds the keyboard
-    sig(btn61, "button-press-event", &z47_btnPressed_signal, "22");
-    sig(btn62, "button-press-event", &z47_btnPressed_signal, "23");
-    sig(btn63, "button-press-event", &z47_btnPressed_signal, "24");
-    sig(btn64, "button-press-event", &z47_btnPressed_signal, "25");
-    sig(btn65, "button-press-event", &z47_btnPressed_signal, "26");
+    holdArrowKey(btn61, "button-press-event"); // mark held before the press rebuilds the keyboard
+    sig(btn61, "button-press-event", &events.guiKeyPressed, "22");
+    sig(btn62, "button-press-event", &events.guiKeyPressed, "23");
+    sig(btn63, "button-press-event", &events.guiKeyPressed, "24");
+    sig(btn64, "button-press-event", &events.guiKeyPressed, "25");
+    sig(btn65, "button-press-event", &events.guiKeyPressed, "26");
     holdArrowKey(btn61, "button-release-event"); // clear held on release
-    sig(btn61, "button-release-event", &z47_btnReleased_signal, "22");
-    sig(btn62, "button-release-event", &z47_btnReleased_signal, "23");
-    sig(btn63, "button-release-event", &z47_btnReleased_signal, "24");
-    sig(btn64, "button-release-event", &z47_btnReleased_signal, "25");
-    sig(btn65, "button-release-event", &z47_btnReleased_signal, "26");
-    sig(btn62A, "button-press-event", &z47_btnPressed_signal, "23");
-    sig(btn63A, "button-press-event", &z47_btnPressed_signal, "24");
-    sig(btn64A, "button-press-event", &z47_btnPressed_signal, "25");
-    sig(btn65A, "button-press-event", &z47_btnPressed_signal, "26");
-    sig(btn62A, "button-release-event", &z47_btnReleased_signal, "23");
-    sig(btn63A, "button-release-event", &z47_btnReleased_signal, "24");
-    sig(btn64A, "button-release-event", &z47_btnReleased_signal, "25");
-    sig(btn65A, "button-release-event", &z47_btnReleased_signal, "26");
+    sig(btn61, "button-release-event", &events.guiKeyReleased, "22");
+    sig(btn62, "button-release-event", &events.guiKeyReleased, "23");
+    sig(btn63, "button-release-event", &events.guiKeyReleased, "24");
+    sig(btn64, "button-release-event", &events.guiKeyReleased, "25");
+    sig(btn65, "button-release-event", &events.guiKeyReleased, "26");
+    sig(btn62A, "button-press-event", &events.guiKeyPressed, "23");
+    sig(btn63A, "button-press-event", &events.guiKeyPressed, "24");
+    sig(btn64A, "button-press-event", &events.guiKeyPressed, "25");
+    sig(btn65A, "button-press-event", &events.guiKeyPressed, "26");
+    sig(btn62A, "button-release-event", &events.guiKeyReleased, "23");
+    sig(btn63A, "button-release-event", &events.guiKeyReleased, "24");
+    sig(btn64A, "button-release-event", &events.guiKeyReleased, "25");
+    sig(btn65A, "button-release-event", &events.guiKeyReleased, "26");
     gtk_fixed_put(grid, lbl61F, 0, 0);
     gtk_fixed_put(grid, lbl62F, 0, 0);
     gtk_fixed_put(grid, lbl63F, 0, 0);
@@ -1238,32 +1236,32 @@ pub fn setupUI() void {
     gtk_widget_set_size_request(btn73A, KEY_WIDTH_2, 0);
     gtk_widget_set_size_request(btn74A, KEY_WIDTH_2, 0);
     gtk_widget_set_size_request(btn75A, KEY_WIDTH_2, 0);
-    sig(btn71, "button-press-event", &z47_btnPressed_signal, "27");
-    sig(btn72, "button-press-event", &z47_btnPressed_signal, "28");
-    sig(btn73, "button-press-event", &z47_btnPressed_signal, "29");
-    sig(btn74, "button-press-event", &z47_btnPressed_signal, "30");
-    sig(btn75, "button-press-event", &z47_btnPressed_signal, "31");
-    sig(btn71, "button-release-event", &z47_btnReleased_signal, "27");
-    sig(btn72, "button-release-event", &z47_btnReleased_signal, "28");
-    sig(btn73, "button-release-event", &z47_btnReleased_signal, "29");
-    sig(btn74, "button-release-event", &z47_btnReleased_signal, "30");
-    sig(btn75, "button-release-event", &z47_btnReleased_signal, "31");
+    sig(btn71, "button-press-event", &events.guiKeyPressed, "27");
+    sig(btn72, "button-press-event", &events.guiKeyPressed, "28");
+    sig(btn73, "button-press-event", &events.guiKeyPressed, "29");
+    sig(btn74, "button-press-event", &events.guiKeyPressed, "30");
+    sig(btn75, "button-press-event", &events.guiKeyPressed, "31");
+    sig(btn71, "button-release-event", &events.guiKeyReleased, "27");
+    sig(btn72, "button-release-event", &events.guiKeyReleased, "28");
+    sig(btn73, "button-release-event", &events.guiKeyReleased, "29");
+    sig(btn74, "button-release-event", &events.guiKeyReleased, "30");
+    sig(btn75, "button-release-event", &events.guiKeyReleased, "31");
     if (isR47FAM()) {
         holdArrowKey(btn71A, "button-press-event"); // btn71A is the AIM arrow key on R47 only
     }
-    sig(btn71A, "button-press-event", &z47_btnPressed_signal, "27");
-    sig(btn72A, "button-press-event", &z47_btnPressed_signal, "28");
-    sig(btn73A, "button-press-event", &z47_btnPressed_signal, "29");
-    sig(btn74A, "button-press-event", &z47_btnPressed_signal, "30");
-    sig(btn75A, "button-press-event", &z47_btnPressed_signal, "31");
+    sig(btn71A, "button-press-event", &events.guiKeyPressed, "27");
+    sig(btn72A, "button-press-event", &events.guiKeyPressed, "28");
+    sig(btn73A, "button-press-event", &events.guiKeyPressed, "29");
+    sig(btn74A, "button-press-event", &events.guiKeyPressed, "30");
+    sig(btn75A, "button-press-event", &events.guiKeyPressed, "31");
     if (isR47FAM()) {
         holdArrowKey(btn71A, "button-release-event"); // btn71A is the AIM arrow key on R47 only
     }
-    sig(btn71A, "button-release-event", &z47_btnReleased_signal, "27");
-    sig(btn72A, "button-release-event", &z47_btnReleased_signal, "28");
-    sig(btn73A, "button-release-event", &z47_btnReleased_signal, "29");
-    sig(btn74A, "button-release-event", &z47_btnReleased_signal, "30");
-    sig(btn75A, "button-release-event", &z47_btnReleased_signal, "31");
+    sig(btn71A, "button-release-event", &events.guiKeyReleased, "27");
+    sig(btn72A, "button-release-event", &events.guiKeyReleased, "28");
+    sig(btn73A, "button-release-event", &events.guiKeyReleased, "29");
+    sig(btn74A, "button-release-event", &events.guiKeyReleased, "30");
+    sig(btn75A, "button-release-event", &events.guiKeyReleased, "31");
     gtk_fixed_put(grid, lbl71F, 0, 0);
     gtk_fixed_put(grid, lbl72F, 0, 0);
     gtk_fixed_put(grid, lbl73F, 0, 0);
@@ -1365,24 +1363,24 @@ pub fn setupUI() void {
     gtk_widget_set_size_request(btn83A, KEY_WIDTH_2, 0);
     gtk_widget_set_size_request(btn84A, KEY_WIDTH_2, 0);
     gtk_widget_set_size_request(btn85A, KEY_WIDTH_2, 0);
-    sig(btn81, "button-press-event", &z47_btnPressed_signal, "32");
-    sig(btn82, "button-press-event", &z47_btnPressed_signal, "33");
-    sig(btn83, "button-press-event", &z47_btnPressed_signal, "34");
-    sig(btn84, "button-press-event", &z47_btnPressed_signal, "35");
-    sig(btn85, "button-press-event", &z47_btnPressed_signal, "36");
-    sig(btn81, "button-release-event", &z47_btnReleased_signal, "32");
-    sig(btn82, "button-release-event", &z47_btnReleased_signal, "33");
-    sig(btn83, "button-release-event", &z47_btnReleased_signal, "34");
-    sig(btn84, "button-release-event", &z47_btnReleased_signal, "35");
-    sig(btn85, "button-release-event", &z47_btnReleased_signal, "36");
-    sig(btn82A, "button-press-event", &z47_btnPressed_signal, "33");
-    sig(btn83A, "button-press-event", &z47_btnPressed_signal, "34");
-    sig(btn84A, "button-press-event", &z47_btnPressed_signal, "35");
-    sig(btn85A, "button-press-event", &z47_btnPressed_signal, "36");
-    sig(btn82A, "button-release-event", &z47_btnReleased_signal, "33");
-    sig(btn83A, "button-release-event", &z47_btnReleased_signal, "34");
-    sig(btn84A, "button-release-event", &z47_btnReleased_signal, "35");
-    sig(btn85A, "button-release-event", &z47_btnReleased_signal, "36");
+    sig(btn81, "button-press-event", &events.guiKeyPressed, "32");
+    sig(btn82, "button-press-event", &events.guiKeyPressed, "33");
+    sig(btn83, "button-press-event", &events.guiKeyPressed, "34");
+    sig(btn84, "button-press-event", &events.guiKeyPressed, "35");
+    sig(btn85, "button-press-event", &events.guiKeyPressed, "36");
+    sig(btn81, "button-release-event", &events.guiKeyReleased, "32");
+    sig(btn82, "button-release-event", &events.guiKeyReleased, "33");
+    sig(btn83, "button-release-event", &events.guiKeyReleased, "34");
+    sig(btn84, "button-release-event", &events.guiKeyReleased, "35");
+    sig(btn85, "button-release-event", &events.guiKeyReleased, "36");
+    sig(btn82A, "button-press-event", &events.guiKeyPressed, "33");
+    sig(btn83A, "button-press-event", &events.guiKeyPressed, "34");
+    sig(btn84A, "button-press-event", &events.guiKeyPressed, "35");
+    sig(btn85A, "button-press-event", &events.guiKeyPressed, "36");
+    sig(btn82A, "button-release-event", &events.guiKeyReleased, "33");
+    sig(btn83A, "button-release-event", &events.guiKeyReleased, "34");
+    sig(btn84A, "button-release-event", &events.guiKeyReleased, "35");
+    sig(btn85A, "button-release-event", &events.guiKeyReleased, "36");
     gtk_fixed_put(grid, lbl81F, 0, 0);
     gtk_fixed_put(grid, lbl82F, 0, 0);
     gtk_fixed_put(grid, lbl83F, 0, 0);
@@ -1423,12 +1421,13 @@ pub fn setupUI() void {
     gtk_fixed_put(grid, lbl85L, xPos + KEY_WIDTH_2 + X_OFFSET_LETTER, yPos + Y_OFFSET_LETTER);
     gtk_fixed_put(grid, btn85A, xPos, yPos);
 
-    gtk_widget_show_all(frmCalc);
+    if (!headlessMode) {
+        gtk_widget_show_all(frmCalc);
+        checkAllBtnWidgetsForConsistency();
+    }
 
     lcd_buffer = malloc(SCREEN_HEIGHT * (SCREEN_WIDTH / 8 + 2) + 2) + 2;
     lcd_clear_buf();
-
-    checkAllBtnWidgetsForConsistency();
 }
 
 fn checkWidget(widget: ?*anyopaque, name: [*:0]const u8) void {

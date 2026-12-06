@@ -41,7 +41,7 @@ const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
 pub const is_dmcp_build = dmcp_build;
 const old_hw: bool = frontier_build_options.old_hw;
-const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+pub const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 
 // OPTION_IR_PRINTING: on for host and dmcp5, and per package on the DM42.
 pub const ir_printing: bool = frontier_build_options.ir_printing;
@@ -330,7 +330,6 @@ extern var printerState: printerState_t;
 extern var lastFunc: i16;
 extern var printerColumn: u16;
 extern var printerIconEnabled: bool_t;
-extern var printerIconRefresh: bool_t;
 extern var tmpString: [*c]u8;
 extern var errorMessage: [*c]u8;
 extern var aimBuffer: [*c]u8;
@@ -555,12 +554,11 @@ fn currentNumberOfLocalRegisters() u8 {
 inline fn cMax(comptime T: type, a: T, b: T) T {
     return if (a > b) a else b;
 }
-// The `#if defined(PC_BUILD)` console hints. Upstream's testSuite is a PC_BUILD,
-// so these print there too, unlike the EXTRA_INFO_ON_CALC_ERROR ones; the
-// `moreInfoOnError` symbol is the no-op stub wherever EXTRA_INFO is off, so they
-// go to the popup body directly, as in the sibling print owners.
-fn pcBuildHint(where: [*:0]const u8, hint1: ?[*:0]const u8, hint2: ?[*:0]const u8, hint3: ?[*:0]const u8) void {
-    if (comptime !dmcp_build) {
+// The EXTRA_INFO_ON_CALC_ERROR console hints of print.c. They go to the popup
+// body directly, as in the sibling print owners, and the errorMessage and
+// tmpString formatting that builds them sits under the same test.
+fn extraInfoHint(where: [*:0]const u8, hint1: ?[*:0]const u8, hint2: ?[*:0]const u8, hint3: ?[*:0]const u8) void {
+    if (comptime extra_info) {
         frontier_error.moreInfoOnErrorImpl(where, hint1, hint2, hint3);
     }
 }
@@ -596,20 +594,6 @@ pub fn beep(frequence: u32, length: u32) void {
     rom.start_buzzer_freq(frequence * 1000);
     rom.sys_delay(length);
     rom.stop_buzzer();
-}
-
-// key handling on DMCP uses the key_pop / key_pop_all ROM macros.
-fn key_pop() c_int {
-    if (comptime dmcp_build) {
-        return rom.key_pop();
-    }
-    return 0;
-}
-fn key_pop_all() void {
-    if (comptime dmcp_build) {
-        // key_pop_all loops key_pop until empty.
-        while (key_pop() != -1) {}
-    }
 }
 
 // ===========================================================================
@@ -746,28 +730,22 @@ fn _exitKeyPressed() bool_t {
         printExitPressed = false;
         return true;
     }
-    if (comptime dmcp_build) {
-        const key: c_int = frontier_addons.C47PopKeyNoBuffer(@intFromBool(!(DISPLAY_WAIT_FOR_RELEASE != 0))) + 1;
-        if (key == 36 or key == 33) { // R/S or EXIT
-            _ = key_pop();
-            clearKeyBuffer();
-            return true;
-        } else {
-            key_pop_all();
-            clearKeyBuffer();
-            return false;
-        }
+    const key: c_int = frontier_addons.C47PopKeyNoBuffer(@intFromBool(!(DISPLAY_WAIT_FOR_RELEASE != 0))) + 1;
+    if (key == 36 or key == 33) { // R/S or EXIT
+        _ = rom.key_pop();
+        clearKeyBuffer();
+        return true;
     } else {
-        return currentKeyCode == 32; // EXIT1 / EXIT key
+        rom.key_pop_all();
+        clearKeyBuffer();
+        return false;
     }
 }
 
 fn setPrinterSBI(status: bool_t) void {
     printerIconEnabled = status;
     setSystemFlagChanged(SETTING_PRINTERICON);
-    printerIconRefresh = true; // the GTK simulator does not wait for a painted frame for the print annunciator, which changes twice per printed line
     frontier_status_bar.refreshStatusBar();
-    printerIconRefresh = false;
 }
 const SETTING_PRINTERICON: i32 = 134; // defines.h:935 0x86 (was 130; status bar reads 134)
 
@@ -1412,9 +1390,9 @@ fn cmdPrintImpl(arg: u16, op: printArgument_t) void {
     if (!getSystemFlag(FLAG_PRTACT)) {
         if (getSystemFlag(@bitCast(FLAG_PRTEN)) or ((programRunStop != PGM_RUNNING) and (programRunStop != PGM_SINGLE_STEP))) {
             frontier_error.displayCalcErrorMessage(ERROR_PRINTING_DISABLED, ERR_REGISTER_LINE);
-            if (comptime !dmcp_build) {
+            if (comptime extra_info) {
                 abi.fmtBufZ(errorMessage[0..512], "Printing is disabled", .{});
-                pcBuildHint("In function cmdPrint:", errorMessage, null, null);
+                extraInfoHint("In function cmdPrint:", errorMessage, null, null);
             }
         }
         return;
@@ -1556,10 +1534,10 @@ fn _getUnicodeValue(regist: calcRegister_t) u16 {
         int32ToReal34(0x8000, &maxValue34);
         if (real34CompareLessThan(reg34(regist), const34_0()) or real34CompareLessEqual(&maxValue34, reg34(regist))) {
             frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
-            if (comptime !dmcp_build) {
+            if (comptime extra_info) {
                 _ = real34ToString(reg34(regist), errorMessage);
                 abi.fmtBufZ(tmpString[0..2560], "x {d} = {s}:", .{ @as(i32, regist), std.mem.span(@as([*:0]const u8, errorMessage)) });
-                pcBuildHint("In function _getPositionFromRegister:", tmpString, "this value is negative or too big!", null);
+                extraInfoHint("In function _getPositionFromRegister:", tmpString, "this value is negative or too big!", null);
             }
             return @bitCast(@as(i16, -1));
         }
@@ -1569,10 +1547,10 @@ fn _getUnicodeValue(regist: calcRegister_t) u16 {
         frontier_register_value_conversions.convertLongIntegerRegisterToLongInteger(regist, &lgInt[0]);
         if (longIntegerCompareUInt(&lgInt[0], 0) < 0 or longIntegerCompareUInt(&lgInt[0], 0x8000) >= 0) {
             frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
-            if (comptime !dmcp_build) {
+            if (comptime extra_info) {
                 longIntegerToAllocatedString(&lgInt[0], errorMessage, @intCast(ERROR_MESSAGE_LENGTH));
                 abi.fmtBufZ(tmpString[0..2560], "register {d} = {s}:", .{ @as(i32, regist), std.mem.span(@as([*:0]const u8, errorMessage)) });
-                pcBuildHint("In function _getPositionFromRegister:", tmpString, "this value is negative or too big!", null);
+                extraInfoHint("In function _getPositionFromRegister:", tmpString, "this value is negative or too big!", null);
             }
             longIntegerFree(&lgInt[0]);
             return @bitCast(@as(i16, -1));
@@ -1587,9 +1565,9 @@ fn _getUnicodeValue(regist: calcRegister_t) u16 {
         longIntegerFree(&lgInt[0]);
     } else {
         frontier_error.displayCalcErrorMessage(ERROR_INVALID_DATA_TYPE_FOR_OP, ERR_REGISTER_LINE);
-        if (comptime !dmcp_build) {
+        if (comptime extra_info) {
             abi.fmtBufZ(errorMessage[0..512], "register {d} is {s}:", .{ @as(i32, regist), std.mem.span(frontier_debug.getRegisterDataTypeName(regist, true, false)) });
-            pcBuildHint("In function _getPositionFromRegister:", errorMessage, "not suited for addressing!", null);
+            extraInfoHint("In function _getPositionFromRegister:", errorMessage, "not suited for addressing!", null);
         }
         return @bitCast(@as(i16, -1));
     }

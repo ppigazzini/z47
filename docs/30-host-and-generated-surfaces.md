@@ -56,10 +56,21 @@ then `../build/host/gtk_gui.zig` `filterGtkSources` drops every path listed in
 upstream GTK C file (`c47-gtk.c`, `gtkGui.c`, and the `hal/` set), so no
 first-party GTK C reaches the simulator link; `ls ../upstream/src/c47-gtk/*.c
 ../upstream/src/c47-gtk/hal/*.c` against the manifest shows the two agree. The
-ported main, GUI, HAL, I/O, LCD and HP 82240B print-out window surfaces run entirely from the Zig
+ported main, GUI, HAL, I/O, LCD, key buffer and HP 82240B print-out window surfaces run entirely from the Zig
 objects added by `gtk_gui.addToModule` (`gtk_gui_runtime.zig`,
 `gtk_hal_runtime.zig`, `gtk_io_runtime.zig`, `gtk_lcd_runtime.zig`,
-`gtk_printer_window.zig`, and the wider `gtk_gui_*.zig` set). Upstream's
+`gtk_keys_runtime.zig`, `gtk_calc_thread.zig`, `gtk_printer_window.zig`, and
+the wider `gtk_gui_*.zig` set).
+
+As on the calculator, the simulator runs the core's main loop (`mainLoop` in
+`../src/shell/c47.zig`): GTK keeps the main thread and the calculator code runs
+in a thread of its own. The GTK thread only pushes keys, mouse clicks and PC
+key events into the key buffer `gtk_keys_runtime.zig` keeps; the calculator
+thread pops them, and hands every call that touches a GTK widget (the key
+labels, the clipboard, the file chooser, the print-out window) back to the GTK
+thread through `guiRunSync` in `gtk_calc_thread.zig`, waiting for it to
+finish. A change to the host that calls GTK from core code has to go through
+that call. Upstream's
 `sendByteIR` also sends each printer byte as a UDP datagram to 127.0.0.1:5025;
 the Zig host does not, so `../upstream/tools/printer/printer-udp-monitor.py`
 hears nothing from z47's simulator.

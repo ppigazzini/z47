@@ -120,8 +120,7 @@ pub fn undo() void {
         runtime.restoreSavedSigmaLastXYAndAdd();
     }
 
-    runtime.systemFlags0 = runtime.savedSystemFlags0;
-    runtime.systemFlags1 = runtime.savedSystemFlags1;
+    runtime.restoreSystemFlags(runtime.savedSystemFlags0, runtime.savedSystemFlags1);
 
     var reg = runtime.getStackTop();
     while (true) {

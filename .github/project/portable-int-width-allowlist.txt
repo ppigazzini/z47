@@ -18,3 +18,8 @@
 longInteger2Pow(@as(c_ulong, runtime.shortIntegerWordSize) * 2 - 1, &wd[0]);
 longInteger2Pow(@as(c_ulong, runtime.shortIntegerWordSize) * 2, &wd[0]);
 longInteger2Pow(@as(c_ulong, runtime.shortIntegerWordSize) - 1, &wd[0]);
+
+# sys_delay (simulator HAL): ms_delay is a u32, so the operand is <= 32 bits and
+# the coercion never truncates; the product wraps at gulong's width, as C's
+# (gulong)ms_delay * 1000 does.
+g_usleep(@as(c_ulong, ms_delay) *% 1000);

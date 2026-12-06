@@ -1,0 +1,13 @@
+;*************************************************************
+;** The UTF-8 text of a string and its buffers: one code    **
+;** point of each encoded length, and the label on a user   **
+;** key from a state file. X is 1 when the bytes after the  **
+;** terminator are unchanged and the label has 14 bytes.    **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+Func: fnUtf8EncodeCov
+Out: EC=0 RX=Real:"1"
+
+Func: fnKeyLabelRestoreCov
+Out: EC=0 RX=Real:"1"

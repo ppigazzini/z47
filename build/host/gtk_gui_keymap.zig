@@ -445,7 +445,7 @@ extern var testDeadKeys: bool;
 
 extern fn getSystemFlag(sf: i32) bool;
 extern fn showHideAlphaMode() void;
-extern fn refreshLcd(unused_data: ?*anyopaque) c_int;
+extern fn lcd_refresh() void;
 
 fn getGdkKeyItem(gdkKey: u32) i16 {
     if ((GDK_KEY_Shift_L <= gdkKey and gdkKey <= GDK_KEY_Hyper_R) or
@@ -608,12 +608,12 @@ pub fn keyCodeFromGdkKey(gdk_k: u32) i16 {
                 else => gdkKey,
             };
             showHideAlphaMode();
-            _ = refreshLcd(null);
+            lcd_refresh();
             // falls through to the normal translation (cancelledDeadkey)
         } else {
             deadKey = gdkKey;
             showHideAlphaMode();
-            _ = refreshLcd(null);
+            lcd_refresh();
             return -1;
         }
     }

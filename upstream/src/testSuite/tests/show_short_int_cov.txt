@@ -1,0 +1,10 @@
+;*************************************************************
+;** SHOW of a short integer builds its digits below byte    **
+;** 2400 of tmpString. X is 1 when bytes 2401 to 2559 keep  **
+;** the marker written before SHOW, for every base, except  **
+;** 2520, which SHOW_reset() clears as a line start.        **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+Func: fnShowShortIntCov
+Out: EC=0 RX=Real:"1"

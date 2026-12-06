@@ -346,11 +346,14 @@ static int _clearProgram(void) {
 void fnClP(uint16_t label) {
   uint16_t savedCurrentLocalStepNumber = currentLocalStepNumber;
   uint16_t savedCurrentProgramNumber = currentProgramNumber;
+  bool_t   deletingCurrentProgram = false;
 
   while(currentSubroutineLevel > 0) { // drop subroutine stack before deleting a program
     fnReturn(0);
   }
-  fnReturn(0); // 1 more time to clean local registers
+  if(programRunStop != PGM_RUNNING) {
+    fnReturn(0); // 1 more time to clean local registers
+  }
 
   goToPgmStep(savedCurrentProgramNumber, savedCurrentLocalStepNumber);
 
@@ -363,6 +366,10 @@ void fnClP(uint16_t label) {
   }
   else if(label >= FIRST_LABEL && label <= LAST_LABEL) {
     fnGoto(label);
+    deletingCurrentProgram = (currentProgramNumber == savedCurrentProgramNumber);
+    if((programRunStop == PGM_RUNNING) && deletingCurrentProgram) {
+      savedCurrentLocalStepNumber = 1; // If deleting current program, reset local step number to 1
+    }
     const uint16_t programNumberToDelete = currentProgramNumber;
     const int result = _clearProgram();
     switch(result) {
@@ -392,11 +399,15 @@ void fnClP(uint16_t label) {
     }
   }
   else {
-    displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
+    displayCalcErrorMessage(ERROR_LABEL_NOT_FOUND, ERR_REGISTER_LINE);
     #if (EXTRA_INFO_ON_CALC_ERROR == 1)
       sprintf(errorMessage, "label %" PRIu16 " is not a global label", label);
       moreInfoOnError("In function fnClP:", errorMessage, NULL, NULL);
     #endif // (EXTRA_INFO_ON_CALC_ERROR == 1)
+  }
+  if((programRunStop == PGM_RUNNING) && deletingCurrentProgram) {
+    fnReturn(0); // 1 more time to clean local registers
+    programRunStop = PGM_STOPPED;
   }
 }
 
@@ -1694,17 +1705,8 @@ void insertStepInProgram(const int16_t newFunc) {
         }
 
         case ITM_GTOP: {         // 1482
-          #if !defined(DMCP_BUILD)
-            stringToUtf8(indexOfItems[func].itemCatalogName, (uint8_t *)tmpString);
-            printf("insertStepInProgram: %s\n", tmpString);
-          #endif // !DMCP_BUILD
           break;
         }
-
-        //case ITM_DELP: {          // 1425
-        //  fnClP(NOPARAM);
-        //  break;
-        //}
 
         case ITM_DELPALL: {       // 1426
           fnClPAll(NOT_CONFIRMED);
@@ -1980,7 +1982,6 @@ void addStepInProgram(int16_t func) {
         case VAR_LEST:           // 2546
         case VAR_UY:             // 2547
         case VAR_LY:             // 2548
-        case ITM_DELP:           // 1425
         case ITM_DELPALL:        // 1426
         case ITM_GTOP:           // 1482
         case ITM_KEYG:           // 1498

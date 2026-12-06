@@ -30,6 +30,14 @@ const ITM_M_DIM_GR: u16 = 1739;
 const registerRealElements = abi.registerReal34MatrixElements;
 const registerComplexElements = abi.registerComplex34MatrixElements;
 
+// A matrix register's block count travels to reallocateRegister() in a uint16_t,
+// so a request whose elements and header pass 0xFFFF blocks would reserve only
+// its low 16 bits while the fill writes every element. restoreRegister() makes
+// the same test before it restores a matrix.
+fn exceedsRegisterBlocks(elementBlocks: u64) bool {
+    return elementBlocks + abi.block_math.toBlocks(u64, @sizeOf(abi.MatrixHeader)) > 0xFFFF;
+}
+
 fn zeroElement(comptime T: type, dst: *T) void {
     if (T == real34_t) {
         runtime.real34SetZero(dst);
@@ -102,11 +110,14 @@ pub export fn initMatrixRegister(regist: calcRegister_t, rows: u16, cols: u16, c
     // (The upstream PC_BUILD pre-existing-error console diagnostic is omitted:
     // it only printfs to the developer console and has no calc-state effect.)
     const blocks: u16 = if (complex) runtime.COMPLEX34_SIZE_IN_BLOCKS else runtime.REAL34_SIZE_IN_BLOCKS;
-    const neededSize: u16 = @truncate(@as(u32, rows) * cols * blocks);
+    const neededSize: u64 = @as(u64, rows) * cols * blocks;
+    if (exceedsRegisterBlocks(neededSize)) {
+        return false;
+    }
     _ = runtime.reallocateRegister(
         regist,
         if (complex) runtime.dtComplex34Matrix else runtime.dtReal34Matrix,
-        neededSize,
+        @intCast(neededSize),
         runtime.amNone,
     );
     if (regist == runtime.INVALID_VARIABLE) {
@@ -144,11 +155,15 @@ pub export fn redimMatrixRegister(regist: calcRegister_t, rows: u16, cols: u16, 
         const header0 = runtime.registerMatrixHeader(regist);
         const origRows: u16 = header0.matrixRows;
         const origCols: u16 = header0.matrixColumns;
-        const newSize: u16 = @truncate(@as(u32, rows) * cols * runtime.REAL34_SIZE_IN_BLOCKS);
+        const newSize: u64 = @as(u64, rows) * cols * runtime.REAL34_SIZE_IN_BLOCKS;
+        // The same bound, made before the copy of the matrix below is taken.
+        if (exceedsRegisterBlocks(newSize)) {
+            return false;
+        }
         var newMatrix: runtime.real34Matrix_t = undefined;
         runtime.convertReal34MatrixRegisterToReal34Matrix(regist, &newMatrix);
         if (runtime.lastErrorCode == runtime.ERROR_NONE) {
-            _ = runtime.reallocateRegister(regist, runtime.dtReal34Matrix, newSize, runtime.amNone);
+            _ = runtime.reallocateRegister(regist, runtime.dtReal34Matrix, @intCast(newSize), runtime.amNone);
             if (runtime.lastErrorCode == runtime.ERROR_NONE) {
                 const header = runtime.registerMatrixHeader(regist);
                 header.matrixRows = @truncate(rows);
@@ -176,11 +191,15 @@ pub export fn redimMatrixRegister(regist: calcRegister_t, rows: u16, cols: u16, 
         const header0 = runtime.registerMatrixHeader(regist);
         const origRows: u16 = header0.matrixRows;
         const origCols: u16 = header0.matrixColumns;
-        const newSize: u16 = @truncate(@as(u32, rows) * cols * runtime.COMPLEX34_SIZE_IN_BLOCKS);
+        const newSize: u64 = @as(u64, rows) * cols * runtime.COMPLEX34_SIZE_IN_BLOCKS;
+        // The same bound, made before the copy of the matrix below is taken.
+        if (exceedsRegisterBlocks(newSize)) {
+            return false;
+        }
         var newMatrix: runtime.complex34Matrix_t = undefined;
         runtime.convertComplex34MatrixRegisterToComplex34Matrix(regist, &newMatrix);
         if (runtime.lastErrorCode == runtime.ERROR_NONE) {
-            _ = runtime.reallocateRegister(regist, runtime.dtComplex34Matrix, newSize, runtime.amNone);
+            _ = runtime.reallocateRegister(regist, runtime.dtComplex34Matrix, @intCast(newSize), runtime.amNone);
             if (runtime.lastErrorCode == runtime.ERROR_NONE) {
                 const header = runtime.registerMatrixHeader(regist);
                 header.matrixRows = @truncate(rows);

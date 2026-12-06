@@ -117,7 +117,7 @@ pub fn addSimulator(
     return exe;
 }
 
-// The testSuite HAL (src/testSuite/hal/*: gui/audio/lcd/io/print_ir) is ported
+// The testSuite HAL (src/testSuite/hal/*: gui/audio/lcd/io/keys/print_ir) is ported
 // to build/tests/testsuite_hal.zig. These helpers drop the ported .c
 // shims from the collected testSuite C sources and provide the Zig replacement
 // object, used by the main testSuite here and the oracle mini-suites in
@@ -126,7 +126,7 @@ pub fn addSimulator(
 // Basenames (no extension) of the ported testSuite HAL units. Kept extension-
 // less so the C-dependency auditor (which scans .zig for path-like .c string
 // literals) does not re-flag them as dependencies.
-const ported_testsuite_hal = [_][]const u8{ "print_ir", "gui", "audio", "lcd", "io" };
+const ported_testsuite_hal = [_][]const u8{ "print_ir", "gui", "audio", "lcd", "io", "keys" };
 
 pub fn addTestSuiteHalObject(
     b: *std.Build,
@@ -134,14 +134,21 @@ pub fn addTestSuiteHalObject(
     optimize: std.lang.Optimize,
     name_prefix: []const u8,
 ) *std.Build.Step.Compile {
+    const module = b.createModule(.{
+        .root_source_file = b.path("build/tests/testsuite_hal.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    // C47_PATH_MAX, the width of _ioFileNameOverride.
+    module.addImport("abi", b.createModule(.{
+        .root_source_file = b.path("src/abi/types.zig"),
+        .target = target,
+        .optimize = optimize,
+    }));
     return b.addObject(.{
         .name = b.fmt("{s}-testsuite-hal", .{name_prefix}),
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("build/tests/testsuite_hal.zig"),
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-        }),
+        .root_module = module,
     });
 }
 

@@ -282,6 +282,13 @@ static uint8_t fixtureMode;
 static const char *fixtureBuffer;
 
 static void buildFixture(void) {
+  // fnReset redraws the status bar (Sett -> systemFlagAction ->
+  // reallyClearStatusBar) before it returns to normal mode, and that redraw
+  // writes FLAG_alphaCAP from alphaCase whenever the mode it finds is alpha
+  // input. The two sides of a case follow different handlers, so without this
+  // the flag each side starts from is the previous handler's mode, not the
+  // fixture's.
+  calcMode = CM_NORMAL;
   fnReset(CONFIRMED);
 
   // A non-trivial stack, so a lift or a drop is visible.

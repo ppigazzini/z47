@@ -32,9 +32,9 @@ const std = @import("std");
 // linksection(code_section) (pure-byte -> code_section is correct; gotcha D's
 // pointer-bearing tables do not apply).
 //
-// PLATFORM SPLIT: fnPlotSQ's screen kick is `lcd_refresh()` on DMCP (a ROM
-// function-table entry) vs `frontier_screen.refreshLcd(NULL)` on host (a real
-// linkable symbol). clearScreen(1) in fnStatList is a host/firmware macro ->
+// PLATFORM SPLIT: fnPlotSQ's screen kick is `lcd_refresh()` on both lanes, a ROM
+// function-table entry on DMCP and the HAL's function of the same name on host.
+// clearScreen(1) in fnStatList is a host/firmware macro ->
 // lcd_fill_rect(0,0,SCREEN_WIDTH,240,LCD_SET_VALUE)+frontier_status_bar.forceSBupdate();
 // lcd_fill_rect is a ROM function-table entry on firmware and a real GTK symbol
 // on host.
@@ -320,11 +320,9 @@ extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn sprintf(buf: [*c]u8, fmt: [*:0]const u8, ...) c_int;
 extern fn snprintf(buf: [*c]u8, size: usize, fmt: [*:0]const u8, ...) c_int;
 
-// host-only screen refresh (referenced under !dmcp_build).
-
 // ---------------------------------------------------------------------------
 // DMCP ROM function-table entries on firmware.
-// lcd_refresh:   only under dmcp_build.
+// lcd_refresh:   the HAL's function of the same name on host.
 // lcd_fill_rect: real GTK symbol on host.
 // ---------------------------------------------------------------------------
 const LcdFillRectFn = *const fn (x: u32, y: u32, dx: u32, dy: u32, val: c_int) callconv(.c) void;
@@ -337,9 +335,7 @@ fn lcd_fill_rect(x: u32, y: u32, dx: u32, dy: u32, val: c_int) void {
     }
 }
 pub fn lcd_refresh() void {
-    if (comptime dmcp_build) {
-        rom.lcd_refresh();
-    }
+    rom.lcd_refresh();
 }
 
 // clearScreen(cnt) macro: lcd_fill_rect(0,0,SCREEN_WIDTH,240,LCD_SET_VALUE); frontier_status_bar.forceSBupdate();
@@ -712,15 +708,11 @@ pub export fn fnPlotReset(unusedButMandatoryParameter: u16) callconv(.c) void {
 }
 
 // ===========================================================================
-// fnPlotSQ (DMCP lcd_refresh vs host refreshLcd)
+// fnPlotSQ
 // ===========================================================================
 pub export fn fnPlotSQ(unusedButMandatoryParameter: u16) callconv(.c) void {
     _ = unusedButMandatoryParameter;
-    if (comptime dmcp_build) {
-        lcd_refresh();
-    } else {
-        _ = frontier_screen.refreshLcd(null);
-    }
+    lcd_refresh();
 
     PLOT_AXIS = true;
 

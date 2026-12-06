@@ -2,6 +2,10 @@
 const std = @import("std");
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+// The integer checks push the LCD out before answering, a screen refresh rather
+// than a state refresh, through the DMCP lcd_refresh entry the host HAL also
+// defines.
+const rom = @import("dmcp_rom");
 
 const SpecialKind = enum {
     nan,
@@ -293,7 +297,7 @@ pub fn checkInteger(mode: u16) void {
     } else if (fractional) {
         runtime.setTemporaryInformation(mode == CHECK_INTEGER_FP);
     } else {
-        runtime.refreshScreenNow();
+        rom.lcd_refresh();
         setCheckIntegerResult(mode, value[0]._mp_size != 0 and (value[0]._mp_d[0] & 1) != 0);
     }
 }

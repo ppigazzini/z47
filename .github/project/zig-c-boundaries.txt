@@ -29,6 +29,8 @@ build/host/gtk_io_runtime.zig
 build/host/gtk_io.zig
 build/host/gtk_lcd_runtime.zig
 build/host/gtk_printer_window.zig
+build/host/gtk_keys_runtime.zig
+build/host/gtk_calc_thread.zig
 build/tests/testsuite_hal.zig
 build/tests/testsuite_main.zig
 build/tests/constants/constants_parity.zig
@@ -171,14 +173,13 @@ src/core/analysis/solve_owned.zig
 src/core/analysis/integrate.zig
 src/core/analysis/equation.zig
 src/core/analysis/graph.zig
-src/shell/audio/tone_runtime.zig
+src/shell/audio/tone.zig
 src/core/persist/calc_state_runtime.zig
 src/core/persist/calc_state.zig
 src/core/state/flags.zig
 src/core/state/flags/flags_runtime.zig
+src/core/hal/dmcp_rom.zig
 src/core/input/keyboard_state_runtime.zig
-src/core/input/keyboard_state_dmcp.zig
-src/core/input/keyboard_state_ringbuffer.zig
 src/core/memory/memory_runtime.zig
 src/core/persist/calc_state_io.zig
 src/core/persist/calc_state_io_flow.zig

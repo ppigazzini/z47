@@ -5,16 +5,11 @@ const consts = abi.constants;
 // fnKeyType, fnPutKey, fnEntryQ and the file-static _getKeyArg. This is a
 // faithful, line-by-line port of the C.
 //
-// fnPause and fnKey have fully distinct PC_BUILD and DMCP_BUILD bodies, both
-// reproduced and gated on dmcp_build. On firmware the DMCP-ROM functions
-// (lcd_refresh / wait_for_key_release / key_pop / key_empty / sys_current_ms /
-// sys_delay / sys_sleep / sys_timer_start / sys_timer_disable) are entries of the
-// DMCP ROM function table; on host the equivalent
-// path uses the linkable GTK helpers (g_timeout_add / g_main_context_iteration /
-// g_source_remove / gtk_events_pending / gtk_main_iteration / refreshLcd), only
-// referenced under !dmcp_build. The DMCP status-bit macros (CLR_ST/SET_ST/ST) are
-// modelled over the fixed-address sdb.calc_state word. The PC-only gTime /
-// gRemoveTimer / gTimerId state and the gTimer callback live here on the host.
+// fnPause and fnKey run the same body on every build: lcd_refresh,
+// wait_for_key_release, key_pop, key_empty, sys_current_ms, sys_delay, sys_sleep,
+// sys_timer_start and sys_timer_disable are entries of the DMCP ROM function
+// table on firmware and the HAL's functions on host, and the status-bit macros
+// (CLR_ST/SET_ST/ST) work on the calc_state word each of them keeps.
 // input.c is not reachable from the testSuite; verification is by build/link
 // across every target plus the boundary gates.
 
@@ -59,7 +54,6 @@ const labelList_t = abi.LabelList;
 const PGM_RUNNING: u8 = 1;
 const PGM_WAITING: u8 = 2;
 const PGM_PAUSED: u8 = 3;
-const PGM_KEY_PRESSED_WHILE_PAUSED: u8 = 4;
 
 const TI_TRUE: u8 = 13;
 const TI_FALSE: u8 = 12;
@@ -111,7 +105,6 @@ extern var currentMvarLabel: u16;
 extern var varMenu42: bool;
 extern var temporaryInformation: u8;
 extern var lastKeyCode: u8;
-extern var headlessMode: bool; // c47.c global; in --dumpMenus there is no GTK loop to pump
 extern var lastItem: i16;
 extern var entryStatus: u8;
 extern var screenUpdatingMode: u8;
@@ -128,7 +121,6 @@ const const34_65535 = consts.const34_65535();
 extern fn dmcpResetAutoOff() void;
 extern fn fnTimerStart(nr: u8, param: u16, time: u32) void;
 extern fn setLastKeyCode(key: c_int) void;
-extern fn convertKeyCode(key: c_int) c_int;
 extern fn standardScreenDump() void;
 extern fn resetShiftState() void;
 extern fn resetKeytimers() void;
@@ -158,34 +150,21 @@ extern fn decQuadToUInt32(src: *const real34_t, ctx: *realContext_t, round: c_in
 extern fn real34CompareLessThan(a: *const real34_t, b: *const real34_t) bool_t;
 extern fn real34CompareGreaterEqual(a: *const real34_t, b: *const real34_t) bool_t;
 
-// GTK / glib (host only). Referenced under !dmcp_build.
-const gpointer = ?*anyopaque;
-const GSourceFunc = *const fn (gpointer) callconv(.c) c_int;
-
-extern fn gtk_events_pending() c_int;
-extern fn gtk_main_iteration() c_int;
-extern fn g_source_remove(tag: c_uint) c_int;
-extern fn g_main_context_default() ?*anyopaque;
-extern fn g_main_context_iteration(context: ?*anyopaque, may_block: c_int) c_int;
-extern fn g_timeout_add(interval: c_uint, function: GSourceFunc, data: gpointer) c_uint;
-
 // ---------------------------------------------------------------------------
-// The DMCP ROM function table (firmware only; never referenced on host).
+// The DMCP ROM function table, whose key, sleep, timer and LCD entries bind the
+// HAL on host.
 // ---------------------------------------------------------------------------
 const rom = @import("dmcp_rom");
 
-// DMCP status-bit accessors over the fixed-address sdb.calc_state word.
-fn calcState() *volatile u32 {
-    return &rom.sdb().calc_state;
-}
+// The status-bit macros over the calc_state word.
 fn stSet(bit: u32) void {
-    calcState().* |= bit;
+    rom.SET_ST(bit);
 }
 fn stClr(bit: u32) void {
-    calcState().* &= ~bit;
+    rom.CLR_ST(bit);
 }
 fn stVal(bit: u32) bool {
-    return (calcState().* & bit) != 0;
+    return rom.ST(bit) != 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -216,23 +195,6 @@ fn moreInfoOnErr(where: [*:0]const u8, hint: [*:0]const u8) void {
     }
 }
 
-// ---------------------------------------------------------------------------
-// PC-only gTimer state (input.c file globals under #if PC_BUILD).
-// ---------------------------------------------------------------------------
-pub export var gTime: i32 = 0;
-pub export var gRemoveTimer: bool_t = false;
-pub export var gTimerId: c_uint = 0;
-
-fn gTimer(user_data: gpointer) callconv(.c) c_int {
-    _ = user_data;
-    gTime += 1;
-    if (gRemoveTimer) {
-        return 0; // FALSE
-    } else {
-        return 1; // TRUE
-    }
-}
-
 // ===========================================================================
 // fnInput
 // ===========================================================================
@@ -242,11 +204,7 @@ pub export fn fnInput(regist: u16) callconv(.c) void {
         currentInputVariable = regist;
         frontier_recall.fnRecall(regist);
         frontier_screen.refreshScreen(10);
-        if (comptime dmcp_build) {
-            rom.lcd_refresh();
-        } else {
-            _ = frontier_screen.refreshLcd(null);
-        }
+        rom.lcd_refresh();
         if (comptime ir_printing) {
             printInputPrompt(ITM_INPUT, regist);
         }
@@ -308,7 +266,7 @@ pub export fn fn42VarMnu(labelIn: u16) callconv(.c) void {
 }
 
 // ---------------------------------------------------------------------------
-// goToSleepForMs / pauseKeyExit (DMCP_BUILD-only file statics).
+// goToSleepForMs / pauseKeyExit (file statics).
 // ---------------------------------------------------------------------------
 fn goToSleepForMs(sleepTime: u32) void {
     if (sleepTime == 1) {
@@ -367,92 +325,63 @@ pub export fn fnPause(dur: u16) callconv(.c) void {
         frontier_tam.leaveTamModeIfEnabled();
     }
 
-    if (comptime dmcp_build) {
-        if (previousProgramRunStop != PGM_RUNNING and dur != 99) {
-            screenUpdatingMode &= ~SCRUPD_MANUAL_STATUSBAR;
-            frontier_screen.refreshScreen(12);
-        }
-        rom.lcd_refresh();
-        rom.wait_for_key_release(0);
-        _ = rom.key_pop();
-        const targetMs: u32 = rom.sys_current_ms() +% @as(u32, @intCast(duration)) *% 10;
-        var i: i32 = 0;
-        while ((if (dur == 99) true else i < duration) and (programRunStop == PGM_PAUSED or programRunStop == PGM_KEY_PRESSED_WHILE_PAUSED)) : (i += 1) {
-            var key: c_int = rom.key_pop();
-            key = convertKeyCode(key);
-            if (key > 0) {
-                if (key == 28 or key == 11) { // f key on C47 and R47
-                    rom.wait_for_key_release(0);
-                    continue;
-                }
-                if (key == 99) { // spurious screen-dump code
-                    continue;
-                }
-                if (key == 44) { // DISP special SCREEN DUMP
-                    standardScreenDump();
-                    lastItem = SCREENDUMP;
-                    dmcpResetAutoOff();
-                    resetShiftState();
-                    resetKeytimers();
-                    stClr(STAT_KEYUP_WAIT);
-                    rom.wait_for_key_release(0);
-
-                    var outKey: u8 = undefined;
-                    while (!emptyKeyBuffer()) {
-                        _ = outKeyBuffer(&outKey);
-                    }
-
-                    _ = rom.key_pop();
-                    continue;
-                }
-                if (pauseKeyExit(key, &previousProgramRunStop)) {
-                    break;
-                }
+    if (previousProgramRunStop != PGM_RUNNING and dur != 99) {
+        screenUpdatingMode &= ~SCRUPD_MANUAL_STATUSBAR;
+        frontier_screen.refreshScreen(12);
+    }
+    rom.lcd_refresh();
+    rom.wait_for_key_release(0);
+    _ = rom.key_pop();
+    const targetMs: u32 = rom.sys_current_ms() +% @as(u32, @intCast(duration)) *% 10;
+    var i: i32 = 0;
+    while ((if (dur == 99) true else i < duration) and programRunStop == PGM_PAUSED) : (i += 1) {
+        var key: c_int = rom.key_pop();
+        key = rom.convertKeyCode(key);
+        if (key > 0) {
+            if (key == 28 or key == 11) { // f key on C47 and R47
+                rom.wait_for_key_release(0);
+                continue;
             }
-            if (dur == 99) {
-                if (rom.sys_current_ms() >= targetMs and !runningOnSimOrUSB()) {
-                    break;
+            if (key == 99) { // spurious screen-dump code
+                continue;
+            }
+            if (key == 44) { // DISP special SCREEN DUMP
+                standardScreenDump();
+                lastItem = SCREENDUMP;
+                dmcpResetAutoOff();
+                resetShiftState();
+                resetKeytimers();
+                stClr(STAT_KEYUP_WAIT);
+                rom.wait_for_key_release(0);
+
+                var outKey: u8 = undefined;
+                while (!emptyKeyBuffer()) {
+                    _ = outKeyBuffer(&outKey);
                 }
-                dmcpResetAutoOff();
-                goToSleepForMs(0);
-            } else {
-                dmcpResetAutoOff();
-                fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, if (programRunStop == PGM_RUNNING) PROGRAM_KB_ACTV else TO_KB_ACTV_MEDIUM);
-                rom.sys_delay(100);
+
+                _ = rom.key_pop();
+                continue;
+            }
+            if (pauseKeyExit(key, &previousProgramRunStop)) {
+                break;
             }
         }
-        if (dur != 0 and previousProgramRunStop != PGM_RUNNING) {
-            screenUpdatingMode = SCRUPD_AUTO;
-            frontier_screen.refreshScreen(1201);
-            rom.lcd_refresh();
-        }
-    } else { // PC_BUILD
-        if (gTimerId != 0) {
-            _ = g_source_remove(gTimerId);
-            gTimerId = 0;
-        }
-        if (duration == 0) {
-            _ = g_main_context_iteration(g_main_context_default(), 0);
+        if (dur == 99) {
+            if (rom.sys_current_ms() >= targetMs and !runningOnSimOrUSB()) {
+                break;
+            }
+            dmcpResetAutoOff();
+            goToSleepForMs(0);
         } else {
-            gTime = 0;
-            gRemoveTimer = false;
-
-            gTimerId = g_timeout_add(100, &gTimer, null);
-            _ = frontier_screen.refreshLcd(null);
-            var i: i32 = 1;
-            while (gTime <= duration and (programRunStop == PGM_PAUSED or programRunStop == PGM_KEY_PRESSED_WHILE_PAUSED)) {
-                _ = g_main_context_iteration(g_main_context_default(), if (duration == 0) 0 else 1);
-                if (gTime == i) {
-                    i += 1;
-                    if (previousProgramRunStop != PGM_RUNNING and programRunStop != PGM_PAUSED) {
-                        screenUpdatingMode &= ~SCRUPD_MANUAL_STATUSBAR;
-                        frontier_screen.refreshScreen(12);
-                        _ = frontier_screen.refreshLcd(null);
-                    }
-                }
-            }
-            gRemoveTimer = true;
+            dmcpResetAutoOff();
+            fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, if (programRunStop == PGM_RUNNING) PROGRAM_KB_ACTV else TO_KB_ACTV_MEDIUM);
+            rom.sys_delay(100);
         }
+    }
+    if (dur != 0 and previousProgramRunStop != PGM_RUNNING) {
+        screenUpdatingMode = SCRUPD_AUTO;
+        frontier_screen.refreshScreen(1201);
+        rom.lcd_refresh();
     }
     if (programRunStop == PGM_WAITING) {
         previousProgramRunStop = PGM_WAITING;
@@ -461,11 +390,7 @@ pub export fn fnPause(dur: u16) callconv(.c) void {
     if (programRunStop != PGM_RUNNING) {
         screenUpdatingMode &= ~SCRUPD_MANUAL_STATUSBAR;
         frontier_screen.refreshScreen(13);
-        if (comptime dmcp_build) {
-            rom.lcd_refresh();
-        } else {
-            _ = frontier_screen.refreshLcd(null);
-        }
+        rom.lcd_refresh();
     }
 }
 
@@ -516,16 +441,8 @@ fn getKeyArg(regist: u16) u16 {
 pub export fn fnKey(regist: u16) callconv(.c) void {
     if (lastKeyCode == 0) {
         temporaryInformation = TI_TRUE;
-        if (comptime !dmcp_build) {
-            if (!headlessMode) { // C guards the GTK pump with !headlessMode; --dumpMenus has no main loop
-                while (gtk_events_pending() != 0) {
-                    _ = gtk_main_iteration();
-                }
-            }
-        } else {
-            dmcpResetAutoOff();
-            fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, if (programRunStop == PGM_RUNNING) PROGRAM_KB_ACTV else TO_KB_ACTV_MEDIUM);
-        }
+        dmcpResetAutoOff(); // prevent auto off occurring within a GTO loop with KEY?, which causes an unrecoverable sleep
+        fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, if (programRunStop == PGM_RUNNING) PROGRAM_KB_ACTV else TO_KB_ACTV_MEDIUM); // prevent dying out of the activity timer
     } else {
         temporaryInformation = TI_FALSE;
         if (regist <= LAST_NAMED_VARIABLE) {

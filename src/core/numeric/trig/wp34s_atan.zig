@@ -6,7 +6,8 @@
 // accessors, which stay single-sourced in wp34s.zig (their constant-blob
 // offsets follow the generated layout, so duplicating them would double that
 // sync cost) and are aliased here via a
-// benign circular import. The owner keeps thin pub-export C-ABI wrappers and
+// benign circular import, and the XSDIGS widths xfn.zig owns, which size the
+// 1071-digit arctan. The owner keeps thin pub-export C-ABI wrappers and
 // delegates; the four WP34S atan oracles gate byte-exactness. Transcription is
 // verbatim (only the four exported entry points drop their C-ABI qualifiers to
 // become the plain pub fns the owner's wrappers call).
@@ -18,8 +19,8 @@
 // DM42, due to stack constraint"), which is also what keeps the 1071-digit
 // bodies out of that image.
 
-const abi = @import("abi");
 const owner = @import("../special/wp34s.zig");
+const xfn = @import("../special/xfn.zig");
 const real_t = owner.real_t;
 const realContext_t = owner.realContext_t;
 const TaylorIterationMax = owner.TaylorIterationMax;
@@ -28,8 +29,6 @@ const realGetExponent = owner.realGetExponent;
 const mallocBigReal = owner.mallocBigReal;
 const freeBigReal = owner.freeBigReal;
 const runtime = @import("../command_wrappers/runtime.zig");
-// The abort below is !PC_BUILD only; the host runs the loop to completion.
-const is_dmcp_build = @import("builtin").target.os.tag == .freestanding;
 const formatEminusD = owner.formatEminusD;
 const stringToReal = owner.stringToReal;
 const uInt32ToReal = owner.uInt32ToReal;
@@ -205,18 +204,14 @@ fn doAtan(
         }
 
         if (owner.explicitTaylorIterVisibilitySelection and checkHalfSec()) {
-            var ss: [100]u8 = undefined;
-            abi.fmtBufZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ i, TaylorIterationMax, -@as(i16, @truncate(realGetExponent(b))) });
-            ss[40] = 0; // hard limit to what the screen shows
-            _ = progressHalfSecUpdate_Integer(halfSec_timed, ss[0..40 :0].ptr, epsilonDigits, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            var ss: [41]u8 = undefined; // hard limit to what the screen shows
+            const text = runtime.bufPrintZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ i, TaylorIterationMax, -@as(i16, @truncate(realGetExponent(b))) }) catch unreachable;
+            _ = progressHalfSecUpdate_Integer(halfSec_timed, text.ptr, epsilonDigits, halfSec_clearZ, halfSec_clearT, halfSec_disp);
         }
-        // Firmware only: the host build runs the Taylor loop to completion.
-        if (comptime is_dmcp_build) {
-            if (exitKeyWaiting()) {
-                _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", i, halfSec_clearZ, halfSec_clearT, halfSec_disp);
-                displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
-                break;
-            }
+        if (exitKeyWaiting()) {
+            _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", i, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
+            break;
         }
 
         i += 1;
@@ -625,7 +620,9 @@ fn C47do_WP34S_Atan_1071temp(x: *const real_t, angle: *real_t, realContext: *rea
     var doubles: i32 = 0;
     var invert: c_int = undefined;
     var neg: c_int = undefined;
-    if (!doAtan(a.?, angle, a2.?, t.?, j.?, z.?, x, b.?, epsilon.?, last.?, true, 1040, &doubles, &invert, &neg, realContext)) {
+    var rc: realContext_t = realContext.*;
+    rc.digits = xfn.xfnWorkingDigits(); // XFN-only wide arctan at the XSDIGS working width
+    if (!doAtan(a.?, angle, a2.?, t.?, j.?, z.?, x, b.?, epsilon.?, last.?, true, xfn.xfnTargetDigits() + 6, &doubles, &invert, &neg, &rc)) { // convergence target, 1040 at the default 1034
         return; // NaN
     }
 }

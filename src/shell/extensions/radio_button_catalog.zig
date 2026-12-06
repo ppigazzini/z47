@@ -206,6 +206,7 @@ const ITM_WSIZE: u16 = 1638;
 const ITM_RNG: u16 = 2549;
 const ITM_BASENR: u16 = 1689;
 const ITM_SETSIG2: u16 = 2197;
+const ITM_XSDIGS: u16 = 2611;
 const ITM_SETFDIGS: u16 = 2154;
 const ITM_DSPCYCLE: u16 = 1864;
 const ITM_SCR: u16 = 2191;
@@ -285,6 +286,7 @@ extern var graFont: u8;
 extern var exponentLimit: i16;
 extern var dispBase: u8;
 extern var significantDigits: u8;
+extern var xSignificantDigits: u16;
 extern var fractionDigits: u8;
 extern var denMax: u32;
 extern var exponentHideLimit: i16;
@@ -302,8 +304,9 @@ const indexOfItems = @extern([*c]const item_t, .{ .name = "indexOfItems" });
 extern var PLOT_ZOOM: i8;
 extern var PLOT_ZMY: i8;
 
-// tmp[16] is a file-scope global in radioButtonCatalog.c.
-pub export var tmp: [16]u8 = undefined;
+// figlabel() appends showText when the text before it and showText take 14 bytes
+// or fewer, and writes each of its bytes as up to two: 28 bytes and the NUL.
+pub export var tmp: [29]u8 = undefined;
 
 // ---------------------------------------------------------------------------
 // Function externs
@@ -864,6 +867,7 @@ pub export fn fnItemShowValue(item: i16) callconv(.c) i16 {
         ITM_RNG => result = exponentLimit,
         ITM_BASENR => result = dispBase,
         ITM_SETSIG2 => result = (if (significantDigits == 0) 34 else significantDigits),
+        ITM_XSDIGS => result = @bitCast(if (xSignificantDigits == 0) 1034 else xSignificantDigits),
         ITM_SETFDIGS => result = (if (fractionDigits == 0) 34 else fractionDigits),
         ITM_DSPCYCLE => result = 32700 + @as(i16, displayFormat),
         ITM_SCR => result = @as(i16, scrLock & 0x03) | @as(i16, nextChar & 0x03),
@@ -1003,7 +1007,7 @@ pub export fn stringToSub(showTextIn: [*c]const u8) callconv(.c) [*c]u8 {
 }
 
 // ===========================================================================
-// figlabel (uses the module-level tmp[16])
+// figlabel (uses the module-level tmp[29])
 // ===========================================================================
 pub export fn figlabel(label: [*c]const u8, showText: [*c]const u8, showValueIn: i16) callconv(.c) [*c]u8 {
     var showValue = showValueIn;

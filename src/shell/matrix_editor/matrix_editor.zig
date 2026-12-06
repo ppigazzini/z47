@@ -38,8 +38,7 @@ const consts = abi.constants;
 //   packages). OPTION_VECTOR_EDIT is OFF (defines.h:88). The two OPTION_IR_PRINTING
 //   trace calls matrixEditor.c makes — printTraceString for the number-entry
 //   buffer mimEnter closes, printTrace for the j/CC complex promotion — are
-//   reproduced here behind the print owner's ir_printing flag. The PC_BUILD
-//   refreshLcd() tail of mimRunFunction is host-only (!dmcp_build).
+//   reproduced here behind the print owner's ir_printing flag.
 //   EXTRA_INFO_ON_CALC_ERROR console hints are gated on extra_info; the one that
 //   lands here is the "works in MIM only" refusal shared by _fnInsRow, _fnInsCol,
 //   fnDelRow and fnDelCol, which is why it takes the refusing function's name.
@@ -212,8 +211,9 @@ const DF_ENG: u8 = 3;
 const DF_SF: u8 = 4;
 const DF_UN: u8 = 5;
 
-// irfracOption_t (display.h): LIMITIRFRAC=1, LIGHTIRFRAC=2.
+// irfracOption_t (display.h): NOIRFRAC=0, LIMITIRFRAC=1, LIGHTIRFRAC=2.
 const irfracOption_t = c_int;
+const NOIRFRAC: irfracOption_t = 0;
 const LIMITIRFRAC: irfracOption_t = 1;
 const LIGHTIRFRAC: irfracOption_t = 2;
 const LIMITEXP: bool_t = true;
@@ -630,7 +630,7 @@ fn displayVectorAngle(matrix: *const real34Matrix_t, j: c_int, rows: c_int, cols
 }
 
 // extractVectorElement34 (static, OPTION_VECTOR).
-fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, rows: c_int, cols: c_int, element: *real34_t, toBeAngle: *u8, digits: u16, aa: *real_t, bb: *real_t, cc: *real_t) void {
+fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, rows: c_int, cols: c_int, element: *real34_t, toBeAngle: *u8, digits: u16, aa: *real_t, bb: *real_t, cc: *real_t, showPage: bool) void {
     // OPTION_VECTOR is undefined on every DM42 package. There the C's polar branch
     // is not compiled at all and the function is only its noPolarVector tail, the
     // rectangular copy below.
@@ -651,7 +651,7 @@ fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, ro
     // do not know the exact runtime size at comptime safely, reconstruct the
     // fields we touch. The c47 decContext is a fixed POD; copy the whole struct.
     c = @as(*const decContext, &ctxtReal39).*;
-    if (!getSystemFlag(FLAG_IRFRAC)) {
+    if (showPage or !getSystemFlag(FLAG_IRFRAC)) {
         c.digits = @as(i32, @intCast(digits)) + 3;
     }
 
@@ -766,7 +766,7 @@ fn matrixFitsUpright(matrix: *const real34Matrix_t, prefixWidth: i16) bool {
         var widest: i16 = 0;
         var i: usize = 0;
         while (i < upRows) : (i += 1) {
-            frontier_display.real34ToDisplayString(&matrix.matrixElements.?[if (colVector) j else i * cols + j], amNone, &tmpStr, &standardFont, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), LIMITIRFRAC);
+            frontier_display.real34ToDisplayString(&matrix.matrixElements.?[if (colVector) j else i * cols + j], amNone, &tmpStr, &standardFont, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), NOIRFRAC); // the result is used on the SHOW page only, which shows no irrational fractions
             if (STRIP_INTEGER_MATRIX_RADIX) {
                 frontier_char_string.stripTrailingRadix(&tmpStr);
             }
@@ -841,7 +841,7 @@ fn sigFitReal34(value: *const real34_t, tag: u8, dest: [*c]u8, font: *const font
     var dd: c_int = 33;
     while (dd >= 1) : (dd -= 1) { // SIG n shows n+1 digits
         displayFormatDigits = @intCast(dd);
-        frontier_display.real34ToDisplayString(value, tag, dest, font, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(frontSpace), LIMITIRFRAC);
+        frontier_display.real34ToDisplayString(value, tag, dest, font, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(frontSpace), NOIRFRAC); // the result is used on the SHOW page only, which shows no irrational fractions
         if (strstr(dest, STD_SUB_10) == null) { // the unconstrained best count
             ddFree = dd;
             break;
@@ -852,7 +852,7 @@ fn sigFitReal34(value: *const real34_t, tag: u8, dest: [*c]u8, font: *const font
     dd = 33;
     while (dd >= 1) : (dd -= 1) {
         displayFormatDigits = @intCast(dd);
-        frontier_display.real34ToDisplayString(value, tag, dest, font, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(frontSpace), LIMITIRFRAC);
+        frontier_display.real34ToDisplayString(value, tag, dest, font, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(frontSpace), NOIRFRAC);
         if (frontier_char_string.stringWidth(dest, font, true, true) <= budget) {
             if (strstr(dest, STD_SUB_10) == null) { // plain wins over sci
                 chosen = dd;
@@ -866,7 +866,7 @@ fn sigFitReal34(value: *const real34_t, tag: u8, dest: [*c]u8, font: *const font
     if (chosen == 0) {
         chosen = if (fallback > 0) fallback else 1;
         displayFormatDigits = @intCast(chosen);
-        frontier_display.real34ToDisplayString(value, tag, dest, font, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(frontSpace), LIMITIRFRAC);
+        frontier_display.real34ToDisplayString(value, tag, dest, font, UNSHRUNK_WIDTH, 34, @intFromBool(LIMITEXP), @intFromBool(frontSpace), NOIRFRAC);
     }
     displayFormatDigits = tmpDigits;
     return chosen < ddFree; // shed when below the free fit
@@ -964,7 +964,7 @@ fn showRealMatrixFlat(matrix: *const real34Matrix_t, prefixWidth: i16) void {
         maxRight = 0;
         element = 0;
         while (element < rows * cols) : (element += 1) {
-            frontier_display.real34ToDisplayString(&matrix.matrixElements.?[element], amNone, &elem, font, UNSHRUNK_WIDTH, digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), LIMITIRFRAC);
+            frontier_display.real34ToDisplayString(&matrix.matrixElements.?[element], amNone, &elem, font, UNSHRUNK_WIDTH, digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), NOIRFRAC); // the laid flat page is a SHOW page, which shows no irrational fractions
             if (STRIP_INTEGER_MATRIX_RADIX and allIntegers) {
                 frontier_char_string.stripTrailingRadix(&elem);
             }
@@ -1019,7 +1019,7 @@ fn showRealMatrixFlat(matrix: *const real34Matrix_t, prefixWidth: i16) void {
                 _ = frontier_screen.showString(STD_ELLIPSIS, font, screenPos(cellsX + @as(i16, @intCast(cell)) * (cellWidth + gap)), screenPos(lineY), 0, 1, 0);
                 break;
             }
-            frontier_display.real34ToDisplayString(&matrix.matrixElements.?[if (byColumn) within * cols + run else run * runLength + within], amNone, &elem, font, UNSHRUNK_WIDTH, digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), LIMITIRFRAC);
+            frontier_display.real34ToDisplayString(&matrix.matrixElements.?[if (byColumn) within * cols + run else run * runLength + within], amNone, &elem, font, UNSHRUNK_WIDTH, digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), NOIRFRAC);
             if (STRIP_INTEGER_MATRIX_RADIX and allIntegers) {
                 frontier_char_string.stripTrailingRadix(&elem);
             }
@@ -1328,11 +1328,11 @@ pub export fn showRealMatrix(matrix: *const real34Matrix_t, prefixWidth: i16, re
                         // SHOW opens to 34 digits; the FIX page window is 33 so e33 up takes the sci form
                         digits = if (fixPage) 33 else (if (showPage) @as(i16, 34) else 15);
                     }
-                    extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(cols)) + j + sCol), rows, cols, &element, &toBeAngle, @intCast(digits), &aa, &bb, &cc);
+                    extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(cols)) + j + sCol), rows, cols, &element, &toBeAngle, @intCast(digits), &aa, &bb, &cc, showPage);
                     if (displayFormat == DF_SF and verticalVector) {
                         _ = sigFitReal34(&element, toBeAngle, elem, font, maxWidth - 4, FRONTSPACE); // same budget as measured
                     } else {
-                        frontier_display.real34ToDisplayString(&element, toBeAngle, elem, font, colWidth[j], digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (cols * rows > 3) LIMITIRFRAC else LIGHTIRFRAC);
+                        frontier_display.real34ToDisplayString(&element, toBeAngle, elem, font, colWidth[j], digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else (if (cols * rows > 3) LIMITIRFRAC else LIGHTIRFRAC));
                     }
 
                     if (STRIP_INTEGER_MATRIX_RADIX and allElementsInColAreIntegers[j]) {
@@ -1471,7 +1471,7 @@ pub export fn getRealMatrixColumnWidths(matrix: *const real34Matrix_t, prefixWid
                     // Measure one element: integer columns at 15 digits, SHOW at 34; the FIX page window is 33
                     const calcDigits: u16 = if (displayFormat == DF_ALL and !allElementsInColAreIntegersPtr[j]) @as(u16, @intCast(k)) else (if (fixPage) @as(u16, 33) else (if (showPage) @as(u16, 34) else 15));
                     // A row steps by the matrix width, not by the count of columns on screen.
-                    extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(actualCols)) + j + sCol), rowsReal, cols, &r34Val, &toBeAngle, calcDigits, &aa, &bb, &cc);
+                    extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(actualCols)) + j + sCol), rowsReal, cols, &r34Val, &toBeAngle, calcDigits, &aa, &bb, &cc, showPage);
 
                     const r34sign = real34IsNegative(&r34Val);
 
@@ -1489,7 +1489,7 @@ pub export fn getRealMatrixColumnWidths(matrix: *const real34Matrix_t, prefixWid
                         }
                     } else {
                         // no internal shrink under SHOW: it hides shed digits and flips SIG to sci; the k countdown does the fitting
-                        frontier_display.real34ToDisplayString(&r34Val, toBeAngle, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, @intCast(calcDigits), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (cols * rowsReal > 3) LIMITIRFRAC else LIGHTIRFRAC);
+                        frontier_display.real34ToDisplayString(&r34Val, toBeAngle, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, @intCast(calcDigits), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else (if (cols * rowsReal > 3) LIMITIRFRAC else LIGHTIRFRAC));
                     }
                     if (r34sign) { // the signed value rounds as the cell does; its sign is measured as the front space
                         if (std.mem.indexOfScalar(u8, std.mem.sliceTo(&tmpStringL, 0), '-')) |minusSign| {
@@ -1841,7 +1841,7 @@ pub export fn showComplexMatrix(matrix: *const complex34Matrix_t, prefixWidth: i
                     if (displayFormat == DF_SF and verticalVector) {
                         _ = sigFitReal34(&re, amNone, tmpString, font, sfPartWidth, FRONTSPACE); // same budget as measured
                     } else {
-                        frontier_display.real34ToDisplayString(&re, amNone, tmpString, font, colWidth_r[j], if (displayFormat == DF_ALL) digits else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), LIMITIRFRAC);
+                        frontier_display.real34ToDisplayString(&re, amNone, tmpString, font, colWidth_r[j], if (displayFormat == DF_ALL) digits else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else LIMITIRFRAC);
                     }
                     if (forEditor and matSelRow == @as(i16, @intCast(i + sRow)) and matSelCol == @as(i16, @intCast(j + sCol))) {
                         lcdFillRect(screenPos(X_POS + outerBracket + colX), screenPos(Y_POS - @as(i16, @intCast(lineFromBottom)) * fontHeight), @intCast(colWidth[j]), if (font == &numericFont) 32 else 20, LCD_EMPTY_VALUE);
@@ -1876,7 +1876,7 @@ pub export fn showComplexMatrix(matrix: *const complex34Matrix_t, prefixWidth: i
                     if (displayFormat == DF_SF and verticalVector) {
                         _ = sigFitReal34(&im, if (polarMode) @as(u8, @intCast(angleMode)) else amNone, tmpString, font, sfPartWidth, !FRONTSPACE);
                     } else {
-                        frontier_display.real34ToDisplayString(&im, if (polarMode) @as(u32, @bitCast(@as(i32, angleMode))) else amNone, tmpString, font, colWidth_i[j], if (displayFormat == DF_ALL) digits else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(!FRONTSPACE), LIMITIRFRAC);
+                        frontier_display.real34ToDisplayString(&im, if (polarMode) @as(u32, @bitCast(@as(i32, angleMode))) else amNone, tmpString, font, colWidth_i[j], if (displayFormat == DF_ALL) digits else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(!FRONTSPACE), if (showPage) NOIRFRAC else LIMITIRFRAC);
                     }
                     width = frontier_char_string.stringWidth(tmpString, font, true, true) + 1;
                     _ = frontier_screen.showString(tmpString, font, screenPos(X_POS + outerBracket + colX + colWidth_r[j] + cpxUnitWidth + (if ((j == @as(usize, @intCast(maxCols - 1))) and rightEllipsis) @as(i16, 0) else (colWidth_i[j] - width) - rPadWidth_i[i * MATRIX_MAX_COLUMNS + j])), screenPos(Y_POS - @as(i16, @intCast(lineFromBottom)) * fontHeight), vm, 1, 0);
@@ -2006,7 +2006,7 @@ pub export fn getComplexMatrixColumnWidths(matrix: *const complex34Matrix_t, pre
                     }
                 } else {
                     // no internal shrink under SHOW: it hides shed digits and flips SIG to sci; the k countdown does the fitting
-                    frontier_display.real34ToDisplayString(&c34Val.real, amNone, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, if (displayFormat == DF_ALL) @as(i16, @intCast(k)) else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), LIMITIRFRAC);
+                    frontier_display.real34ToDisplayString(&c34Val.real, amNone, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, if (displayFormat == DF_ALL) @as(i16, @intCast(k)) else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else LIMITIRFRAC);
                 }
                 var width: i16 = frontier_char_string.stringWidth(&tmpStringL, font, true, true) + 1;
                 // vector SIG skips the line-up
@@ -2050,7 +2050,7 @@ pub export fn getComplexMatrixColumnWidths(matrix: *const complex34Matrix_t, pre
                     }
                 } else {
                     // no internal shrink under SHOW: it hides shed digits and flips SIG to sci; the k countdown does the fitting
-                    frontier_display.real34ToDisplayString(&c34Val.imag, if (polarMode) @as(u32, @bitCast(@as(i32, angleMode))) else amNone, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, if (displayFormat == DF_ALL) @as(i16, @intCast(k)) else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(!FRONTSPACE), LIMITIRFRAC);
+                    frontier_display.real34ToDisplayString(&c34Val.imag, if (polarMode) @as(u32, @bitCast(@as(i32, angleMode))) else amNone, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, if (displayFormat == DF_ALL) @as(i16, @intCast(k)) else (if (fixPage) @as(i16, 33) else (if (showPage) @as(i16, 34) else 15)), @intFromBool(LIMITEXP), @intFromBool(!FRONTSPACE), if (showPage) NOIRFRAC else LIMITIRFRAC);
                 }
                 width = frontier_char_string.stringWidth(&tmpStringL, font, true, true) + 1;
                 // vector SIG skips the line-up

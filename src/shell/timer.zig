@@ -4,16 +4,10 @@ const consts = abi.constants;
 // Zig owner for src/c47/timer.c: the kb-timer subsystem and the STOPW timer
 // application. Faithful, line-by-line port of the C.
 //
-// timer.c has fully distinct PC_BUILD and DMCP_BUILD bodies for getUptimeMs,
-// _currentTime, refreshTimer (PC: gboolean refreshTimer(gpointer); DMCP: void
-// refreshTimer(void)), fnTimerStart, fnTimerEndOfActivity, fnTimerDummy1 and
-// fnUpdateTimerApp; all reproduced and gated on dmcp_build. The kb_timer_t
-// layout itself differs (timer_will_expire is gint64 on PC, uint32_t on
-// DMCP), as does timerLastCalled, and mutexRefreshTimer exists only on DMCP -
-// modelled with comptime-selected types. On firmware the DMCP-ROM functions
-// (sys_current_ms / rtc_read / lcd_refresh) are entries of the DMCP ROM function
-// table; on host the glib helpers (g_get_monotonic_time /
-// g_get_real_time) are used, only referenced under !dmcp_build. calcModeNormalGui
+// The kb-timers run from the main loop on every build, over the HAL's
+// sys_current_ms, so they keep one body. Only _currentTime is lane-specific: it
+// reads the DMCP RTC on firmware and g_get_real_time on host, which is only
+// referenced under !dmcp_build. calcModeNormalGui
 // is a no-op macro on firmware (and would be on a keyboard-less sim) and a real
 // extern on the GTK sim, so it is gated. OPTION_STOPWATCH is defined for every
 // target built here -- the one #undef of it sits in a defines.h block reachable
@@ -66,12 +60,10 @@ const longInteger_t = [1]mpz_struct;
 const font_t = abi.Font;
 const TimerFn = ?*const fn (u16) callconv(.c) void;
 
-// kb_timer_t: timer_will_expire is gint64 (i64) on PC, uint32_t on DMCP.
-const ExpireT = if (dmcp_build) u32 else i64;
 const kb_timer_t = extern struct {
     func: TimerFn,
     param: u16,
-    timer_will_expire: ExpireT,
+    timer_will_expire: u32,
     state: u8,
 };
 
@@ -209,8 +201,7 @@ extern fn decQuadAdd(r: *real34_t, a: *const real34_t, b: *const real34_t, ctx: 
 
 // libc.
 
-// host-only glib externs (referenced under !dmcp_build).
-extern fn g_get_monotonic_time() i64;
+// host-only glib extern (referenced under !dmcp_build).
 extern fn g_get_real_time() i64;
 
 // host-only GUI extern (real fn on the GTK sim, no-op macro on firmware).
@@ -219,14 +210,9 @@ extern fn calcModeNormalGui() void;
 // ---------------------------------------------------------------------------
 // The RTC's time and date (dmcp.h tm_t, dt_t), and the refresh binding.
 // ---------------------------------------------------------------------------
-const gpointer = ?*anyopaque;
 const tm_t = abi.TimeShort;
 const dt_t = abi.DateShort;
-// refreshLcd is the same C symbol on both builds but with different signatures:
-// DMCP `void refreshLcd(void)`, host `gboolean refreshLcd(gpointer)`. Bind it
-// once with the signature matching the build being compiled.
-const RefreshLcdFn = if (dmcp_build) *const fn () callconv(.c) void else *const fn (gpointer) callconv(.c) c_int;
-const refreshLcd = @extern(RefreshLcdFn, .{ .name = "refreshLcd" });
+extern fn refreshLcd() void;
 
 // ---------------------------------------------------------------------------
 // real* macro wrappers
@@ -285,14 +271,8 @@ fn moreInfoOnErr(where: [*:0]const u8, hint: [*:0]const u8) void {
 // calls timer[i].func.?(…) whenever state==TMR_RUNNING(2), so a garbage state of 2
 // would invoke a garbage func pointer (heap-layout-dependent crash). Match C.
 pub export var timer: [TMR_NUMBER]kb_timer_t = std.mem.zeroes([TMR_NUMBER]kb_timer_t);
-pub export var timerLastCalled: if (dmcp_build) u32 else i64 = 0;
-
-comptime {
-    if (dmcp_build) {
-        @export(&mutexRefreshTimer, .{ .name = "mutexRefreshTimer", .linkage = .strong });
-    }
-}
-var mutexRefreshTimer: bool_t = false;
+pub export var timerLastCalled: u32 = 0;
+pub export var mutexRefreshTimer: bool_t = false;
 
 pub export var remainingMsecCountdown: u32 = 0;
 
@@ -300,14 +280,7 @@ pub export var remainingMsecCountdown: u32 = 0;
 // getUptimeMs
 // ===========================================================================
 pub export fn getUptimeMs() callconv(.c) u32 {
-    if (comptime dmcp_build) {
-        return rom.sys_current_ms();
-    } else {
-        // Microseconds since boot; past ~49.7 days of host uptime the millisecond
-        // count no longer fits, and the conversion to uint32_t keeps the low 32
-        // bits rather than refusing the value.
-        return @truncate(@as(u64, @bitCast(@divTrunc(g_get_monotonic_time(), 1000))));
-    }
+    return rom.sys_current_ms();
 }
 
 // ===========================================================================
@@ -366,22 +339,20 @@ pub export fn fnLastT(unusedButMandatoryParameter: u16) callconv(.c) void {
 }
 
 // ===========================================================================
-// fnRebuildTimerRefresh (DMCP body; no-op on host)
+// fnRebuildTimerRefresh
 // ===========================================================================
 pub export fn fnRebuildTimerRefresh() callconv(.c) void {
-    if (comptime dmcp_build) {
-        if (mutexRefreshTimer == false) {
-            nextTimerRefresh = 0;
-            var i: usize = 0;
-            while (i < TMR_NUMBER) : (i += 1) {
-                if (timer[i].state == TMR_RUNNING) {
-                    const next: u32 = timer[i].timer_will_expire;
-                    if (nextTimerRefresh != 0 and next < nextTimerRefresh) {
-                        nextTimerRefresh = next;
-                    }
-                    if (nextTimerRefresh == 0) {
-                        nextTimerRefresh = next;
-                    }
+    if (mutexRefreshTimer == false) {
+        nextTimerRefresh = 0;
+        var i: usize = 0;
+        while (i < TMR_NUMBER) : (i += 1) {
+            if (timer[i].state == TMR_RUNNING) {
+                const next: u32 = timer[i].timer_will_expire;
+                if (nextTimerRefresh != 0 and next < nextTimerRefresh) {
+                    nextTimerRefresh = next;
+                }
+                if (nextTimerRefresh == 0) {
+                    nextTimerRefresh = next;
                 }
             }
         }
@@ -389,35 +360,9 @@ pub export fn fnRebuildTimerRefresh() callconv(.c) void {
 }
 
 // ===========================================================================
-// refreshTimer (PC: gboolean refreshTimer(gpointer); DMCP: void refreshTimer(void))
+// refreshTimer: the main loop calls this when nextTimerRefresh has elapsed.
 // ===========================================================================
-fn refreshTimerPc(data: gpointer) callconv(.c) c_int {
-    _ = data;
-    const now: i64 = g_get_monotonic_time();
-    if (now < timerLastCalled) {
-        var i: usize = 0;
-        while (i < TMR_NUMBER) : (i += 1) {
-            if (timer[i].state == TMR_RUNNING) {
-                timer[i].state = TMR_COMPLETED;
-                timer[i].func.?(timer[i].param);
-            }
-        }
-    } else {
-        var i: usize = 0;
-        while (i < TMR_NUMBER) : (i += 1) {
-            if (timer[i].state == TMR_RUNNING) {
-                if (timer[i].timer_will_expire <= now) {
-                    timer[i].state = TMR_COMPLETED;
-                    timer[i].func.?(timer[i].param);
-                }
-            }
-        }
-    }
-    timerLastCalled = now;
-    return 1; // TRUE
-}
-
-fn refreshTimerDmcp() callconv(.c) void {
+pub export fn refreshTimer() callconv(.c) void {
     const now: u32 = rom.sys_current_ms();
     if (now < timerLastCalled) {
         var i: usize = 0;
@@ -446,10 +391,6 @@ fn refreshTimerDmcp() callconv(.c) void {
     fnRebuildTimerRefresh();
 }
 
-comptime {
-    @export(if (dmcp_build) &refreshTimerDmcp else &refreshTimerPc, .{ .name = "refreshTimer", .linkage = .strong });
-}
-
 // ===========================================================================
 // fnTimerDummy1
 // ===========================================================================
@@ -463,17 +404,14 @@ pub export fn fnTimerDummy1(param: u16) callconv(.c) void {
 // fnTimerEndOfActivity
 // ===========================================================================
 pub export fn fnTimerEndOfActivity(param: u16) callconv(.c) void {
-    if (comptime !dmcp_build) {
-        _ = printf("fnTimerEndOfActivity called  %u\n", @as(c_uint, param));
-    } else {
-        // DM42_POWERMARKS never defined for the frontier compile.
-        // Repaints the register lines refreshRegisterLine deferred, when TO_KB_ACTV
-        // expires, TO_KB_ACTV_MEDIUM/5 after a key release.
-        if (skippedStackLines) {
-            screenUpdatingMode = SCRUPD_AUTO | SCRUPD_MANUAL_MENU;
-            skippedStackLines = false;
-            frontier_screen.refreshScreen(32);
-        }
+    _ = param;
+    // DM42_POWERMARKS never defined for the frontier compile.
+    // Repaints the register lines refreshRegisterLine deferred, when TO_KB_ACTV
+    // expires, TO_KB_ACTV_MEDIUM/5 after a key release.
+    if (skippedStackLines) {
+        screenUpdatingMode = SCRUPD_AUTO | SCRUPD_MANUAL_MENU;
+        skippedStackLines = false;
+        frontier_screen.refreshScreen(32);
     }
 }
 
@@ -488,9 +426,7 @@ pub export fn fnTimerReset() callconv(.c) void {
         timer[i].func = &fnTimerDummy1;
         timer[i].param = 0;
     }
-    if (comptime dmcp_build) {
-        mutexRefreshTimer = false;
-    }
+    mutexRefreshTimer = false;
     fnRebuildTimerRefresh();
 }
 
@@ -517,24 +453,11 @@ pub export fn fnTimerStartImpl(nr: u8, param: u16, delay: u32) callconv(.c) void
         TO_FN_EXEC => delay *% @as(u32, @bitCast(10000 + @as(i32, doublePressFactor))) / 10000,
         else => delay,
     } else delay;
-    if (comptime dmcp_build) {
-        const now: u32 = rom.sys_current_ms();
-        if (nr < TMR_NUMBER) {
-            timer[nr].param = param;
-            timer[nr].timer_will_expire = now +% time;
-            timer[nr].state = TMR_RUNNING;
-        }
-    } else {
-        const now: i64 = g_get_monotonic_time();
-        if (nr < TMR_NUMBER) {
-            timer[nr].param = param;
-            // time * 1000 is uint32_t arithmetic, widened only when it meets now.
-            timer[nr].timer_will_expire = now + @as(i64, time *% 1000);
-            if (timer[nr].timer_will_expire < 0) {
-                timer[nr].timer_will_expire = time *% 1000;
-            }
-            timer[nr].state = TMR_RUNNING;
-        }
+    const now: u32 = rom.sys_current_ms();
+    if (nr < TMR_NUMBER) {
+        timer[nr].param = param;
+        timer[nr].timer_will_expire = now +% time;
+        timer[nr].state = TMR_RUNNING;
     }
     fnRebuildTimerRefresh();
 }
@@ -893,12 +816,8 @@ pub export fn fnUpdateTimerApp() callconv(.c) void {
     if (calcMode == CM_TIMER) {
         fnShowTimerApp();
         frontier_screen.displayShiftAndTamBuffer();
-        if (comptime dmcp_build) {
-            refreshLcd();
-            rom.lcd_refresh();
-        } else {
-            _ = refreshLcd(null);
-        }
+        refreshLcd();
+        rom.lcd_refresh();
     }
 }
 

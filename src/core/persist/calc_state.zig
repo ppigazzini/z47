@@ -176,6 +176,38 @@ pub export fn toInt32(str: [*:0]const u8) i32 {
     return @truncate(strtol(str, null, 10));
 }
 
+// True when a short integer of the file has a base outside 2 to 16: the entry is
+// skipped. The error is displayed at the end of the load, because a new named
+// variable clears lastErrorCode.
+pub var shortIntegerRefused: bool = false;
+
+// EXTRA_INFO_ON_CALC_ERROR: the line of the file the last restored byte is on,
+// and that byte.
+pub var restoredLine: u32 = 0;
+var restoredByte: u8 = 0;
+
+pub fn restore(buffer: [*c]u8, size: u32) u32 {
+    const restoredBytes = runtime.ioFileRead(buffer, size);
+
+    if (comptime calc_state_build_options.extra_info_on_calc_error) {
+        if (restoredBytes != 0) {
+            if (restoredByte == '\n') {
+                restoredLine +%= 1;
+            }
+            restoredByte = buffer[0];
+        }
+    }
+    return restoredBytes;
+}
+
+pub fn startRestore() void {
+    shortIntegerRefused = false;
+    if (comptime calc_state_build_options.extra_info_on_calc_error) {
+        restoredLine = 1;
+        restoredByte = 0;
+    }
+}
+
 pub export fn readLine(line: [*c]u8, maxLen: usize) void {
     const out = line orelse return;
     if (maxLen == 0) {
@@ -185,18 +217,18 @@ pub export fn readLine(line: [*c]u8, maxLen: usize) void {
     var idx: usize = 0;
 
     if (runtime.ioEof() == 0) {
-        _ = runtime.ioFileRead(&out[idx], 1);
+        _ = restore(&out[idx], 1);
         while ((out[idx] == '\n' or out[idx] == '\r') and runtime.ioEof() == 0) {
-            _ = runtime.ioFileRead(&out[idx], 1);
+            _ = restore(&out[idx], 1);
         }
 
         while (idx < end and out[idx] != '\n' and out[idx] != '\r' and runtime.ioEof() == 0) {
             idx += 1;
-            _ = runtime.ioFileRead(&out[idx], 1);
+            _ = restore(&out[idx], 1);
         }
         // line longer than buffer: drain to EOL so the next read resyncs
         while (out[idx] != '\n' and out[idx] != '\r' and runtime.ioEof() == 0) {
-            _ = runtime.ioFileRead(&out[idx], 1);
+            _ = restore(&out[idx], 1);
         }
     }
 
@@ -214,17 +246,17 @@ pub export fn read2Lines(line1: [*c]u8, maxLen1: usize, line2: [*c]u8, maxLen2: 
     const end2: usize = if (maxLen2 == 0) 0 else maxLen2 - 1;
     var idx1: usize = 0;
     if (runtime.ioEof() == 0) {
-        _ = runtime.ioFileRead(&l1[idx1], 1);
+        _ = restore(&l1[idx1], 1);
         while ((l1[idx1] == '\n' or l1[idx1] == '\r') and runtime.ioEof() == 0) {
-            _ = runtime.ioFileRead(&l1[idx1], 1);
+            _ = restore(&l1[idx1], 1);
         }
         while (idx1 < end1 and l1[idx1] != '\n' and l1[idx1] != '\r' and runtime.ioEof() == 0) {
             idx1 += 1;
-            _ = runtime.ioFileRead(&l1[idx1], 1);
+            _ = restore(&l1[idx1], 1);
         }
         // overflow: drain to EOL so eol1 and the file position stay correct
         while (l1[idx1] != '\n' and l1[idx1] != '\r' and runtime.ioEof() == 0) {
-            _ = runtime.ioFileRead(&l1[idx1], 1);
+            _ = restore(&l1[idx1], 1);
         }
     }
     const eol1 = l1[idx1];
@@ -232,14 +264,14 @@ pub export fn read2Lines(line1: [*c]u8, maxLen1: usize, line2: [*c]u8, maxLen2: 
 
     var idx2: usize = 0;
     if (runtime.ioEof() == 0) {
-        _ = runtime.ioFileRead(&l2[idx2], 1);
+        _ = restore(&l2[idx2], 1);
         const eol2 = l2[idx2];
         if ((((eol1 == '\n') and (eol2 == '\n')) or ((eol1 == '\r') and (eol2 == '\r'))) and runtime.ioEof() == 0) {
             l2[idx2] = 0;
             return;
         }
         if ((((eol1 == '\r') and (eol2 == '\n')) or ((eol1 == '\n') and (eol2 == '\r'))) and runtime.ioEof() == 0) {
-            _ = runtime.ioFileRead(&l2[idx2], 1);
+            _ = restore(&l2[idx2], 1);
             if (((l2[idx2] == '\n') or (l2[idx2] == '\r')) and runtime.ioEof() == 0) {
                 l2[idx2] = 0;
                 return;
@@ -247,11 +279,11 @@ pub export fn read2Lines(line1: [*c]u8, maxLen1: usize, line2: [*c]u8, maxLen2: 
         }
         while (idx2 < end2 and l2[idx2] != '\n' and l2[idx2] != '\r' and runtime.ioEof() == 0) {
             idx2 += 1;
-            _ = runtime.ioFileRead(&l2[idx2], 1);
+            _ = restore(&l2[idx2], 1);
         }
         // overflow: drain to EOL so the next read resyncs
         while (l2[idx2] != '\n' and l2[idx2] != '\r' and runtime.ioEof() == 0) {
-            _ = runtime.ioFileRead(&l2[idx2], 1);
+            _ = restore(&l2[idx2], 1);
         }
     }
     l2[idx2] = 0;

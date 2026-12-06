@@ -4,5 +4,6 @@ hal/audio.c
 hal/print_ir.c
 hal/printerWindow.c
 hal/io.c
+hal/keys.c
 hal/lcd.c
 gtkGui.c

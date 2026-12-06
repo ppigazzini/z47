@@ -95,6 +95,8 @@
 #define kbd_std_R47f_g oracle_kbd_std_R47f_g
 #define kbd_std_R47fg_bk oracle_kbd_std_R47fg_bk
 #define kbd_std_R47fg_g oracle_kbd_std_R47fg_g
+#define kbd_xfn_C47 oracle_kbd_xfn_C47
+#define kbd_xfn_R47 oracle_kbd_xfn_R47
 
 #define _assignItem oracle_assignItem
 #define assignEnterAlpha oracle_assignEnterAlpha
@@ -106,6 +108,7 @@
 #define assignToMyMenu oracle_assignToMyMenu
 #define assignToUserMenu oracle_assignToUserMenu
 #define createMenu oracle_createMenu
+#define createUserMenuFromList oracle_createUserMenuFromList
 #define fnAssign oracle_fnAssign
 #define fnClearUserMenus oracle_fnClearUserMenus
 #define fnDeleteMenu oracle_fnDeleteMenu

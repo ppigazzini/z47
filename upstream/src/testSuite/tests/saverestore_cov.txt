@@ -19,6 +19,10 @@ Out: EC=0
 Func: fnDataDecimalRoundtripCov
 In:  FARG=0
 Out: EC=0 RX=Real:"1"
+; a short integer of a hand-written data file, with and without its sign
+Func: fnDataShortIntSignCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
 ; full state save
 Func: fnSave
 In:  FARG=0 RX=Real:"5"
@@ -33,3 +37,8 @@ Out: EC=0
 Func: fnExportProgram
 In:  FARG=0
 Out: EC=0
+; a long integer of a hand-written data file, with and without its sign, and
+; values that are not a long integer
+Func: fnDataLongIntSignCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"

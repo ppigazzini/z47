@@ -7,7 +7,7 @@ browsers/flagBrowser	shell/browsers/flag_browser	port	symbol
 browsers/fontBrowser	shell/browsers/font_browser	port	symbol
 browsers/registerBrowser	shell/browsers/register_browser	port	symbol
 bufferize	core/text/gap_insert;shell/display/bufferize	port	symbol
-c47	shell/c47	port	symbol
+c47	core/hal/dmcp_rom;shell/c47	port	symbol
 c47Extensions/addons	abi/host;frontier;shell/extensions/addons	port	symbol
 c47Extensions/graphText	shell/plot/graph_text	port	symbol
 c47Extensions/graphs	core/analysis/graph;shell/plot/graphs;shell/plot/plot_zoom	port	symbol
@@ -18,8 +18,8 @@ c47Extensions/radioButtonCatalog	shell/extensions/radio_button_catalog	port	symb
 c47Extensions/textfiles	shell/extensions/textfiles	port	symbol
 c47Extensions/xeqm	shell/extensions/xeqm	port	symbol
 calcMode	shell/calc_mode	port	symbol
-charString	abi/c47_string;abi/glyph_code;core/state/base/byte_copy;core/text/display_string_transform;core/text/label_truncate;core/text/string_edit;shell/convert/conversion_name_codec;shell/display/text/char_string	port	symbol
-config	core/persist/calc_state_runtime;frontier;shell/clear_all;shell/config;shell/frontend_settings;shell/program/keys_management	port	symbol
+charString	abi/c47_string;abi/glyph_code;core/program/program_serialization_io;core/state/base/byte_copy;core/text/display_string_transform;core/text/label_truncate;core/text/string_edit;shell/convert/conversion_name_codec;shell/display/text/char_string	port	symbol
+config	abi/config_bounds;core/persist/calc_state_runtime;frontier;shell/clear_all;shell/config;shell/frontend_settings;shell/program/keys_management	port	symbol
 constants	abi/constants/constants	port	symbol
 conversionAngles	shell/convert/conversion_angles	port	symbol
 conversionUnits	shell/convert/conversion_pairs;shell/convert/conversion_units	port	symbol
@@ -50,7 +50,7 @@ fonts	core/text/fonts;core/text/glyph_font_search	port	symbol
 fractions	shell/convert/fractions	port	symbol
 integers	shell/convert/integers	port	symbol
 items	frontier;shell/browsers/asn_browser;shell/display/items/items	port	symbol
-keyboard	core/input/keyboard_hit_test;core/input/keyboard_state;core/input/keyboard_state_runtime;core/input/keyboard_state_shared	port	symbol
+keyboard	core/input/keyboard_state;core/input/keyboard_state_runtime;core/input/keyboard_state_shared	port	symbol
 logicalOps/and	core/numeric/integer/logical_boolean_ops	port	symbol
 logicalOps/countBits	core/numeric/integer/bit_manipulation	port	symbol
 logicalOps/mask	core/numeric/integer/bit_manipulation	port	symbol

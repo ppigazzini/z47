@@ -10,11 +10,17 @@ const display_owned = @import("gtk_gui_display.zig");
 const keypress_owned = @import("gtk_gui_keypress.zig");
 const setup_ui_owned = @import("gtk_gui_setup_ui.zig");
 // The ported GTK entry point main() + program globals (was c47-gtk.c via the
-// retired gtk_c47_gtk_legacy.c shim), and the HP 82240B print-out window whose
-// printerWindowByte the HAL object's sendByteIR calls.
+// retired gtk_c47_gtk_legacy.c shim), the HP 82240B print-out window whose
+// printerWindowByte the HAL object's sendByteIR calls, and hal/keys.c and
+// hal/gui.c: the key buffer the GTK thread pushes to, and the calculator thread
+// with the calls it hands the GTK thread.
 comptime {
     _ = @import("gtk_c47_main.zig");
     _ = @import("gtk_printer_window.zig");
+    _ = @import("gtk_keys_runtime.zig");
+    _ = @import("gtk_calc_thread.zig");
+    _ = events_owned;
+    _ = shortcut_owned;
 }
 
 const GdkEventKey = @import("gtk_gui_host_decls.zig").GdkEventKey;
@@ -28,8 +34,8 @@ extern fn drawScreen(widget: ?*anyopaque, cr: ?*anyopaque, data: ?*anyopaque) c_
 extern var writeExportAll: u8;
 // c47.c global: --headless and the menu-dump lanes run with no interface.
 extern var headlessMode: bool;
-extern fn btnPressed(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) void;
-extern fn btnReleased(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) void;
+// hal/gui.c: runs a call on the GTK thread and returns when it has finished.
+extern fn guiRunSync(func: *const fn (data: ?*anyopaque) callconv(.c) void, data: ?*anyopaque) void;
 extern fn gtk_events_pending() c_int;
 extern fn gtk_main_iteration() c_int;
 
@@ -107,8 +113,27 @@ pub export fn z47_labelCaptionNormal(key: *const label_owned.calcKey_t, button: 
     label_owned.labelCaptionNormal(key, button, lbl_f, lbl_g, lbl_l);
 }
 
-pub export fn calcModeTamGui() callconv(.c) void {
+// The bezel and the key labels are GTK widgets, so they change on the GTK thread,
+// while the calculator thread waits.
+fn calcModeNormalGuiNow(unused: ?*anyopaque) callconv(.c) void {
+    _ = unused;
+    display_owned.calcModeNormalGui();
+}
+
+fn calcModeAimGuiNow(unused: ?*anyopaque) callconv(.c) void {
+    _ = unused;
+    display_owned.calcModeAimGui();
+}
+
+fn calcModeTamGuiNow(unused: ?*anyopaque) callconv(.c) void {
+    _ = unused;
     display_owned.calcModeTamGui();
+}
+
+pub export fn calcModeTamGui() callconv(.c) void {
+    if (!headlessMode) {
+        guiRunSync(&calcModeTamGuiNow, null);
+    }
 }
 
 pub export fn hideAllWidgets() callconv(.c) void {
@@ -116,11 +141,15 @@ pub export fn hideAllWidgets() callconv(.c) void {
 }
 
 pub export fn calcModeAimGui() callconv(.c) void {
-    display_owned.calcModeAimGui();
+    if (!headlessMode) {
+        guiRunSync(&calcModeAimGuiNow, null);
+    }
 }
 
 pub export fn calcModeNormalGui() callconv(.c) void {
-    display_owned.calcModeNormalGui();
+    if (!headlessMode) {
+        guiRunSync(&calcModeNormalGuiNow, null);
+    }
 }
 
 pub export fn moveLabels() callconv(.c) void {
@@ -133,16 +162,6 @@ pub export fn debugLabelConsistency(lbl: [*c]const u8, ctx: [*c]const u8, key: ?
 
 pub export fn z47_labelCaptionAim(key: *const label_owned.calcKey_t, button: ?*anyopaque, lbl_g: ?*anyopaque, lbl_l: ?*anyopaque) callconv(.c) void {
     label_owned.labelCaptionAim(key, button, lbl_g, lbl_l);
-}
-
-pub export fn z47_btnPressed_signal(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    btnPressed(widget, event, data);
-    return 0;
-}
-
-pub export fn z47_btnReleased_signal(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    btnReleased(widget, event, data);
-    return 0;
 }
 
 pub export fn btnClicked_NU(widget: ?*anyopaque, data: ?[*:0]const u8) callconv(.c) void {
@@ -211,36 +230,8 @@ pub export fn shortCutFNCommand(
     );
 }
 
-pub export fn z47_btnFnPressed_wrapper(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.btnFnPressedWrapper(widget, event, data);
-}
-
-pub export fn z47_btnFnReleased_wrapper(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.btnFnReleasedWrapper(widget, event, data);
-}
-
-pub export fn z47_keyPressed_wrapper(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.keyPressedImpl(widget, event, data);
-}
-
-pub export fn z47_keyReleased_wrapper(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.keyReleasedImpl(widget, event, data);
-}
-
-pub export fn z47_keyPressed_impl(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.keyPressedImpl(widget, event, data);
-}
-
-pub export fn z47_keyPressed_c_impl(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
-    return keypress_owned.keyPressedCImpl(widget, event, data);
-}
-
 pub export fn setupUI() callconv(.c) void {
     setup_ui_owned.setupUI();
-}
-
-pub export fn z47_keyReleased_impl(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.keyReleasedImpl(widget, event, data);
 }
 
 pub export fn z47_drawScreen_wrapper(widget: ?*anyopaque, cr: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
@@ -251,16 +242,4 @@ pub export fn z47_drawScreen_wrapper(widget: ?*anyopaque, cr: ?*anyopaque, data:
     // when exporting headlessly, so skip it.
     if (writeExportAll != 0) return 0; // FALSE
     return drawScreen(widget, cr, data);
-}
-
-pub export fn z47_destroyCalc(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.destroyCalc(widget, event, data);
-}
-
-pub export fn z47_onConfigureEvent(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.onConfigureEvent(widget, event, data);
-}
-
-pub export fn z47_onUIActivity(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    return events_owned.onUiActivity(widget, event, data);
 }

@@ -10,6 +10,7 @@
   #define FT_DYADIC   102
   #define FT_SINGLEX  103
   #define FT_EXTERNAL 104
+  #define FT_MONADICOUT1  105
 
 bool_t  exitKeyWaiting(void);
 #define DISPLAY_WAIT_FOR_RELEASE true
@@ -24,6 +25,9 @@ bool_t registerFMAOutputPlainString(calcRegister_t regist, char* prefix, char *d
 bool_t registerMultiplyAddToReal34(calcRegister_t regist, real34_t *result, realContext_t *c);
 bool_t getAngleModeForRegister3r(calcRegister_t registerNo, angularMode_t *angleMode );
 void   processResultantLongReal(uint16_t registerNo, int function, int functionType, real_t *paramX, real_t *paramY, real_t *paramTemp, angularMode_t *angleMode, angularMode_t *tmpAngle);
+
+int32_t xfnTargetDigits(void);
+int32_t xfnWorkingDigits(void);
 
 void fnXXfn         (uint16_t function);
 void fnXXfn_ToDEG   (uint16_t registerNo);
@@ -56,5 +60,8 @@ void fnXXfn_YRTX    (uint16_t registerNo);
 void fnXXfn_RDP     (uint16_t digits);
 void fnXXfn_RSD     (uint16_t digits);
 void fnXXfn_CHS     (uint16_t registerNo);
+void fnXXfn_ABS     (uint16_t registerNo);
+void fnXXfn_toREAL  (uint16_t registerNo);
+void fnXShow        (uint16_t unusedButMandatoryParameter);
 
 #endif // !XFN_H

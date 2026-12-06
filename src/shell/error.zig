@@ -234,7 +234,7 @@ const errorMessageTexts = [NUMBER_OF_ERROR_CODES][]const u8{
     "This system flag is write protected",
     "Output would exceed 508 characters",
     "This does not work with an empty string",
-    "No backup data found",
+    "Cannot read file",
     "Undefined source variable",
     "This variable is write protected",
     "No matrix indexed",

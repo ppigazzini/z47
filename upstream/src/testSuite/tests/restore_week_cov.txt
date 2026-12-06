@@ -1,0 +1,10 @@
+;*************************************************************
+;** The week rule days a state file supplies. A day outside **
+;** 1 to 7 is restored as the ISO day, a day inside it is   **
+;** unchanged. X is 1 when every pair has its expected      **
+;** days.                                                   **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+Func: fnRestoreWeekRuleCov
+Out: EC=0 RX=Real:"1"

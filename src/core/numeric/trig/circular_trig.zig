@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const std = @import("std");
 const abi = @import("abi");
-const is_dmcp_build = @import("builtin").target.os.tag == .freestanding;
 const build_options = @import("math_command_wrappers_build_options");
 const runtime = @import("../command_wrappers/runtime.zig");
 
@@ -233,18 +232,14 @@ fn doTaylorIterations(
         }
 
         if (runtime.explicitTaylorIterVisibilitySelection and checkHalfSec()) {
-            var ss: [100]u8 = undefined;
-            abi.fmtBufZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ iteration, taylor_iteration_max, -@as(i16, @truncate(t_exp)) });
-            ss[40] = 0; // hard limit to what the screen shows
-            _ = progressHalfSecUpdate_Integer(halfSec_timed, ss[0..40 :0].ptr, epsilon_digits, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            var ss: [41]u8 = undefined; // hard limit to what the screen shows
+            const text = runtime.bufPrintZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ iteration, taylor_iteration_max, -@as(i16, @truncate(t_exp)) }) catch unreachable;
+            _ = progressHalfSecUpdate_Integer(halfSec_timed, text.ptr, epsilon_digits, halfSec_clearZ, halfSec_clearT, halfSec_disp);
         }
-        // Firmware only: the host build runs the Taylor loop to completion.
-        if (comptime is_dmcp_build) {
-            if (exitKeyWaiting()) {
-                _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", @intCast(iteration), halfSec_clearZ, halfSec_clearT, halfSec_disp);
-                runtime.displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
-                break;
-            }
+        if (exitKeyWaiting()) {
+            _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", @intCast(iteration), halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            runtime.displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
+            break;
         }
     }
 
@@ -419,8 +414,14 @@ pub fn convertAngleToSinCosTan(
 
     // sin(90-x) = cos(x), cos(90-x) = sin(x)
     if (angular_mode != runtime.amRadian and runtime.realCompareEqual(&angle, &angle45)) {
-        if (sin_out) |output| copyReal(output, abi.constants.const39_root2on2());
-        if (cos_out) |output| copyReal(output, abi.constants.const39_root2on2());
+        if (saved_context_digits <= 39) {
+            if (sin_out) |output| copyReal(output, abi.constants.const39_root2on2());
+            if (cos_out) |output| copyReal(output, abi.constants.const39_root2on2());
+        } else {
+            runtime.realSquareRoot(runtime.z47_math_wrappers_const_1on2(), &angle, &c);
+            if (sin_out) |output| copyReal(output, &angle);
+            if (cos_out) |output| copyReal(output, &angle);
+        }
         if (tan_out) |output| {
             runtime.realSetOne(output);
         }

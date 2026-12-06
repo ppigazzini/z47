@@ -248,9 +248,6 @@ fn studentTNormalUpper(x: *const real_t, nu: *const real_t, res: *real_t, real_c
     dr.WP34S_Cdfu_Q(x, &tail, real_context);
     studentTNormalAdjustment(x, nu, &adjustment, real_context);
     dr.realSubtract(&tail, &adjustment, res, real_context);
-    if (dr.realCompareLessEqual(res, dr.const0())) {
-        dr.realCopy(dr.const1e_10000(), res);
-    }
 }
 
 fn studentTNormalCentral(x: *const real_t, nu: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) void {
@@ -335,9 +332,6 @@ fn studentTUpperMagnitudeKnownBeta(x: *const real_t, nu: *const real_t, known_lo
     dr.realSubtract(&log_prefix, &log_beta, &log_prefix, calculation_context);
     studentTBetaUpper(dr.const1on2(), &half_nu, &beta_x, &beta_complement, &log_prefix, &tail, calculation_context);
     dr.realMultiply(&tail, dr.const1on2(), &tail, calculation_context);
-    if (dr.realIsZero(&tail)) {
-        dr.realCopy(dr.const1e_10000(), &tail);
-    }
     dr.realPlus(&tail, res, real_context);
 }
 
@@ -426,9 +420,6 @@ pub fn wp34sPdfT(x: *const real_t, nu: *const real_t, res: *real_t, real_context
     dr.realMultiply(&exponent, &coefficient, &exponent, calculation_context);
     dr.realSubtract(&log_normalisation, &exponent, &exponent, calculation_context);
     dr.realExponential(&exponent, &exponent, calculation_context);
-    if (dr.realIsZero(&exponent)) {
-        dr.realCopy(dr.const1e_10000(), &exponent);
-    }
     dr.realPlus(&exponent, res, real_context);
 }
 

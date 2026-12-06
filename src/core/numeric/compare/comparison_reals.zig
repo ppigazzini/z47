@@ -6,11 +6,13 @@
 // math_command_wrappers.zig on !use_fake_wp34s_harness_surface) because the
 // parity fake runtime defines several of these symbols itself.
 //
-// The realCompareAbs*/realIsAnInteger temporaries are 159 digits wide when
-// either 159-digit option is compiled in (ALLOW_159) and 75 otherwise.  The
-// same switch sets the width the bug screen refuses above and the number it
-// prints, so the narrower builds -- every DMCP package, where defines.h
-// #undef's both options -- refuse a 76-digit operand instead of computing it.
+// The realIsAnInteger temporary is 159 digits wide when either 159-digit
+// option is compiled in (ALLOW_159) and 75 otherwise.  The same switch sets
+// the width the bug screen refuses above and the number it prints, so the
+// narrower builds -- every DMCP package, where defines.h #undef's both
+// options -- refuse a 76-digit operand instead of computing it.  The
+// realCompareAbs copy is sized by its operands instead, and keeps to the frame
+// up to that same width.
 
 const std = @import("std");
 const abi = @import("abi");
@@ -32,7 +34,8 @@ extern fn realToIntegralValue(
     mode: runtime.rounding_t,
     real_context: *runtime.realContext_t,
 ) void;
-extern fn decNumberCopyAbs(result: *runtime.real_t, rhs: *const runtime.real_t) *runtime.real_t;
+extern fn decNumberCopy(result: *runtime.real_t, rhs: *const runtime.real_t) *runtime.real_t;
+extern fn decNumberCopySign(result: *runtime.real_t, lhs: *const runtime.real_t, rhs: *const runtime.real_t) *runtime.real_t;
 extern fn decQuadCompare(
     result: *runtime.real34_t,
     lhs: *const runtime.real34_t,
@@ -53,7 +56,8 @@ const DECDPUN: i32 = 3;
 const allow_159 = runtime.option_cubic_159 or runtime.option_eigen_159;
 const max_compare_digits: i32 = if (allow_159) 159 else 75;
 
-/// The `REAL_T_PTR(name, k)` scratch of the abs-compare bodies, k digits wide.
+/// The `REAL_T_PTR(name, k)` scratch of realIsAnInteger, k digits wide, which
+/// also holds a realCompareAbs copy of up to k digits.
 const CompareScratch = extern struct {
     storage: if (allow_159) Real159 else runtime.real_t,
 
@@ -67,6 +71,10 @@ const CompareScratch = extern struct {
 
 fn maxI32(lhs: i32, rhs: i32) i32 {
     return if (lhs > rhs) lhs else rhs;
+}
+
+fn minI32(lhs: i32, rhs: i32) i32 {
+    return if (lhs < rhs) lhs else rhs;
 }
 
 fn bugScreen(comptime message: [:0]const u8) void {
@@ -244,32 +252,54 @@ pub export fn real34CompareLessThan(number1: *const runtime.real34_t, number2: *
     return !runtime.real34IsNaN(&compare) and runtime.real34IsNegative(&compare) and !runtime.real34IsZero(&compare);
 }
 
-pub export fn realCompareAbsGreaterThan(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {
+// Returns -1, 0 or 1 as |number1| is less than, equal to or greater than |number2|, and 2 when an operand is NaN, without writing an operand. With opposite
+// signs the operand of fewer digits is copied and given the sign of the other. With a common sign the operands compare in place, reversed when negative.
+// The comparison result is written over the copy buffer, which decNumber permits for an operand. The buffer is sized at run time to the operand of fewer
+// digits, and to no less than the context digits, as a NaN result takes the NaN operand's payload up to that many digits. A width the frame scratch
+// holds stays on the frame and a wider one comes from the heap; when the heap has no room the RAM-full error is reported and the operands are unordered.
+fn realCompareAbs(number1: *const runtime.real_t, number2: *const runtime.real_t) i32 {
     var context: runtime.realContext_t = runtime.ctxtReal39;
-    var num1: CompareScratch = undefined;
-    var num2: CompareScratch = undefined;
-
-    if (maxI32(number1.digits, number2.digits) > max_compare_digits) {
-        bugScreen(std.fmt.comptimePrint("Exceed {d} digits :realCompareAbsGreaterThan", .{max_compare_digits}));
+    const k: i32 = maxI32(context.digits, minI32(number1.digits, number2.digits));
+    var frame_copy: CompareScratch = undefined;
+    const heap_copy: ?*runtime.real_t = if (k > max_compare_digits) runtime.mallocRealDigits(@intCast(k)) else null;
+    defer runtime.freeReal(heap_copy);
+    const copy: *runtime.real_t = if (k <= max_compare_digits) frame_copy.ptr() else heap_copy orelse {
+        runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
+        return 2;
+    };
+    var operand1: *const runtime.real_t = number1;
+    var operand2: *const runtime.real_t = number2;
+    if (runtime.realIsNegative(number1) != runtime.realIsNegative(number2)) {
+        if (number1.digits <= number2.digits) {
+            _ = decNumberCopy(copy, number1);
+            _ = decNumberCopySign(copy, copy, number2);
+            operand1 = copy;
+        } else {
+            _ = decNumberCopy(copy, number2);
+            _ = decNumberCopySign(copy, copy, number1);
+            operand2 = copy;
+        }
     }
-    _ = decNumberCopyAbs(num1.ptr(), number1);
-    _ = decNumberCopyAbs(num2.ptr(), number2);
-    realCompare(num1.constPtr(), num2.constPtr(), num2.ptr(), &context);
-    return !runtime.realIsNaN(num2.constPtr()) and realIsPositive(num2.constPtr()) and !runtime.realIsZero(num2.constPtr());
+    if (runtime.realIsNegative(operand1)) {
+        realCompare(operand2, operand1, copy, &context);
+    } else {
+        realCompare(operand1, operand2, copy, &context);
+    }
+    if (runtime.realIsNaN(copy)) {
+        return 2;
+    }
+    if (runtime.realIsZero(copy)) {
+        return 0;
+    }
+    return if (runtime.realIsNegative(copy)) -1 else 1;
+}
+
+pub export fn realCompareAbsGreaterThan(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {
+    return realCompareAbs(number1, number2) == 1;
 }
 
 pub export fn realCompareAbsLessThan(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {
-    var context: runtime.realContext_t = runtime.ctxtReal39;
-    var num1: CompareScratch = undefined;
-    var num2: CompareScratch = undefined;
-
-    if (maxI32(number1.digits, number2.digits) > max_compare_digits) {
-        bugScreen(std.fmt.comptimePrint("Exceed {d} digits :realCompareAbsLessThan", .{max_compare_digits}));
-    }
-    _ = decNumberCopyAbs(num1.ptr(), number1);
-    _ = decNumberCopyAbs(num2.ptr(), number2);
-    realCompare(num1.constPtr(), num2.constPtr(), num2.ptr(), &context);
-    return !runtime.realIsNaN(num2.constPtr()) and runtime.realIsNegative(num2.constPtr()) and !runtime.realIsZero(num2.constPtr());
+    return realCompareAbs(number1, number2) == -1;
 }
 
 pub export fn realCompareEqual(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {
@@ -300,17 +330,7 @@ pub export fn realCompareIdentical(number1: *const runtime.real_t, number2: *con
 }
 
 pub export fn realCompareAbsEqual(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {
-    var context: runtime.realContext_t = runtime.ctxtReal39;
-    var num1: CompareScratch = undefined;
-    var num2: CompareScratch = undefined;
-
-    if (maxI32(number1.digits, number2.digits) > max_compare_digits) {
-        bugScreen(std.fmt.comptimePrint("Exceed {d} digits :realCompareAbsEqual", .{max_compare_digits}));
-    }
-    _ = decNumberCopyAbs(num1.ptr(), number1);
-    _ = decNumberCopyAbs(num2.ptr(), number2);
-    realCompare(num1.constPtr(), num2.constPtr(), num2.ptr(), &context);
-    return runtime.realIsZero(num2.constPtr());
+    return realCompareAbs(number1, number2) == 0;
 }
 
 pub export fn realCompareGreaterEqual(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {

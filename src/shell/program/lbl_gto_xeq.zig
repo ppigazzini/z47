@@ -11,18 +11,15 @@
 // Faithful, line-by-line port of the C. executeOneStep's per-step TRACE line is
 // gated on the ir_printing build option, as the C gates it on OPTION_IR_PRINTING;
 // the PC_BUILD+DEBUG_EXECUTE console trace beside it is not built here. The
-// DMCP_BUILD key-poll block in runProgram is firmware-only
-// (gated on dmcp_build); the host uses refreshLcd. The EXTRA_INFO hints build
-// their text into errorMessage and interpolate the same values the C sprintf
-// does; the tmpString sprintf bug-paths are dropped (their control flow is a
-// no-op). This file is hot (executeOneStep runs per program step) so it stays
-// in main .text.
+// EXTRA_INFO hints build their text into errorMessage and interpolate the same
+// values the C sprintf does; the tmpString sprintf bug-paths are dropped (their
+// control flow is a no-op). This file is hot (executeOneStep runs per program
+// step) so it stays in main .text.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
-const dmcp_build: bool = frontier_build_options.dmcp_build;
 const ir_printing: bool = frontier_build_options.ir_printing;
 const frontier_print = @import("../print/print.zig");
 const frontier_decode = @import("decode.zig");
@@ -177,6 +174,7 @@ const ITM_SNAP: u16 = 1405;
 const ITM_END: u16 = 1458;
 const ITM_LBLQ: u16 = 1503;
 const ITM_RTNP1: u16 = 1579;
+const ITM_RTNSTP: u16 = 2799;
 const ITM_SKIP: u16 = 1603;
 
 // The STRUCT tokens executeOneStep places the step pointer for itself.
@@ -274,6 +272,7 @@ extern var ram: [*c]u32;
 extern var tam: tamState_t;
 extern var calcMode: u8;
 extern var dynamicMenuItem: i16;
+extern var lastFunc: i16;
 extern var numberOfLabels: u16;
 extern var labelList: [*c]align(4) labelList_t;
 extern var programList: [*c]align(4) programList_t;
@@ -360,20 +359,10 @@ extern fn fnTimerStart(nr: u8, param: u16, time: u32) void;
 extern fn setLastKeyCode(key: c_int) void;
 
 // DMCP SDK functions. On firmware these live in the calculator ROM and are
-// reached through its function table. On the host they are real linkable
-// symbols (gtk_lcd_runtime). They are only called inside dmcp_build comptime
-// blocks (lcd_refresh has a host call too, so keep the host extern).
+// reached through its function table; dmcp_rom binds the host's own symbols of
+// the same names, so every lane calls them alike.
 const old_hw: bool = frontier_build_options.old_hw;
 const rom = @import("dmcp_rom");
-
-extern fn lcd_refresh() void; // host symbol; firmware path uses the ROM entry.
-fn lcdRefresh() void {
-    if (comptime dmcp_build) {
-        rom.lcd_refresh();
-    } else {
-        lcd_refresh();
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Inline wrappers (the C macros / static inlines)
@@ -695,11 +684,7 @@ pub export fn fnReturn(skip: u16) callconv(.c) void {
         currentInputVariable = INVALID_VARIABLE;
         screenUpdatingMode = SCRUPD_AUTO; // &= ~SCRUPD_MANUAL_STATUSBAR;
         frontier_screen.refreshScreen(3);
-        if (comptime dmcp_build) {
-            lcdRefresh();
-        } else {
-            _ = frontier_screen.refreshLcd(null);
-        }
+        rom.lcd_refresh();
     }
 
     // A subroutine is running
@@ -733,21 +718,32 @@ pub export fn fnReturn(skip: u16) callconv(.c) void {
 
     // Not in a subroutine
     else {
-        // Rest one step past this RTN, staying inside the current main program.
-        if (isAtEndOfProgram(currentStep) != 0 or frontier_manage.isAtEndOfPrograms(currentStep) // ended via END (the main program terminator)
-        or isAtEndOfProgram(frontier_next_step.findNextStep(currentStep)) != 0 or frontier_manage.isAtEndOfPrograms(frontier_next_step.findNextStep(currentStep))) { // or the RTN's next step is that END
-            goToPgmStep(currentProgramNumber, 1); // wrap to the start of the active main program (never cross into the next one)
-            pemCursorIsZerothStep = 1;
-        } else {
+        dynamicMenuItem = -1; // to ensure return is correctly executed when picked from a dynamc menu
+        if ((lastFunc == ITM_RTNSTP) and (programRunStop == PGM_RUNNING)) { // 42 RTN rest on the instruction after the RTN when executed in a program
+            // Rest one step past this RTN
             var rtnGlobalStep: i32 = 1;
             var stepScan: [*c]u8 = beginOfProgramMemory;
             while (stepScan != null and @intFromPtr(stepScan) < @intFromPtr(currentStep)) : (stepScan = frontier_next_step.findNextStep(stepScan)) {
                 rtnGlobalStep += 1;
             }
             goToGlobalStep(rtnGlobalStep + 1); // rest on the instruction after the RTN (next routine in the same main program)
+        } else {
+            goToPgmStep(currentProgramNumber, 1);
+            pemCursorIsZerothStep = 1;
         }
         cleanLocalFlagsAndRegisters();
     }
+}
+
+// ===========================================================================
+// fn42Return
+// ===========================================================================
+pub export fn fn42Return(unusedButMandatoryParameter: u16) callconv(.c) void {
+    _ = unusedButMandatoryParameter;
+    const previousLastFunc = lastFunc;
+    lastFunc = ITM_RTNSTP;
+    fnReturn(0);
+    lastFunc = previousLastFunc;
 }
 
 // ===========================================================================
@@ -1021,17 +1017,34 @@ fn _executeOp(paramAddress_arg: [*c]u8, op: u16, paramMode: u16) void {
     }
 }
 
+// The refused literal's hint: the program and step it sits on, ahead of the
+// sentence already in the first half of errorMessage.
+fn putLiteralStepHint() void {
+    abi.fmtBufZ(errorMessage[ERROR_MESSAGE_LENGTH / 2 .. ERROR_MESSAGE_LENGTH], "program {d}, step {d}:", .{ currentProgramNumber, currentLocalStepNumber });
+    c_moreInfoOnError("In function _putLiteral:", errorMessage + ERROR_MESSAGE_LENGTH / 2, errorMessage, null);
+}
+
 fn _putLiteral(literalAddress_arg: [*c]u8) void {
     var literalAddress = literalAddress_arg;
     const kind: u8 = literalAddress[0];
     literalAddress += 1;
     switch (kind) {
         BINARY_SHORT_INTEGER => {
-            liftStack();
-            setSystemFlag(FLAG_ASLIFT);
-            _ = reallocateRegister(REGISTER_X, dtShortInteger, 0, literalAddress[0]);
+            const base: u8 = literalAddress[0];
             literalAddress += 1;
-            _ = frontier_char_string.xcopy(getRegisterDataPointer(REGISTER_X), literalAddress, toBytes(SHORT_INTEGER_SIZE_IN_BLOCKS));
+
+            if (abi.config_bounds.isShortIntegerBase(base)) {
+                liftStack();
+                setSystemFlag(FLAG_ASLIFT);
+                _ = reallocateRegister(REGISTER_X, dtShortInteger, 0, base);
+                _ = frontier_char_string.xcopy(getRegisterDataPointer(REGISTER_X), literalAddress, toBytes(SHORT_INTEGER_SIZE_IN_BLOCKS));
+            } else {
+                frontier_error.displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
+                if (comptime extra_info) {
+                    abi.fmtBufZ(errorMessage[0 .. ERROR_MESSAGE_LENGTH / 2], "base {d}, the base of the integer must be from 2 to 16!", .{base});
+                    putLiteralStepHint();
+                }
+            }
         },
 
         BINARY_REAL34 => {
@@ -1058,15 +1071,16 @@ fn _putLiteral(literalAddress_arg: [*c]u8) void {
             mpz_init(&val);
 
             frontier_decode.getStringLabelOrVariableName(literalAddress + 1);
-            if (stringToLongInteger(tmpStringLabelOrVariableName, base, &val) == 0) { // every digit is valid in the base
+            // The digits have no value in a base outside 2 to 16, so the literal is refused, as closeNIM refuses it: another base would give another number.
+            if (abi.config_bounds.isShortIntegerBase(base) and stringToLongInteger(tmpStringLabelOrVariableName, base, &val) == 0) { // every digit is valid in the base
                 liftStack();
                 setSystemFlag(FLAG_ASLIFT);
                 frontier_register_value_conversions.convertLongIntegerToShortIntegerRegister(&val, literalAddress[0], REGISTER_X);
             } else {
                 frontier_error.displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
                 if (comptime extra_info) {
-                    abi.fmtBufZ(errorMessage[0..512], "string {s} contain a digit not allowed in base {d}!", .{ std.mem.span(tmpStringLabelOrVariableName), base });
-                    c_moreInfoOnError("In function _putLiteral:", errorMessage, null, null);
+                    abi.fmtBufZ(errorMessage[0 .. ERROR_MESSAGE_LENGTH / 2], "string {s} contain a digit not allowed in base {d}!", .{ std.mem.span(tmpStringLabelOrVariableName), base });
+                    putLiteralStepHint();
                 }
             }
 
@@ -1221,7 +1235,7 @@ pub export fn executeOneStep(step_arg: [*c]u8) callconv(.c) i16 {
             return -1;
         },
 
-        ITM_RTN, ITM_END, ITM_RTNP1 => {
+        ITM_RTN, ITM_END, ITM_RTNP1, ITM_RTNSTP => {
             frontier_items.runFunction(@bitCast(op));
             return 0;
         },
@@ -1379,12 +1393,10 @@ pub export fn runProgram(singleStep: bool_t, menuLabel: u16) callconv(.c) void {
     lastErrorCode = ERROR_NONE;
     hourGlassIconEnabled = 1;
     programRunStop = PGM_RUNNING;
-    if (comptime dmcp_build) {
-        // a top level run start is a fresh load step, so the first dispatches sample undelayed; solver and
-        // grapher evaluations re-enter per evaluation and keep the schedule
-        if (nestedEngine == 0 and singleStep == 0 and !getSystemFlag(FLAG_INTING) and !getSystemFlag(FLAG_SOLVING) and !graphAccActive) {
-            resetVbatSampleSchedule();
-        }
+    // a top level run start is a fresh load step, so the first dispatches sample undelayed; solver and
+    // grapher evaluations re-enter per evaluation and keep the schedule
+    if (nestedEngine == 0 and singleStep == 0 and !getSystemFlag(FLAG_INTING) and !getSystemFlag(FLAG_SOLVING) and !graphAccActive) {
+        resetVbatSampleSchedule();
     }
 
     if (!getSystemFlag(FLAG_INTING) and !getSystemFlag(FLAG_SOLVING) and !graphAccActive) {
@@ -1393,6 +1405,9 @@ pub export fn runProgram(singleStep: bool_t, menuLabel: u16) callconv(.c) void {
         // After the screenUpdatingMode writes, not before: showHideHourGlass paints the
         // P, and a set SCRUPD_MANUAL_STATUSBAR makes it return without painting.
         frontier_status_bar.showHideHourGlass();
+        if (nestedEngine == 0 and singleStep == 0) {
+            rom.lcd_refresh(); // a run that draws nothing pushes only the status bar until it stops, so the rows the R/S or XEQ release marked go out
+        }
     }
 
     if (menuLabel != INVALID_VARIABLE) {
@@ -1412,7 +1427,7 @@ pub export fn runProgram(singleStep: bool_t, menuLabel: u16) callconv(.c) void {
         if (opCode & 0x80 != 0) {
             opCode = (@as(u16, opCode & 0x7F) << 8) | currentStep[1];
         }
-        if (temporaryInformation == TI_TRUE or temporaryInformation == TI_FALSE or temporaryInformation == TI_SOLVER_FAILED or (opCode != ITM_RTN and opCode != ITM_STOP and opCode != ITM_END and opCode != ITM_SNAP and opCode != 0x7fff)) {
+        if (temporaryInformation == TI_TRUE or temporaryInformation == TI_FALSE or temporaryInformation == TI_SOLVER_FAILED or (opCode != ITM_RTN and opCode != ITM_RTNSTP and opCode != ITM_STOP and opCode != ITM_END and opCode != ITM_SNAP and opCode != 0x7fff)) {
             temporaryInformation = TI_NO_INFO;
         }
         stepsToBeAdvanced = executeOneStep(currentStep);
@@ -1432,38 +1447,38 @@ pub export fn runProgram(singleStep: bool_t, menuLabel: u16) callconv(.c) void {
                 },
 
                 else => { // Find the next step
-                    frontier_next_step.fnSkip(@as(u16, @bitCast(stepsToBeAdvanced)) -% 1);
+                    if (programRunStop != PGM_STOPPED) {
+                        frontier_next_step.fnSkip(@as(u16, @bitCast(stepsToBeAdvanced)) -% 1);
+                    }
                 },
             }
         } else {
             break;
         }
-        if (comptime dmcp_build) {
-            // probe the key buffer when the ~128 ms uptime slot changes: the ~1500-cycle probe is skipped in
-            // fast loops for a ~94-cycle uptime read, heavy steps keep per-step R/S response, and long
-            // operations self-poll via exitKeyWaiting(); the full 32-bit slot compare costs the same as a
-            // one-bit flip test and has no alias period: a one-bit test goes blind on any step near an even
-            // multiple of 256 ms and then never probes at all
-            if (nestedEngine == 0) { // only the outermost engine polls the keyboard; nested engines skip the poll and the uptime read
-                const uptimeSlot: u32 = getUptimeMs() >> 7;
-                if (uptimeSlot != keyPollUptimeSlot) {
-                    keyPollUptimeSlot = uptimeSlot;
-                    const key: c_int = frontier_addons.C47PopKeyNoBuffer(DISPLAY_WAIT_FOR_RELEASE) + 1;
-                    if (key == 36 or key == 33) { // JM R/S or EXIT
-                        programRunStop = PGM_WAITING;
-                        screenUpdatingMode = SCRUPD_AUTO;
-                        if (getSystemFlag(FLAG_INTING) or getSystemFlag(FLAG_SOLVING)) {
-                            frontier_error.displayCalcErrorMessage(ERROR_SOLVER_ABORT, ERR_REGISTER_LINE);
-                        }
-                        frontier_screen.refreshScreen(1);
-                        lcdRefresh();
-                        fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, PROGRAM_KB_ACTV);
-                        rom.wait_for_key_release(0);
-                        _ = rom.key_pop();
-                        break;
-                    } else if (key > 0) {
-                        setLastKeyCode(key);
+        // probe the key buffer when the ~128 ms uptime slot changes: the ~1500-cycle probe is skipped in
+        // fast loops for a ~94-cycle uptime read, heavy steps keep per-step R/S response, and long
+        // operations self-poll via exitKeyWaiting(); the full 32-bit slot compare costs the same as a
+        // one-bit flip test and has no alias period: a one-bit test goes blind on any step near an even
+        // multiple of 256 ms and then never probes at all
+        if (nestedEngine == 0) { // only the outermost engine polls the keyboard; nested engines skip the poll and the uptime read
+            const uptimeSlot: u32 = getUptimeMs() >> 7;
+            if (uptimeSlot != keyPollUptimeSlot) {
+                keyPollUptimeSlot = uptimeSlot;
+                const key: c_int = frontier_addons.C47PopKeyNoBuffer(DISPLAY_WAIT_FOR_RELEASE) + 1;
+                if (key == 36 or key == 33) { // JM R/S or EXIT
+                    programRunStop = PGM_WAITING;
+                    screenUpdatingMode = SCRUPD_AUTO;
+                    if (getSystemFlag(FLAG_INTING) or getSystemFlag(FLAG_SOLVING)) {
+                        frontier_error.displayCalcErrorMessage(ERROR_SOLVER_ABORT, ERR_REGISTER_LINE);
                     }
+                    frontier_screen.refreshScreen(1);
+                    rom.lcd_refresh();
+                    fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, PROGRAM_KB_ACTV);
+                    rom.wait_for_key_release(0);
+                    _ = rom.key_pop();
+                    break;
+                } else if (key > 0) {
+                    setLastKeyCode(key);
                 }
             }
         }

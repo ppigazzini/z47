@@ -12,7 +12,7 @@ The gate is restricted to *anchored* paths -- `repo_root / ...` in Python and
 `$repo_root/...` / `$GITHUB_WORKSPACE/...` in shell -- because only those have a
 CWD-independent meaning. A bare relative literal is deliberately out of scope: it
 is correct in the harnesses whose CWD *is* the imported tree (build/host/gtk_io.zig
-opens "res/testPgms/testPgms.bin", build/tests/testsuite_hal.zig opens "c47.sav"),
+opens "res/testPgms/testPgms.bin", build/tests/testsuite_hal.zig opens "c47Test.sav"),
 and it is also how the upstream-relative fragment is spelled at every CORRECT call
 site that composes it with the root on another line. Widening this gate to bare
 literals reports ~130 such sites, all of them fine; the resulting allowlist would

@@ -57,8 +57,7 @@ c47.regs
 # real exception and left with that directory. If a resync ever brings a .zip that
 # is genuine SOURCE, add that path specifically -- not the glob.
 *.zip
-!xfnToC47user.s47
-!xfnToR47user.s47
+!/upstream/res/STATE/**
 20*.REGS.TSV
 20*.bmp
 c47plotTest*.bmp

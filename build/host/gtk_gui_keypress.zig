@@ -282,6 +282,8 @@ const MNU_PREF = 3104;
 const MNU_PREFIX = 3105;
 const MNU_STK = 3125;
 const NOPARAM = 9876;
+const PGM_PAUSED = 3;
+const GDK_CONTROL_MASK = 1 << 2;
 const SCRUPD_AUTO = 0;
 const TM_FLAGR = 10004;
 const TM_FLAGW = 10005;
@@ -302,6 +304,8 @@ pub export var event_command_shift: u32 = 0;
 pub export var event_key_command: u32 = 99999999;
 pub export var previousEventStateP: u32 = 0;
 pub export var previousEventKeyP: u32 = 0;
+// Another key was pressed while Ctrl was down, so the release of Ctrl gives no g shift.
+pub var ctrlUsed: bool = false;
 
 extern var calcMode: u8;
 extern var calcModel: u8;
@@ -322,16 +326,14 @@ extern var kbd_usr: [37]calcKey_t;
 extern const softmenu: [256]softmenu_t;
 extern var softmenuStack: [8]softmenuStack_t;
 
-extern fn btnClicked(widget: ?*anyopaque, data: [*:0]const u8) void;
-extern fn btnFnClicked(widget: ?*anyopaque, data: [*:0]const u8) void;
-extern fn btnFnClickedP(widget: ?*anyopaque, data: [*:0]const u8) void;
+extern var programRunStop: u8;
 extern fn getSystemFlag(flag: i32) bool;
 extern fn currentMenu() i16;
 extern fn refreshStatusBar() void;
 extern fn showShiftState() void;
 extern fn resetShiftState() void;
 extern fn refreshScreen(source: u16) void;
-extern fn refreshLcd(unusedData: ?*anyopaque) c_int;
+extern fn lcd_refresh() void;
 extern fn addItemToBuffer(item: u16) void;
 extern fn fnT_ARROW(command: u16) void;
 extern fn fnSNAP(unused: u16) void;
@@ -386,6 +388,8 @@ fn nu(widget: ?*anyopaque, s: [*:0]const u8) void {
     shortcut_owned.btnClickedNU(widget, s);
 }
 
+// The PC key press, on the calculator thread: the main loop hands it here through
+// pcKeyHandle, as keyPressed pushed it.
 pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaque) c_int {
     _ = data;
     const event = key_event.?;
@@ -394,6 +398,15 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
     const shortcutProfile = shortcut_owned.shortcutProfileValue();
     const std_kbd = shortcut_owned.currentStdKeyboard();
 
+    if ((event.state & GDK_CONTROL_MASK) != 0 and (event.keyval == GDK_KEY_p or event.keyval == GDK_KEY_P)) {
+        CTRL_State = 0; // keyPressed has toggled the print-out window
+        return 1;
+    }
+    if (CTRL_State != 0 and (event.state & GDK_CONTROL_MASK) == 0 and event.keyval != GDK_KEY_Control_L and event.keyval != GDK_KEY_Control_R) {
+        CTRL_State = 0; // the release of Ctrl went to another window
+        ctrlUsed = false;
+    }
+    const keyRepeat = event_keyval == event.keyval + CTRL_State;
     event_keyval = event.keyval + CTRL_State;
 
     const ctrl_pressed = if (swapCtrlCode)
@@ -405,12 +418,16 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
 
     body: {
         middle: {
-            if (ctrl_pressed) break :middle;
+            if (ctrl_pressed) {
+                CTRL_State = 65536;
+                break :middle;
+            }
 
-            if (altgr_pressed) {
+            if (altgr_pressed) { // clear any valid or invalid prior control key activation
                 SHIFT_State = 0;
                 event_command_shift = 0;
                 CTRL_State = 0;
+                if (shortcut_owned.pcKeyBusy) break :body;
                 shiftF = false;
                 shiftG = false;
                 refreshStatusBar();
@@ -430,17 +447,22 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                 else => {},
             }
 
-            if (CTRL_State == 65536 and !ctrl_pressed) break :middle;
+            if (CTRL_State == 65536 and !ctrl_pressed) {
+                if (event.keyval != GDK_KEY_Control_L and event.keyval != GDK_KEY_Control_R) {
+                    ctrlUsed = true;
+                }
+                break :middle;
+            }
 
             const in_text_modes = calcMode == CM_AIM or calcMode == CM_EIM or tam.mode != 0 or
                 (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or tam.alpha;
             if (!in_text_modes) {
                 switch (eventKeyStripCapslock(event)) {
                     GDK_KEY_f => {
-                        if (shortcut_owned.checkNormal(0, ITM_SHIFTf)) btnClicked(w, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTf)) btnClicked(w, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTf)) btnClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else std_kbd[10].primary) == ITM_SHIFTf) btnClicked(w, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else std_kbd[11].primary) == ITM_SHIFTf) btnClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else std_kbd[10].primary) == KEY_fg) btnClicked(w, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else std_kbd[11].primary) == KEY_fg) btnClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[27].primary else std_kbd[27].primary) == KEY_fg) btnClicked(w, "27");
+                        if (shortcut_owned.checkNormal(0, ITM_SHIFTf)) shortcut_owned.pcKeyClicked(w, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTf)) shortcut_owned.pcKeyClicked(w, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTf)) shortcut_owned.pcKeyClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else std_kbd[10].primary) == ITM_SHIFTf) shortcut_owned.pcKeyClicked(w, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else std_kbd[11].primary) == ITM_SHIFTf) shortcut_owned.pcKeyClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else std_kbd[10].primary) == KEY_fg) shortcut_owned.pcKeyClicked(w, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else std_kbd[11].primary) == KEY_fg) shortcut_owned.pcKeyClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[27].primary else std_kbd[27].primary) == KEY_fg) shortcut_owned.pcKeyClicked(w, "27");
                     },
                     GDK_KEY_g => {
-                        if (shortcut_owned.checkNormal(0, ITM_SHIFTg)) btnClicked(w, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTg)) btnClicked(w, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTg)) btnClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else std_kbd[11].primary) == ITM_SHIFTg) btnClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else std_kbd[10].primary) == ITM_SHIFTg) btnClicked(w, "10") else {
+                        if (shortcut_owned.checkNormal(0, ITM_SHIFTg)) shortcut_owned.pcKeyClicked(w, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTg)) shortcut_owned.pcKeyClicked(w, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTg)) shortcut_owned.pcKeyClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else std_kbd[11].primary) == ITM_SHIFTg) shortcut_owned.pcKeyClicked(w, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else std_kbd[10].primary) == ITM_SHIFTg) shortcut_owned.pcKeyClicked(w, "10") else if (!shortcut_owned.pcKeyBusy) {
                             shiftF = false;
                             shiftG = !shiftG;
                             refreshStatusBar();
@@ -487,7 +509,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                 switch (event_keyval) {
                     GDK_KEY_backslash, GDK_KEY_z => {
                         if (showMode()) {
-                            btnClicked(w, "35");
+                            shortcut_owned.pcKeyClicked(w, "35");
                             break :body;
                         }
                     },
@@ -814,7 +836,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                     screenUpdatingMode = SCRUPD_AUTO;
                     refreshStatusBar();
                     refreshScreen(8);
-                    _ = refreshLcd(null);
+                    lcd_refresh();
                     resetShiftState();
                     alphaCase = alphaCase_MEM;
                     break :body;
@@ -823,7 +845,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                     alphaCase = alphaCase_MEM;
                     refreshStatusBar();
                     refreshScreen(8);
-                    _ = refreshLcd(null);
+                    lcd_refresh();
                     resetShiftState();
                     break :body;
                 }
@@ -832,49 +854,44 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
         }
 
         // continueWithOldDetections
+        // A Ctrl command runs once per press, and while the calculator is busy
+        // during a pause only.
+        if (CTRL_State != 0 and (keyRepeat or (shortcut_owned.pcKeyBusy and programRunStop != PGM_PAUSED))) break :body;
+
         switch (event_keyval) {
             GDK_KEY_H + 65536, GDK_KEY_h + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+h Hardcopy\n");
                 copyScreenToClipboard();
             },
             GDK_KEY_M + 65536, GDK_KEY_m + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+m Menu copy\n");
                 copyMenuToClipboard();
             },
             83 + 65536, 115 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+s SNAP\n");
                 fnSNAP(NOPARAM);
             },
             120 + 65536, 88 + 65536, 99 + 65536, 67 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+c/x Copy x register to clipboard\n");
                 copyRegisterXToClipboard();
             },
             100 + 65536, 68 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+d Copy Lettered registers to clipboard\n");
                 copyStackRegistersToClipboard();
             },
             97 + 65536, 65 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+a Copy All registers to clipboard\n");
                 copyAllRegistersToClipboard();
             },
             78 + 65536, 110 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+n Menu image to disk\n");
                 fnSNAPMENU(NOPARAM);
             },
             75 + 65536, 107 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+k X register image to clipboard\n");
                 copyRegisterXImageToClipboard();
             },
             74 + 65536, 106 + 65536 => {
-                CTRL_State = 0;
                 _ = printf("key pressed: CTRL+j X register image to disk\n");
                 fnSNAPXBold(NOPARAM);
             },
@@ -889,71 +906,71 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
             switch (event_keyval) {
                 GDK_KEY_Up => {
                     if (alphaArrowsMacro()) {
-                        btnClicked(w, if (isR47FAM()) "22" else "17");
+                        shortcut_owned.pcKeyClicked(w, if (isR47FAM()) "22" else "17");
                     } else if (calcMode == CM_EIM) {
-                        btnClicked(w, if (isR47FAM()) "22" else "17");
+                        shortcut_owned.pcKeyClicked(w, if (isR47FAM()) "22" else "17");
                     } else {
                         if (tam.mode == 0) {
-                            btnFnClicked(w, "1");
+                            shortcut_owned.pcKeyFnClicked(w, "1");
                         }
                     }
                 },
                 GDK_KEY_Down => {
                     if (alphaArrowsMacro()) {
-                        btnClicked(w, if (isR47FAM()) "27" else "22");
+                        shortcut_owned.pcKeyClicked(w, if (isR47FAM()) "27" else "22");
                     } else if (calcMode == CM_EIM) {
-                        btnClicked(w, if (isR47FAM()) "27" else "22");
+                        shortcut_owned.pcKeyClicked(w, if (isR47FAM()) "27" else "22");
                     } else {
-                        btnFnClicked(w, "2");
+                        shortcut_owned.pcKeyFnClicked(w, "2");
                     }
                 },
                 GDK_KEY_Left => {
                     if (alphaArrowsMacro()) {} else {
-                        btnFnClicked(w, "5");
+                        shortcut_owned.pcKeyFnClicked(w, "5");
                     }
                 },
                 GDK_KEY_Right => {
                     if (alphaArrowsMacro()) {} else {
-                        btnFnClicked(w, "6");
+                        shortcut_owned.pcKeyFnClicked(w, "6");
                     }
                 },
                 GDK_KEY_F1 => {
-                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) btnFnClickedP(w, "1") else btnFnClicked(w, "1");
+                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) shortcut_owned.btnFnClickedP(w, "1") else shortcut_owned.pcKeyFnClicked(w, "1");
                 },
                 GDK_KEY_F2 => {
-                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) btnFnClickedP(w, "2") else btnFnClicked(w, "2");
+                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) shortcut_owned.btnFnClickedP(w, "2") else shortcut_owned.pcKeyFnClicked(w, "2");
                 },
                 GDK_KEY_F3 => {
-                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) btnFnClickedP(w, "3") else btnFnClicked(w, "3");
+                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) shortcut_owned.btnFnClickedP(w, "3") else shortcut_owned.pcKeyFnClicked(w, "3");
                 },
                 GDK_KEY_F4 => {
-                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) btnFnClickedP(w, "4") else btnFnClicked(w, "4");
+                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) shortcut_owned.btnFnClickedP(w, "4") else shortcut_owned.pcKeyFnClicked(w, "4");
                 },
                 GDK_KEY_F5 => {
-                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) btnFnClickedP(w, "5") else btnFnClicked(w, "5");
+                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) shortcut_owned.btnFnClickedP(w, "5") else shortcut_owned.pcKeyFnClicked(w, "5");
                 },
                 GDK_KEY_F6 => {
-                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) btnFnClickedP(w, "6") else btnFnClicked(w, "6");
+                    if (calcMode == CM_EIM or alphaArrowsMacro() or shortcut_owned.isLabelText()) shortcut_owned.btnFnClickedP(w, "6") else shortcut_owned.pcKeyFnClicked(w, "6");
                 },
                 65, 66, 67, 68, 69, 70, 94, 71, 72, 73, 74, 75, 76, 124 => {},
                 77, 78, 79, 177, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 95, 58, 59, 44, 63, 32 => {
                     _ = printf("-------------------------------------------\n\n\n######## MISSING OLD TEXT OUTPUT A %i ########\n\n", @as(c_int, @bitCast(event_keyval)));
                 },
                 GDK_KEY_KP_Enter, GDK_KEY_Return => {
-                    btnClicked(w, "12");
+                    shortcut_owned.pcKeyClicked(w, "12");
                 },
                 GDK_KEY_BackSpace => {
-                    btnClicked(w, "16");
+                    shortcut_owned.pcKeyClicked(w, "16");
                 },
                 GDK_KEY_KP_Delete, GDK_KEY_Delete => {
                     fnT_ARROW(ITM_T_RIGHT_ARROW);
-                    btnClicked(w, "16");
+                    shortcut_owned.pcKeyClicked(w, "16");
                 },
                 GDK_KEY_Home => {
-                    btnClicked(w, "17");
+                    shortcut_owned.pcKeyClicked(w, "17");
                 },
                 GDK_KEY_End => {
-                    btnClicked(w, "22");
+                    shortcut_owned.pcKeyClicked(w, "22");
                 },
                 65463, 48 + 7 => nu(w, "18"),
                 65464, 48 + 8 => nu(w, "19"),
@@ -970,7 +987,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                 65450, 42 => nu(w, "26"),
                 65453, 45 => nu(w, "31"),
                 65451, 43 => nu(w, "36"),
-                65307 => btnClicked(w, "32"),
+                65307 => shortcut_owned.pcKeyClicked(w, "32"),
                 else => {},
             }
             break :body;
@@ -978,48 +995,45 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
             switch (event_keyval) {
                 GDK_KEY_question => {
                     if (calcModel == USER_R47fg_bk and (calcMode == CM_NORMAL or calcMode == CM_NIM)) {
-                        btnClicked(w, "11");
+                        shortcut_owned.pcKeyClicked(w, "11");
                     } else if (calcModel == USER_R47bk_fg and (calcMode == CM_NORMAL or calcMode == CM_NIM)) {
-                        btnClicked(w, "10");
+                        shortcut_owned.pcKeyClicked(w, "10");
                     }
                 },
-                GDK_KEY_Left => btnFnClicked(w, "5"),
-                GDK_KEY_Right => btnFnClicked(w, "6"),
-                GDK_KEY_F1 => btnFnClickedP(w, "1"),
-                GDK_KEY_F2 => btnFnClickedP(w, "2"),
-                GDK_KEY_F3 => btnFnClickedP(w, "3"),
-                GDK_KEY_F4 => btnFnClickedP(w, "4"),
-                GDK_KEY_F5 => btnFnClickedP(w, "5"),
-                GDK_KEY_F6 => btnFnClickedP(w, "6"),
+                GDK_KEY_Left => shortcut_owned.pcKeyFnClicked(w, "5"),
+                GDK_KEY_Right => shortcut_owned.pcKeyFnClicked(w, "6"),
+                GDK_KEY_F1 => shortcut_owned.btnFnClickedP(w, "1"),
+                GDK_KEY_F2 => shortcut_owned.btnFnClickedP(w, "2"),
+                GDK_KEY_F3 => shortcut_owned.btnFnClickedP(w, "3"),
+                GDK_KEY_F4 => shortcut_owned.btnFnClickedP(w, "4"),
+                GDK_KEY_F5 => shortcut_owned.btnFnClickedP(w, "5"),
+                GDK_KEY_F6 => shortcut_owned.btnFnClickedP(w, "6"),
                 97, 118, 113, 111, 108, 120, 109, 114, 100, 112, 61, 121, 115, 99, 116 => {
                     _ = printf("-------------------------------------------\n\n\n######## MISSING OLD TEXT OUTPUT B %i ########\n\n", @as(c_int, @bitCast(event_keyval)));
                 },
-                GDK_KEY_KP_Enter, 65293 => btnClicked(w, "12"),
-                119 => btnClicked(w, "13"),
-                110 => btnClicked(w, "14"),
-                101 => btnClicked(w, "15"),
-                GDK_KEY_BackSpace => btnClicked(w, "16"),
-                GDK_KEY_Up => btnClicked(w, if (isR47FAM()) "22" else "17"),
-                55, 65463 => btnClicked(w, "18"),
-                56, 65464 => btnClicked(w, "19"),
-                57, 65465 => btnClicked(w, "20"),
-                47, 65455 => btnClicked(w, "21"),
-                GDK_KEY_Down => btnClicked(w, if (isR47FAM()) "27" else "22"),
-                52, 65460 => btnClicked(w, "23"),
-                53, 65461 => btnClicked(w, "24"),
-                54, 65462 => btnClicked(w, "25"),
-                42, 65450 => btnClicked(w, "26"),
-                49, 65457 => btnClicked(w, "28"),
-                50, 65458 => btnClicked(w, "29"),
-                51, 65459 => btnClicked(w, "30"),
-                45, 65453 => btnClicked(w, "31"),
-                65307 => btnClicked(w, "32"),
-                48, 65456 => btnClicked(w, "33"),
-                44, 46, 65454 => btnClicked(w, "34"),
-                43, 65451 => btnClicked(w, "36"),
-                GDK_KEY_Control_L, GDK_KEY_Control_R => {
-                    CTRL_State = 65536;
-                },
+                GDK_KEY_KP_Enter, 65293 => shortcut_owned.pcKeyClicked(w, "12"),
+                119 => shortcut_owned.pcKeyClicked(w, "13"),
+                110 => shortcut_owned.pcKeyClicked(w, "14"),
+                101 => shortcut_owned.pcKeyClicked(w, "15"),
+                GDK_KEY_BackSpace => shortcut_owned.pcKeyClicked(w, "16"),
+                GDK_KEY_Up => shortcut_owned.pcKeyClicked(w, if (isR47FAM()) "22" else "17"),
+                55, 65463 => shortcut_owned.pcKeyClicked(w, "18"),
+                56, 65464 => shortcut_owned.pcKeyClicked(w, "19"),
+                57, 65465 => shortcut_owned.pcKeyClicked(w, "20"),
+                47, 65455 => shortcut_owned.pcKeyClicked(w, "21"),
+                GDK_KEY_Down => shortcut_owned.pcKeyClicked(w, if (isR47FAM()) "27" else "22"),
+                52, 65460 => shortcut_owned.pcKeyClicked(w, "23"),
+                53, 65461 => shortcut_owned.pcKeyClicked(w, "24"),
+                54, 65462 => shortcut_owned.pcKeyClicked(w, "25"),
+                42, 65450 => shortcut_owned.pcKeyClicked(w, "26"),
+                49, 65457 => shortcut_owned.pcKeyClicked(w, "28"),
+                50, 65458 => shortcut_owned.pcKeyClicked(w, "29"),
+                51, 65459 => shortcut_owned.pcKeyClicked(w, "30"),
+                45, 65453 => shortcut_owned.pcKeyClicked(w, "31"),
+                65307 => shortcut_owned.pcKeyClicked(w, "32"),
+                48, 65456 => shortcut_owned.pcKeyClicked(w, "33"),
+                44, 46, 65454 => shortcut_owned.pcKeyClicked(w, "34"),
+                43, 65451 => shortcut_owned.pcKeyClicked(w, "36"),
                 else => {},
             }
         }

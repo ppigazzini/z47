@@ -151,10 +151,10 @@ for f in "$corpus"/*.sav; do
  done
 done
 
-# The harness copies each corpus file over c47.sav to reach the restore path, so
+# The harness copies each corpus file over c47Test.sav to reach the restore path, so
 # leave no malformed state file behind for the next lane -- or for a developer
 # who runs the simulator next and wonders why it boots strangely.
-rm -f c47.sav
+rm -f c47Test.sav
 
 if [ "$total" -eq 0 ]; then
   echo "FAIL: no .sav files in $corpus"

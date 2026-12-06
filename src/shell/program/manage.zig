@@ -19,8 +19,7 @@
 // The fnPem #if defined(DMCP_BUILD) "skip long processing" guard wraps the per-line
 // body in an extra condition on firmware; ported via comptime dmcp_build. The
 // EXTRA_INFO_ON_CALC_ERROR console hint in fnClP is gated on extra_info && !dmcp_build
-// and reduced to the host moreInfoOnError call as in the sibling owners. The PC-only
-// printf trace in insertStepInProgram (GTOP) is host-only. clearScreen expands to
+// and reduced to the host moreInfoOnError call as in the sibling owners. clearScreen expands to
 // lcd_fill_rect(...) + frontier_status_bar.forceSBupdate(); lcd_fill_rect is a DMCP ROM
 // function-table entry on firmware and a real symbol on host (idiom copied from
 // the error owner). IR_PRINTING/DEBUG_PGM/MONITOR_CLRSCR are never defined here.
@@ -276,7 +275,6 @@ const ITM_DOWN_ARROW: u16 = 895;
 const ITM_UP_ARROW: u16 = 893;
 const ITM_EXPONENT: u16 = 990;
 const ITM_DMS: u16 = 1451;
-const ITM_DELP: u16 = 1425;
 const ITM_DELPALL: u16 = 1426;
 const ITM_END: u16 = 1458;
 const ITM_KEY: u16 = 1497;
@@ -470,7 +468,6 @@ extern fn strcmp(a: [*c]const u8, b: [*c]const u8) c_int;
 extern fn atoi(s: [*c]const u8) c_int;
 extern fn memset(s: ?*anyopaque, c: c_int, n: usize) ?*anyopaque;
 extern fn sprintf(buf: [*c]u8, fmt: [*:0]const u8, ...) c_int;
-extern fn printf(fmt: [*:0]const u8, ...) c_int;
 
 extern fn freeC47Blocks(pcMemPtr: ?*anyopaque, sizeInBlocks: usize) void;
 extern fn resizeProgramMemory(newSizeInBlocks: u16) void;
@@ -865,13 +862,16 @@ fn _clearProgram() c_int {
 // fnClP (public)
 // ===========================================================================
 pub export fn fnClP(label: u16) callconv(.c) void {
-    const savedCurrentLocalStepNumber = currentLocalStepNumber;
+    var savedCurrentLocalStepNumber = currentLocalStepNumber;
     var savedCurrentProgramNumber = currentProgramNumber;
+    var deletingCurrentProgram = false;
 
     while (currentSubroutineLevel() > 0) { // drop subroutine stack before deleting a program
         frontier_lbl_gto_xeq.fnReturn(0);
     }
-    frontier_lbl_gto_xeq.fnReturn(0); // 1 more time to clean local registers
+    if (programRunStop != PGM_RUNNING) {
+        frontier_lbl_gto_xeq.fnReturn(0); // 1 more time to clean local registers
+    }
 
     frontier_lbl_gto_xeq.goToPgmStep(savedCurrentProgramNumber, savedCurrentLocalStepNumber);
 
@@ -883,6 +883,10 @@ pub export fn fnClP(label: u16) callconv(.c) void {
         }
     } else if (label >= FIRST_LABEL and label <= LAST_LABEL) {
         frontier_lbl_gto_xeq.fnGoto(label);
+        deletingCurrentProgram = (currentProgramNumber == savedCurrentProgramNumber);
+        if ((programRunStop == PGM_RUNNING) and deletingCurrentProgram) {
+            savedCurrentLocalStepNumber = 1; // If deleting current program, reset local step number to 1
+        }
         const programNumberToDelete = currentProgramNumber;
         const result = _clearProgram();
         switch (result) {
@@ -905,11 +909,15 @@ pub export fn fnClP(label: u16) callconv(.c) void {
             else => {},
         }
     } else {
-        frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
+        frontier_error.displayCalcErrorMessage(ERROR_LABEL_NOT_FOUND, ERR_REGISTER_LINE);
         if (comptime extra_info) {
             abi.fmtBufZ(errorMessage[0..512], "label {d} is not a global label", .{@as(u32, label)});
             moreInfoErr("In function fnClP:", errorMessage, null);
         }
+    }
+    if ((programRunStop == PGM_RUNNING) and deletingCurrentProgram) {
+        frontier_lbl_gto_xeq.fnReturn(0); // 1 more time to clean local registers
+        programRunStop = PGM_STOPPED;
     }
 }
 
@@ -2218,12 +2226,7 @@ pub export fn insertStepInProgram(newFunc: i16) callconv(.c) void {
                         _insertInProgram(tmpString, @intCast(opLen + 2));
                     }
                 },
-                ITM_GTOP => {
-                    if (comptime !dmcp_build) {
-                        frontier_char_string.stringToUtf8(&indexOfItems[@intCast(func)].itemCatalogName, tmpString);
-                        _ = printf("insertStepInProgram: %s\n", tmpString);
-                    }
-                },
+                ITM_GTOP => {},
                 ITM_DELPALL => {
                     program_clear.fnClPAll(NOT_CONFIRMED);
                 },
@@ -2455,7 +2458,7 @@ pub export fn addStepInProgram(func: i16) callconv(.c) void {
         pemCursorIsZerothStep = false;
         if ((indexOfItems[@intCast(func)].status & PTP_STATUS) == PTP_DISABLED) {
             switch (@as(u16, @bitCast(func))) {
-                VAR_ACC, VAR_ULIM, VAR_LLIM, VAR_UX, VAR_LX, VAR_UEST, VAR_LEST, VAR_UY, VAR_LY, ITM_DELP, ITM_DELPALL, ITM_GTOP, ITM_KEYG, ITM_KEYX, ITM_42KEYG, ITM_42KEYX, ITM_BST, ITM_SST => {},
+                VAR_ACC, VAR_ULIM, VAR_LLIM, VAR_UX, VAR_LX, VAR_UEST, VAR_LEST, VAR_UY, VAR_LY, ITM_DELPALL, ITM_GTOP, ITM_KEYG, ITM_KEYX, ITM_42KEYG, ITM_42KEYX, ITM_BST, ITM_SST => {},
                 else => {
                     pemCursorIsZerothStep = cursorWasZerothStep; // no step went in, so the cursor stays where it was
                     return;

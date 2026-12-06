@@ -248,6 +248,38 @@ fn fileSelectionHelper(title: [*c]const u8, base_dir: [*c]const u8, ext: [*c]con
 // config.c's DMCP ROM wrapper.
 extern fn dmcpResetAutoOff() void;
 
+// A running program names the file it loads in register X, so no selection
+// screen comes up.
+const PGM_RUNNING: u8 = 1;
+const REGISTER_X: i16 = 100;
+const dtString: u32 = 5;
+extern var programRunStop: u8;
+extern fn getRegisterDataType(regist: i16) u32;
+extern fn getRegisterDataPointer(regist: i16) [*c]align(4) u8;
+
+// The bytes ioFileOpen hands _ioFileNameFromFilePath for the name.
+const FILENAME_CAPACITY: usize = 40;
+
+// dir "\" X ext, the name of the file a running program loads, from the string
+// in register X. A string the 40-byte name cannot hold is refused as a file that
+// cannot be opened, before any byte of it is written.
+fn fileNameFromRegisterX(comptime dir: [:0]const u8, comptime ext: [:0]const u8, filename: [*c]u8) c_int {
+    if (getRegisterDataType(REGISTER_X) != dtString) {
+        return FILE_ERROR;
+    }
+    checkCreateDir(dir.ptr);
+    const name: [*c]const u8 = getRegisterDataPointer(REGISTER_X) + 4; // REGISTER_STRING_DATA: past the strLgIntHeader_t
+    const nameLength: usize = @intCast(cStringLength(name));
+    const prefix: [:0]const u8 = dir ++ "\\";
+    if (prefix.len + nameLength + ext.len + 1 > FILENAME_CAPACITY) {
+        return FILE_ERROR;
+    }
+    copyCString(filename, prefix.ptr);
+    copyCString(filename + prefix.len, name);
+    copyCString(filename + prefix.len + nameLength, ext.ptr);
+    return FILE_OK;
+}
+
 pub export fn _ioFileNameFromFilePath(path: c_int, filename: [*c]u8) callconv(.c) c_int {
     // c47-dmcp/hal/io.c: a long keyless program run leaves the menu auto-off
     // timer expired, which makes file_selection_screen exit at once. DMCP5's
@@ -275,12 +307,22 @@ pub export fn _ioFileNameFromFilePath(path: c_int, filename: [*c]u8) callconv(.c
         },
         IO_PATH_REG_DUMP => return FILE_OK,
         IO_PATH_REG_EXPORT => return fileSelectionHelper("Export Register/Flag Data File", DATA_DIR, DATA_EXT, &save_datafile, 1, filename),
-        IO_PATH_REG_IMPORT => return fileSelectionHelper("Import Register/Flag Data File", DATA_DIR, DATA_EXT, &load_datafile, 0, filename),
+        IO_PATH_REG_IMPORT => {
+            if (programRunStop == PGM_RUNNING) { // Get the program name to load from register X
+                return fileNameFromRegisterX(DATA_DIR, DATA_EXT, filename);
+            }
+            return fileSelectionHelper("Import Register/Flag Data File", DATA_DIR, DATA_EXT, &load_datafile, 0, filename);
+        },
         IO_PATH_SAVE_STATE_FILE => return fileSelectionHelper("Save Calculator State", STATE_DIR, STATE_EXT, &save_statefile, 1, filename),
         IO_PATH_LOAD_STATE_FILE => return fileSelectionHelper("Load Calculator State", STATE_DIR, STATE_EXT, &load_statefile, 0, filename),
         IO_PATH_SAVE_PROGRAM => return fileSelectionHelper("Save Program", PROGRAMS_DIR, PRGM_EXT, &save_programfile, 1, filename),
         IO_PATH_EXPORT_RTF_PROGRAM => return fileSelectionHelper("Export Program RTF", PROGRAMS_DIR, RTF_EXT, &save_programfile, 1, filename),
-        IO_PATH_LOAD_PROGRAM => return fileSelectionHelper("Load Program", PROGRAMS_DIR, PRGM_EXT, &load_programfile, 0, filename),
+        IO_PATH_LOAD_PROGRAM => {
+            if (programRunStop == PGM_RUNNING) { // Get the program name to load from register X
+                return fileNameFromRegisterX(PROGRAMS_DIR, PRGM_EXT, filename);
+            }
+            return fileSelectionHelper("Load Program", PROGRAMS_DIR, PRGM_EXT, &load_programfile, 0, filename);
+        },
         else => return FILE_ERROR,
     }
 }

@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const std = @import("std");
+const abi = @import("abi");
 const frontier_addons = @import("../extensions/addons.zig");
+const frontier_assign = @import("../input/assign.zig");
 const frontier_config = @import("../config.zig");
+const frontier_radio_button_catalog = @import("../extensions/radio_button_catalog.zig");
 const frontier_softmenus = @import("../display/softmenus/softmenus.zig");
+// OPTION_XFN_1000: the XFN keysets and the two KEYSETS choices that load them.
+const option_xfn_1000: bool = @import("frontier_build_options").option_xfn_1000;
 const TO_USER: u16 = 29;
 const FROM_USER: u16 = 30;
 
@@ -16,6 +22,8 @@ const USER_R47bk_fg: u16 = 62;
 const USER_R47fg_bk: u16 = 63;
 const USER_R47fg_g: u16 = 64;
 const USER_DM42: u16 = 45;
+const USER_XFN_C47: u16 = 67;
+const USER_XFN_R47: u16 = 69;
 
 const ITM_RIBBON_CPX: u16 = 2506;
 const ITM_RIBBON_FIN: u16 = 2507;
@@ -87,6 +95,25 @@ fn applyAReset(choice: u16) void {
     frontier_config.fnShowVersion(choice);
 }
 
+// Copies a keyset template into the user key profile, taking only the keys the
+// template changes from the standard layout in a function or a label. A key equal
+// to the standard at both is kept as the user profile has it, so a keyset load
+// overlays the set's custom keys and leaves every key outside the set unchanged.
+fn copyUserKeyset(keyset: *const [37]abi.CalcKey) void {
+    const std_kbd = frontier_assign.kbdStd();
+    for (keyset, std_kbd, 0..) |*key, *std_key, i| {
+        if (!std.mem.eql(u8, std.mem.asBytes(key), std.mem.asBytes(std_key))) {
+            kbd_usr[i] = key.*;
+        }
+    }
+}
+
+fn applyKeyset(keyset: *const [37]abi.CalcKey) void {
+    copyUserKeyset(keyset);
+    fnSetFlag(FLAG_USER);
+    frontier_radio_button_catalog.fnRefreshState();
+}
+
 fn applyRibbon(choice: u16) void {
     frontier_addons.fnRESET_MyM(choice);
     frontier_config.fnShowVersion(choice);
@@ -98,6 +125,8 @@ pub fn run(choice: u16) void {
         TO_USER => applyToUser(),
         FROM_USER => applyFromUser(),
         USER_R47f_g, USER_R47bk_fg, USER_R47fg_bk, USER_R47fg_g, USER_C47, USER_DM42 => applyModelChoice(choice),
+        USER_XFN_C47 => if (comptime option_xfn_1000) applyKeyset(&frontier_assign.kbd_xfn_C47),
+        USER_XFN_R47 => if (comptime option_xfn_1000) applyKeyset(&frontier_assign.kbd_xfn_R47),
         USER_KRESET => applyKReset(choice),
         USER_HRESET => applyHReset(choice),
         USER_PRESET => applyPReset(choice),
@@ -121,6 +150,7 @@ pub fn run(choice: u16) void {
 }
 
 extern var calcModel: u8;
+extern var kbd_usr: [37]abi.CalcKey;
 
 extern fn fnClearFlag(flag: u16) void;
 extern fn fnSetFlag(flag: u16) void;

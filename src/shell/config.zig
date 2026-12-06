@@ -317,6 +317,7 @@ const REGISTER_K: u16 = 111;
 const ITM_DREAL: i16 = 1899;
 const ITM_op_j_pol: i16 = 1795;
 const ITM_op_j: i16 = 1830;
+const ITM_RTNSTP: i16 = 2799;
 const ITM_BOLD: i16 = 2051;
 const ITM_END: u16 = 1458;
 const ITM_EXIT1: u16 = 1737;
@@ -435,6 +436,7 @@ const Settings = [_]i32{
     104,  -10001, -10001, -10001, -10001, 3,      -10001, -10001, -10001,
     107,  -10001, 6145,   99,     6145,   6145,   6145,   -10001, -10001,
     108,  -10001, 0,      16,     0,      0,      34,     -10001, -10001,
+    126,  -10001, 0,      0,      0,      0,      0,      -10001, -10001,
     123,  -10001, 0,      16,     31,     0,      34,     -10001, -10001,
     118,  -10001, 0,      0,      31,     30,     0,      -10001, -10001,
     109,  -10001, 4,      1,      4,      4,      4,      -10001, -10001,
@@ -593,6 +595,7 @@ const op_TVMIChanges: i32 = 122;
 const op_FDIGS: i32 = 123;
 const op_AMORTP1: i32 = 124;
 const op_AMORTP2: i32 = 125;
+const op_XSDIGS: i32 = 126;
 
 const RESERVED_VARIABLE_LX: i32 = 2042;
 const RESERVED_VARIABLE_UX: i32 = 2041;
@@ -719,6 +722,7 @@ extern var shortIntegerSignBit: u64;
 extern var roundingMode: u8;
 extern var displayRoundingMode: u8;
 extern var significantDigits: u8;
+extern var xSignificantDigits: u16;
 extern var fractionDigits: u8;
 extern var dispBase: u8;
 extern var denMax: u32;
@@ -1216,6 +1220,7 @@ fn Sett(grp: i16) void {
                 op_FixNumberOfDigits => display_format.fnDisplayFormatFix(@intCast(value)),
                 op_RNG => exponentLimit = @intCast(value),
                 op_SDIGS => significantDigits = @intCast(value),
+                op_XSDIGS => xSignificantDigits = @intCast(value),
                 op_FDIGS => fractionDigits = @intCast(value),
                 op_HIDE => exponentHideLimit = @intCast(value),
                 op_DSTACK => displayStack = @intCast(value),
@@ -1317,6 +1322,10 @@ pub export fn fnSetJM(unusedButMandatoryParameter: u16) callconv(.c) void {
     frontier_assign.assignToMyMenu(7);
     itemToBeAssigned = -MNU_EE;
     frontier_assign.assignToMyMenu(6);
+    if (frontier_softmenus.setCurrentUserMenu(-MNU_DYNAMIC, "P.FN") != 0) {
+        itemToBeAssigned = ITM_RTNSTP;
+        frontier_assign.assignToUserMenu(3);
+    }
 
     cachedDynamicMenu = 0;
 
@@ -1522,6 +1531,11 @@ pub export fn fnSetRoundingModeRegist(regist: u16) callconv(.c) void {
     }
 }
 
+// Bound a week rule day arriving from a file. Both days index nameOfWday_en[] when the rule is displayed, and a weekday is 1 (Monday) to 7 (Sunday).
+pub export fn boundWeekday(day: u8, defaultDay: u8) callconv(.c) u8 {
+    return abi.config_bounds.boundWeekday(day, defaultDay);
+}
+
 // Bound a short integer word size arriving from a file. WSIZE's tamMinMax bounds the interactive path; the
 // state file, backup.cfg and a config register supply it raw, and every consumer shifts by it or by one
 // less. 0 already spells the widest word.
@@ -1542,6 +1556,16 @@ pub export fn updateShortIntegerMasks() callconv(.c) void {
     const masks = word_size_math.masksForWordSize(shortIntegerWordSize);
     shortIntegerMask = masks.mask;
     shortIntegerSignBit = masks.sign_bit;
+}
+
+// The base of a short integer is 2 to 16, as in fnChangeBase and closeNIM. The digit conversions divide by the base and index baseDigits[] with the remainder.
+pub export fn isShortIntegerBase(base: u32) callconv(.c) bool_t {
+    return abi.config_bounds.isShortIntegerBase(base);
+}
+
+// Bound the base the integer entry continues with. 0 is no base: any other base makes the next number a short integer.
+pub export fn boundLastIntegerBase(base: u32) callconv(.c) u32 {
+    return abi.config_bounds.boundLastIntegerBase(base);
 }
 
 pub export fn fnGetWordSize(unusedButMandatoryParameter: u16) callconv(.c) void {
@@ -1629,6 +1653,18 @@ pub export fn getFreeFlash() callconv(.c) u32 {
 pub export fn fnGetSignificantDigits(unusedButMandatoryParameter: u16) callconv(.c) void {
     _ = unusedButMandatoryParameter;
     frontier_addons.fnIntInputLongint(@intCast(if (significantDigits == 0) @as(i32, 34) else @as(i32, @intCast(significantDigits))));
+}
+
+pub export fn fnGetXSignificantDigits(unusedButMandatoryParameter: u16) callconv(.c) void {
+    _ = unusedButMandatoryParameter;
+    frontier_addons.fnIntInputLongint(if (xSignificantDigits == 0) 1034 else xSignificantDigits);
+}
+
+pub export fn fnSetXSignificantDigits(S: u16) callconv(.c) void {
+    xSignificantDigits = S;
+    if (xSignificantDigits == 0) {
+        xSignificantDigits = 1034;
+    }
 }
 
 pub export fn fnGetFractionDigits(unusedButMandatoryParameter: u16) callconv(.c) void {
@@ -2723,7 +2759,7 @@ extern fn getLineDelay() u32;
 // host: fnLoadAuto only referenced under dmcp_build. checkBattery firmware-only.
 extern fn fnLoadAuto() void;
 
-// vbatVIntegrated / nextTimerRefresh / backToDMCP (firmware globals).
+// vbatVIntegrated / nextTimerRefresh / backToDMCP (c47.c globals).
 extern var vbatVIntegrated: c_int;
 extern var nextTimerRefresh: u32;
 extern var backToDMCP: bool_t;
@@ -2733,9 +2769,10 @@ extern fn showHideUsbLowBattery() void;
 const MONITOR_VOLTAGE_INTEGRATOR = false;
 
 // ===========================================================================
-// DMCP-only functions (firmware). Not exported on host (the C functions only
-// exist under DMCP_BUILD). Each is a no-op-bodied placeholder under !dmcp_build
-// so the symbols are not emitted on host.
+// The auto-off and battery functions. The main loop runs on every build, so
+// dmcpResetAutoOff and the vbat integrator do too, over the HAL's key buffer,
+// auto-off and battery entries; checkBattery reads the USB power state, which
+// only the calculator has.
 // ===========================================================================
 const FLAG_RUNTIM_i: i32 = 49168;
 const FLAG_USB_i: i32 = 49192;
@@ -2744,9 +2781,9 @@ const FLAG_USB_c: c_uint = 49192;
 const PGM_RUNNING_v: u8 = 1;
 
 comptime {
+    @export(&dmcpResetAutoOff_impl, .{ .name = "dmcpResetAutoOff" });
+    @export(&updateVbatIntegrated_impl, .{ .name = "updateVbatIntegrated" });
     if (dmcp_build) {
-        @export(&dmcpResetAutoOff_impl, .{ .name = "dmcpResetAutoOff" });
-        @export(&updateVbatIntegrated_impl, .{ .name = "updateVbatIntegrated" });
         @export(&checkBattery_impl, .{ .name = "checkBattery" });
     }
 }
@@ -2854,12 +2891,7 @@ pub export fn backToSystem(confirmation: u16) callconv(.c) void {
         setConfirmationMode(&backToSystem);
     } else {
         cancelFilename = true;
-        if (comptime !dmcp_build) {
-            frontier_calc_mode.fnOff(NOPARAM);
-        }
-        if (comptime dmcp_build) {
-            backToDMCP = true;
-        }
+        backToDMCP = true;
     }
 }
 

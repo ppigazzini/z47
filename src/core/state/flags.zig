@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const abi = @import("abi");
-const builtin = @import("builtin");
 const build_options = @import("flags_state_build_options");
 const runtime = @import("flags/flags_runtime.zig");
 
@@ -96,32 +95,36 @@ fn needsRefreshState(system_flag: u16) bool {
     return flag_classify.needsRefreshState(system_flag);
 }
 
+// clearStatusBarFlags: the flags that need the status bar cleared and drawn again.
+const clear_status_bar_flags = [_]u16{
+    runtime.FLAG_SBdate,
+    0x802e, // FLAG_SBcr
+    0x802f, // FLAG_SBcpx
+    runtime.FLAG_SBang,
+    0x8032, // FLAG_SBint
+    0x8033, // FLAG_SBmx
+    0x8034, // FLAG_SBtvm
+    0x8035, // FLAG_SBoc
+    0x8036, // FLAG_SBss
+    0x8037, // FLAG_SBstpw
+    0x8038, // FLAG_SBser
+    0x8039, // FLAG_SBprn
+    0x803a, // FLAG_SBbatV
+    0x803b, // FLAG_SBshfR
+    runtime.FLAG_SBfrac,
+    runtime.FLAG_SBwoy,
+    runtime.FLAG_SBtime,
+    runtime.FLAG_FRACT,
+    runtime.FLAG_IRFRAC,
+    runtime.FLAG_IRFRQ,
+    runtime.FLAG_SBadm,
+};
+
 fn needsClearStatusBar(system_flag: u16) bool {
-    return switch (system_flag) {
-        runtime.FLAG_SBdate,
-        0x802e,
-        0x802f,
-        runtime.FLAG_SBang,
-        0x8032,
-        0x8033,
-        0x8034,
-        0x8035,
-        0x8036,
-        0x8037,
-        0x8038,
-        0x8039,
-        0x803a,
-        0x803b,
-        runtime.FLAG_SBfrac,
-        runtime.FLAG_SBwoy,
-        runtime.FLAG_SBtime,
-        runtime.FLAG_FRACT,
-        runtime.FLAG_IRFRAC,
-        runtime.FLAG_IRFRQ,
-        runtime.FLAG_SBadm,
-        => true,
-        else => false,
-    };
+    for (clear_status_bar_flags) |flag| {
+        if (system_flag == flag) return true;
+    }
+    return false;
 }
 
 fn maskedFlagFromSigned(sf: i32) i32 {
@@ -289,9 +292,7 @@ fn systemFlagAction(system_flag: u16, action: FlagAction) void {
     }
 
     if (needsClearStatusBar(system_flag)) {
-        if (builtin.target.os.tag == .freestanding) {
-            runtime.reallyClearStatusBar(201);
-        }
+        runtime.reallyClearStatusBar(201);
         runtime.fnRefreshState();
         runtime.screenUpdatingMode &= ~@as(u8, runtime.SCRUPD_MANUAL_STATUSBAR);
     }
@@ -536,6 +537,27 @@ pub export fn setAllSystemFlagChanged() void {
     systemFlags2Changed = ~@as(u64, 0);
 }
 
+/// Puts back system flags saved earlier, without the flag actions. The flags that
+/// differ are marked changed for the status bar, and the status bar is cleared and
+/// drawn again when one of them moves the fields on it.
+pub export fn restoreSystemFlags(sf0: u64, sf1: u64) void {
+    const changed0 = runtime.systemFlags0 ^ sf0;
+    const changed1 = runtime.systemFlags1 ^ sf1;
+    systemFlags0Changed |= changed0;
+    systemFlags1Changed |= changed1;
+    runtime.systemFlags0 = sf0;
+    runtime.systemFlags1 = sf1;
+    for (clear_status_bar_flags) |system_flag| {
+        const flag = system_flag & 0x3fff;
+        const changed = if (flag < 64) changed0 >> @as(u6, @intCast(flag)) else changed1 >> @as(u6, @intCast(flag - 64));
+        if ((changed & 1) != 0) {
+            runtime.reallyClearStatusBar(202);
+            runtime.screenUpdatingMode &= ~@as(u8, runtime.SCRUPD_MANUAL_STATUSBAR);
+            return;
+        }
+    }
+}
+
 pub export fn forceSystemFlag(sf: u32, set: c_int) void {
     if (set != 0) {
         setSystemFlag(sf);
@@ -545,8 +567,7 @@ pub export fn forceSystemFlag(sf: u32, set: c_int) void {
 }
 
 /// Reads any flag id: system, global, local, or the extra M..W global bank. An
-/// id in no band reads false; on a PC_BUILD flags.c also writes the sentence
-/// naming the end of the range into tmpString first, without printing it.
+/// id in no band reads false.
 pub export fn getFlag(flag: u16) bool {
     if ((flag & 0x8000) != 0) {
         return getSystemFlag(@as(i32, @intCast(flag)));
@@ -578,14 +599,6 @@ pub export fn getFlag(flag: u16) bool {
         const index: usize = @intCast(extra_flag / 16);
         const shift: u4 = @intCast(extra_flag % 16);
         return (runtime.globalFlags[index] & (@as(u16, 1) << shift)) != 0;
-    }
-
-    if (comptime builtin.target.os.tag != .freestanding) {
-        if (flag < runtime.FLAG_M) {
-            abi.fmtCStr(runtime.tmpString, "there is no local flag above .31 ({d})", .{flag});
-        } else {
-            abi.fmtCStr(runtime.tmpString, "there is no flag beyond FLAG_W ({d})", .{flag});
-        }
     }
 
     return false;

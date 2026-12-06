@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const matrix_lifecycle = @import("matrix_lifecycle.zig");
 const frontier_matrix_editor = @import("matrix_editor.zig");
-const frontier_screen = @import("../display/screen.zig");
 const FLAG_ASLIFT: c_uint = 0xc023;
 
 const ERROR_NONE: u8 = 0;
@@ -109,7 +108,6 @@ fn restoreLiftFlag(lift_stack_flag: bool) void {
 
 fn finalizeView() void {
     frontier_matrix_editor.z47_frontier_matrix_update_height_cache();
-    _ = frontier_screen.refreshLcd(null);
 }
 
 extern var lastErrorCode: u8;

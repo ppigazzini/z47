@@ -27,8 +27,11 @@ const FLAG_NUMLOCK: u16 = 0x8043;
 const FLAG_USER: u16 = 0x8014;
 const FLAG_ALPHA: u16 = 0x800e;
 const CM_NORMAL: u8 = 0;
+const CM_AIM: u8 = 1;
 const CM_NIM: u8 = 2;
 const CM_PEM: u8 = 3;
+const CM_MIM: u8 = 12;
+const CM_EIM: u8 = 13;
 const USER_DM42: u8 = 45;
 const USER_C47: u8 = 46;
 const USER_R47f_g: u8 = 61;
@@ -74,6 +77,10 @@ extern const kbd_std_V47: [37]calcKey_t;
 extern const kbd_std_N47: [37]calcKey_t;
 
 extern fn btnClicked(widget: ?*anyopaque, data: [*:0]const u8) void;
+extern fn btnFnPressed(data: [*:0]const u8) void;
+extern fn btnFnReleased(data: [*:0]const u8) void;
+extern fn keyPushKey(data: [*:0]const u8, press: bool, button: u8) void;
+extern fn keyPushClick(data: [*:0]const u8, button: u8) void;
 extern fn refreshStatusBar() void;
 extern fn showHideAlphaMode() void;
 extern fn processAimInput(item: i16) void;
@@ -89,6 +96,77 @@ extern fn closeNim() void;
 extern fn refreshScreen(source: u16) void;
 extern fn btnFnClicked(widget: ?*anyopaque, data: [*:0]const u8) void;
 extern fn Check_Norm_Key_00_Assigned(result: *i16, tempkey: i16) i16;
+
+// keyPressedNow or keyReleasedNow runs while the calculator is busy: a click goes
+// to the key buffer and nothing else acts, except a Ctrl command during a pause.
+pub var pcKeyBusy: bool = false;
+
+// Text entry, where a key event that arrives while the calculator is busy waits
+// whole in the key buffer until the calculator is idle.
+pub export fn pcKeyInTextEntry() callconv(.c) bool {
+    return calcMode == CM_AIM or calcMode == CM_EIM or calcMode == CM_NIM or calcMode == CM_MIM or calcMode == CM_PEM or tam.mode != 0 or tam.alpha or catalog != 0 or getSystemFlag(FLAG_ALPHA);
+}
+
+// A click, a press or a release the PC keyboard handler gives. While the
+// calculator is busy it goes to the key buffer, where the code that runs takes it.
+pub fn pcKeyClicked(widget: ?*anyopaque, data: [*:0]const u8) void {
+    if (pcKeyBusy) {
+        keyPushClick(data, 1);
+    } else {
+        btnClicked(widget, data);
+    }
+}
+
+pub fn pcKeyFnClicked(widget: ?*anyopaque, data: [*:0]const u8) void {
+    if (pcKeyBusy) {
+        keyPushClick(data, 1);
+    } else {
+        btnFnClicked(widget, data);
+    }
+}
+
+// A press alone and a release alone of a softkey, for a PC key that keeps the
+// softkey down while the PC key is down.
+pub fn btnFnClickedP(widget: ?*anyopaque, data: [*:0]const u8) void {
+    _ = widget;
+    if (pcKeyBusy) {
+        keyPushKey(data, true, 1);
+    } else {
+        btnFnPressed(data);
+    }
+}
+
+pub fn btnFnClickedR(widget: ?*anyopaque, data: [*:0]const u8) void {
+    _ = widget;
+    if (pcKeyBusy) {
+        keyPushKey(data, false, 1);
+    } else {
+        btnFnReleased(data);
+    }
+}
+
+// Pushes a click of the key item sits on, with the f or g shift it takes there.
+// This is the key a shortcut to a function or a menu gives while the calculator
+// is busy.
+fn clickItemWhileBusy(item: i16) void {
+    const keys: *const [37]calcKey_t = if (getSystemFlag(FLAG_USER)) &kbd_usr else currentStdKeyboard();
+    for (keys, 0..) |key, i| {
+        const button: u8 = if (key.primary == item) 1 else if (key.fShifted == item) 2 else if (key.gShifted == item) 3 else 0;
+        if (button != 0) {
+            var data: [3]u8 = undefined;
+            data[0] = '0' + @as(u8, @intCast(i / 10));
+            data[1] = '0' + @as(u8, @intCast(i % 10));
+            data[2] = 0;
+            keyPushClick(data[0..2 :0], button);
+            return;
+        }
+    }
+}
+
+// The mouse button that gives a shortcut's f or g shift.
+fn shiftButton(shift: [*:0]const u8) u8 {
+    return if (shift[0] == 'f') 2 else if (shift[0] == 'g') 3 else 1;
+}
 
 pub fn normKey00ItemInLayout() i16 {
     return switch (calcModel) {
@@ -197,6 +275,21 @@ pub fn shortCutCommand(
     }
 
     if (key == keyCode and condition1) {
+        if (pcKeyBusy) { // the key the shortcut clicks, or the key its menu or function sits on, goes to the key buffer
+            if (itemForRunFunction < 0) {
+                clickItemWhileBusy(itemForRunFunction);
+                return true;
+            }
+            if (((@as(u32, 1) << @as(u5, @intCast(calcMode))) & @as(u32, modes)) != 0 or calcMode == @as(u8, @intCast(requiredCalcMode2))) {
+                if (keyForBtnClicked[0] != '-') {
+                    keyPushClick(keyForBtnClicked, shiftButton(shift));
+                } else {
+                    clickItemWhileBusy(itemForRunFunction);
+                }
+                return true;
+            }
+            return false;
+        }
         // No key press follows a menu or a direct command, so btnPressed does not
         // close the WHO screen.
         if (temporaryInformation == TI_WHO and (itemForRunFunction < 0 or keyForBtnClicked[0] == '-')) {
@@ -224,7 +317,7 @@ pub fn shortCutCommand(
                     shiftF = false;
                     shiftG = true;
                 }
-                btnClicked(widget, keyForBtnClicked);
+                pcKeyClicked(widget, keyForBtnClicked);
                 screenUpdatingMode = SCRUPD_AUTO;
                 refreshScreen(2);
                 return true;
@@ -254,10 +347,18 @@ pub fn shortCutFNCommand(
     requiredCalcMode2: i16,
     itemForRunFunction: i16,
 ) bool {
+    _ = itemForRunFunction; // shortCutFNCommand runs no function of its own
     if (disable) return false;
     if (isLabelText()) return false;
 
     if (key == keyCode and condition1) {
+        if (pcKeyBusy) { // the softkey the shortcut clicks goes to the key buffer
+            if ((((@as(u32, 1) << @as(u5, @intCast(calcMode))) & @as(u32, modes)) != 0 or calcMode == @as(u8, @intCast(requiredCalcMode2))) and keyForBtnClicked[0] != '-') {
+                keyPushClick(keyForBtnClicked, shiftButton(shift));
+                return true;
+            }
+            return false;
+        }
         temporaryInformation = TI_NO_INFO;
 
         if (((@as(u32, 1) << @as(u5, @intCast(calcMode))) & @as(u32, modes)) != 0 or calcMode == @as(u8, @intCast(requiredCalcMode2))) {
@@ -269,16 +370,9 @@ pub fn shortCutFNCommand(
                     shiftF = false;
                     shiftG = true;
                 }
-                btnFnClicked(widget, keyForBtnClicked);
+                pcKeyFnClicked(widget, keyForBtnClicked);
                 screenUpdatingMode = SCRUPD_AUTO;
                 refreshScreen(5);
-                return true;
-            }
-
-            if (itemForRunFunction >= 0) {
-                runFunction(itemForRunFunction);
-                screenUpdatingMode = SCRUPD_AUTO;
-                refreshScreen(6);
                 return true;
             }
         }

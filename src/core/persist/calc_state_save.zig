@@ -138,6 +138,7 @@ extern var timeDisplayFormatDigits: u8;
 extern var shortIntegerWordSize: u8;
 extern var shortIntegerMode: u8;
 extern var significantDigits: u8;
+extern var xSignificantDigits: u16;
 extern var fractionDigits: u8;
 extern var currentAngularMode: c_int; // angularMode_t (4 bytes), saved as uint8_t
 extern var gapItemLeft: u16;
@@ -485,6 +486,7 @@ pub fn writeSaveSections() void {
     saveField("shortIntegerWordSize", "%u\n", .{cu(shortIntegerWordSize)});
     saveField("shortIntegerMode", "%u\n", .{cu(shortIntegerMode)});
     saveField("significantDigits", "%u\n", .{cu(significantDigits)});
+    saveField("xSignificantDigits", "%u\n", .{cu(xSignificantDigits)});
     saveField("fractionDigits", "%u\n", .{cu(fractionDigits)});
     saveField("currentAngularMode", "%u\n", .{cu(@as(u8, @truncate(@as(u32, @bitCast(currentAngularMode)))))});
     saveField("gapItemLeft", "%u\n", .{cu(gapItemLeft)});

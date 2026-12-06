@@ -186,6 +186,11 @@ extern fn memset(dst: ?*anyopaque, val: c_int, n: usize) ?*anyopaque;
 extern fn utf8ToStringWithLength(utf8: [*c]const u8, str: [*c]u8, maxBytes: usize) void;
 extern fn findOrAllocateNamedVariable(name: [*c]const u8) i16;
 extern fn allocateLocalRegisters(num: u16) void;
+extern fn liftStack() void;
+extern fn getRegisterDataPointer(regist: i16) ?[*]align(4) u8;
+extern fn decQuadZero(dest: ?*anyopaque) ?*anyopaque;
+extern var programRunStop: u8;
+const PGM_RUNNING: u8 = 1;
 extern fn initStatisticalSums() void;
 extern fn reLoadStatisticalSums() void;
 extern fn freeC47Blocks(p: ?*anyopaque, size_in_blocks: usize) void;
@@ -568,6 +573,7 @@ extern var timeDisplayFormatDigits: u8;
 extern var shortIntegerWordSize: u8;
 extern var shortIntegerMode: u8;
 extern var significantDigits: u8;
+extern var xSignificantDigits: u16;
 extern var fractionDigits: u8;
 extern var currentAngularMode: c_int;
 extern var gapItemLeft: u16;
@@ -766,6 +772,10 @@ pub fn restoreOneSection(load_mode: u16, s: u16, n: u16, d: u16, allow_user_keys
                 break;
             }
             regist = stringToRegisterNumber(tmpString); // "RX".."RW" or "Rnnn"
+            if (codec.dataFileMode and (programRunStop != PGM_RUNNING) and (numberOfRegs == 1) and (regist == REGISTER_X)) { // Lift stack only when importing the X register alone
+                liftStack();
+                _ = decQuadZero(getRegisterDataPointer(REGISTER_X)); // the value of X when the file has no entry for it, or a refused one
+            }
             calc_state.read2Lines(aimBuffer, AIM_BUFFER_LENGTH, tmpString, TMP_STR_LENGTH);
             if ((regist >= 0 and regist <= LAST_GLOBAL_REGISTER) and // reject an out-of-range register number from a malformed state file
                 (load_mode == LM_ALL or
@@ -813,7 +823,8 @@ pub fn restoreOneSection(load_mode: u16, s: u16, n: u16, d: u16, allow_user_keys
             // callee's "up to 99" test instead of trapping the cast.
             allocateLocalRegisters(@bitCast(numberOfRegs));
         }
-        if ((load_mode != LM_ALL and load_mode != LM_REGISTERS) or lastErrorCode == ERROR_NONE) {
+        // allocateLocalRegisters() leaves the count as it was when it fails, and lastErrorCode can be the error of an entry before this section.
+        if ((load_mode != LM_ALL and load_mode != LM_REGISTERS) or currentNumberOfLocalRegisters() == numberOfRegs) {
             i = 0;
             while (i < numberOfRegs) : (i += 1) {
                 calc_state.readLine(tmpString, TMP_STR_LENGTH);
@@ -999,7 +1010,7 @@ pub fn restoreOneSection(load_mode: u16, s: u16, n: u16, d: u16, allow_user_keys
                     // 37*6 is the ceiling userKeyLabel is allocated to above, and the one
                     // setUserKeyArgument walks to; the key comes from the file.
                     if (str[0] != '\n' and str[0] != 0 and key < 37 * 6) {
-                        utf8ToStringWithLength(str, tmpString + TMP_STR_LENGTH / 2, @sizeOf(@TypeOf(userMenuItems[0].argumentName)));
+                        utf8ToStringWithLength(str, tmpString + TMP_STR_LENGTH / 2, MAX_LABEL_NAME_LENGTH + 1);
                         setUserKeyArgument(key, tmpString + TMP_STR_LENGTH / 2);
                     }
                 }
@@ -1406,7 +1417,9 @@ fn applyConfigField(loaded_version: u32, allow_user_keys: bool, saved_calc_model
         if (lastDenominator < 1 or lastDenominator > MAX_DENMAX) lastDenominator = 4;
     } else if (matchU8("displayFormat", &displayFormat)) {} else if (matchU8("displayFormatDigits", &displayFormatDigits)) {} else if (matchU8("timeDisplayFormatDigits", &timeDisplayFormatDigits)) {} else if (cmpName(ab, "shortIntegerWordSize")) {
         shortIntegerWordSize = boundShortIntegerWordSize(text.toUint8(tmpString));
-    } else if (matchU8("shortIntegerMode", &shortIntegerMode)) {} else if (matchU8("significantDigits", &significantDigits)) {} else if (matchU8("fractionDigits", &fractionDigits)) {} else if (cmpName(ab, "currentAngularMode")) {
+    } else if (matchU8("shortIntegerMode", &shortIntegerMode)) {} else if (matchU8("significantDigits", &significantDigits)) {} else if (cmpName(ab, "xSignificantDigits")) {
+        xSignificantDigits = text.toUint16(tmpString);
+    } else if (matchU8("fractionDigits", &fractionDigits)) {} else if (cmpName(ab, "currentAngularMode")) {
         currentAngularMode = text.toUint8(tmpString);
     } else if (cmpName(ab, "groupingGap")) {
         configCommon(CFG_DFLT);
@@ -1544,7 +1557,7 @@ fn applyConfigField(loaded_version: u32, allow_user_keys: bool, saved_calc_model
     } else if (cmpName(ab, "LongPressF")) {
         LongPressF = calc_state.convert001090400T001090500(text.toUint8(tmpString), RBX_F14);
     } else if (cmpName(ab, "lastIntegerBase")) {
-        lastIntegerBase = text.toUint8(tmpString);
+        lastIntegerBase = abi.config_bounds.boundLastIntegerBase(text.toUint8(tmpString));
     } else if (cmpName(ab, "amortP1")) {
         amortP1 = text.toUint16(tmpString);
     } else if (cmpName(ab, "amortP2")) {
@@ -1565,7 +1578,11 @@ fn applyConfigField(loaded_version: u32, allow_user_keys: bool, saved_calc_model
         PLOT_AXIS = @intFromBool(text.toUint8(tmpString) != 0);
     } else if (cmpName(ab, "PLOT_ZMY")) {
         PLOT_ZMY = @bitCast(text.toUint8(tmpString));
-    } else if (matchU8("firstDayOfWeek", &firstDayOfWeek)) {} else if (matchU8("firstWeekOfYearDay", &firstWeekOfYearDay)) {} else if (cmpName(ab, "retainedPageFirstItem")) {
+    } else if (cmpName(ab, "firstDayOfWeek")) {
+        firstDayOfWeek = abi.config_bounds.boundWeekday(text.toUint8(tmpString), 1);
+    } else if (cmpName(ab, "firstWeekOfYearDay")) {
+        firstWeekOfYearDay = abi.config_bounds.boundWeekday(text.toUint8(tmpString), 4);
+    } else if (cmpName(ab, "retainedPageFirstItem")) {
         var str: [*c]u8 = tmpString;
         for (&retainedPageFirstItem) |*first_item| { // a line with fewer values than retainedPageMenu[] gives 0, the first page, for the others
             str = text.toInt16NextWord(str, first_item);

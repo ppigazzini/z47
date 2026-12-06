@@ -1,15 +1,15 @@
 {
   "totals": {
-    "extern_struct_files": 17,
-    "cptr_files": 105,
+    "extern_struct_files": 16,
+    "cptr_files": 104,
     "ptrcast_sites": 1,
     "constcast_sites": 1,
-    "ptr_from_int_sites": 68,
+    "ptr_from_int_sites": 67,
     "inline_fn_sites": 24,
-    "callconv_c_sites": 3209,
-    "extern_fn_sites": 3827,
-    "printf_family_files": 54,
-    "anyopaque_files": 79,
+    "callconv_c_sites": 3228,
+    "extern_fn_sites": 3792,
+    "printf_family_files": 52,
+    "anyopaque_files": 77,
     "off_offset_sites": 73,
     "constants_blob_sites": 1,
     "qspi_section_files": 4,
@@ -24,7 +24,7 @@
     "build_constcast_sites": 0,
     "build_ptr_from_int_sites": 1
   },
-  "owner_count": 407,
+  "owner_count": 406,
   "seam_totals": {
     "extern_struct_files": 2,
     "cptr_files": 0,

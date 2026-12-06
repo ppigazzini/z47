@@ -3,6 +3,7 @@
 
 
 #include "c47.h"
+#include "c47-gtk.h"
 
 #if defined(PC_BUILD) && defined(HAVE_DLADDR)
 void print_caller(const char *format, ...) {
@@ -38,6 +39,13 @@ uint8_t *lcd_line_addr(int row) {
 }
 
 
+static GMutex screenMutex;                      // guards screenData, which the calculator thread writes and the GTK thread paints from
+static int    damageTop    = SCREEN_HEIGHT;     // the band of GTK rows written since the last redraw request
+static int    damageBottom = -1;
+static bool_t redrawQueued = false;
+static int    bufCleared   = 0;
+
+
 bool_t lcd_buffer_pixel_on(uint32_t x, uint32_t y) {
   if(x >= SCREEN_WIDTH || y >= SCREEN_HEIGHT) {
     return false;
@@ -45,7 +53,21 @@ bool_t lcd_buffer_pixel_on(uint32_t x, uint32_t y) {
   return screenData[(y + 1) * screenStride - SCREEN_WIDTH + x] == ON_PIXEL;   // the surface LCD_write_line writes, so a capture takes an overlay too, not
 }                                                                             //   only what the composition left in lcd_buffer
 
-static bool_t drawQueued = false;               // a queued draw waits on the frame clock, so it is still unpainted when the event queue is empty
+
+static gboolean queueScreenDraw(gpointer unusedData) {
+  g_mutex_lock(&screenMutex);
+  const int top    = damageTop;
+  const int bottom = damageBottom;
+  damageTop    = SCREEN_HEIGHT;
+  damageBottom = -1;
+  redrawQueued = false;
+  g_mutex_unlock(&screenMutex);
+  if(screen != NULL && bottom >= top) {
+    gtk_widget_queue_draw_area(screen, 0, top * BIG_SCREEN_COEF, SCREEN_WIDTH * BIG_SCREEN_COEF, (bottom - top + 1) * BIG_SCREEN_COEF);
+  }
+  return G_SOURCE_REMOVE;
+}
+
 
 void LCD_write_line(uint8_t *line_buf) {
   if(line_buf[1] >= SCREEN_HEIGHT) {
@@ -58,6 +80,7 @@ void LCD_write_line(uint8_t *line_buf) {
   int i, j, row=line_buf[1];
   uint8_t tmpChar;
   uint32_t *lineStart = screenData + (SCREEN_HEIGHT - row) * screenStride - 1;
+  g_mutex_lock(&screenMutex);
   for(i=0; i<50; i++) {
     tmpChar = line_buf[i+2];
     for(j=0; j<8; j++) {
@@ -65,9 +88,95 @@ void LCD_write_line(uint8_t *line_buf) {
     }
   }
   line_buf[0] = 0u; // Mark updated
-  if(!headlessMode && screen != NULL) {
-    gtk_widget_queue_draw_area(screen, 0, SCREEN_HEIGHT - row - 1, 400, 1);
-    drawQueued = true;
+  const int gtkRow = SCREEN_HEIGHT - row - 1;
+  damageTop    = min(damageTop, gtkRow);
+  damageBottom = max(damageBottom, gtkRow);
+  const bool_t queue = !redrawQueued && !headlessMode && screen != NULL;
+  if(queue) {
+    redrawQueued = true;
+  }
+  g_mutex_unlock(&screenMutex);
+  if(queue) {
+    g_idle_add_full(GDK_PRIORITY_REDRAW - 1, queueScreenDraw, NULL, NULL);    // GTK draws on the main thread
+  }
+}
+
+
+gboolean drawScreen(GtkWidget *widget, cairo_t *cr, gpointer data) {
+  if(headlessMode) return FALSE;
+  cairo_surface_t *imageSurface;
+
+  g_mutex_lock(&screenMutex);
+  imageSurface = cairo_image_surface_create_for_data((unsigned char *)screenData, CAIRO_FORMAT_RGB24, SCREEN_WIDTH, SCREEN_HEIGHT, screenStride * 4);
+  #if (BIG_SCREEN_COEF != 1)
+    cairo_scale(cr, BIG_SCREEN_COEF, BIG_SCREEN_COEF);
+  #endif // BIG_SCREEN_COEF != 1
+  cairo_set_source_surface(cr, imageSurface, 0, 0);
+  cairo_surface_mark_dirty(imageSurface);
+  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_FAST);  // Quartz antialiases GOOD at device scale, so a 1 px damage strip covers its row only in part.
+  cairo_paint(cr);
+  cairo_surface_destroy(imageSurface);
+  g_mutex_unlock(&screenMutex);
+
+  return FALSE;
+}
+
+
+typedef struct {
+  int first;
+  int count;
+} screenBand_t;
+
+
+// Puts a band of screen rows on the clipboard as an image
+static void copyScreenBandToClipboard(void *screenBand) {
+  const screenBand_t *band = screenBand;
+  GtkClipboard *clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  gtk_clipboard_clear(clipboard);
+  gtk_clipboard_set_text(clipboard, "", 0); //JM FOUND TIP TO PROPERLY CLEAR CLIPBOARD: https://stackoverflow.com/questions/2418487/clear-the-system-clipboard-using-the-gtk-lib-in-c/2419673#2419673
+
+  g_mutex_lock(&screenMutex);
+  cairo_surface_t *imageSurface = cairo_image_surface_create_for_data((unsigned char *)screenData, CAIRO_FORMAT_RGB24, SCREEN_WIDTH, SCREEN_HEIGHT, screenStride * 4);
+  GdkPixbuf *pixbuf = gdk_pixbuf_get_from_surface(imageSurface, 0, band->first, SCREEN_WIDTH, band->count);
+  cairo_surface_destroy(imageSurface);
+  g_mutex_unlock(&screenMutex);
+  gtk_clipboard_set_image(clipboard, pixbuf);
+  g_object_unref(pixbuf);
+}
+
+
+void copyScreenToClipboard(void) {
+  screenBand_t band = {0, SCREEN_HEIGHT};
+  guiRunSync(copyScreenBandToClipboard, &band);
+}
+
+
+void copyMenuToClipboard(void) {
+  screenBand_t band = {170, SCREEN_HEIGHT - 170};
+  if(!SNAP_MENUS_OK) {
+    return;
+  }
+  guiRunSync(copyScreenBandToClipboard, &band);
+}
+
+
+// The X register band to the clipboard, the bold numericFont band fnSNAPX writes to disk. BOLD is forced, the band repainted, grabbed, and the flag put back.
+void copyRegisterXImageToClipboard(void) {
+  const bool_t boldWasSet = getSystemFlag(FLAG_BOLD);
+  screenBand_t band = {Y_POSITION_OF_REGISTER_X_LINE - (getRegisterDataType(REGISTER_X) == dtString ? 0 : 3), Y_POSITION_OF_MENU_TOP - Y_POSITION_OF_REGISTER_X_LINE};
+
+  if(!SNAP_REGISTERS_OK) {
+    return;
+  }
+  setSystemFlag(FLAG_BOLD);
+  screenUpdatingMode = SCRUPD_AUTO;
+  refreshScreen(165);
+  lcd_refresh();                                // the grab takes screenData, which gets the bold line when it is pushed
+  guiRunSync(copyScreenBandToClipboard, &band);
+  if(!boldWasSet) {
+    clearSystemFlag(FLAG_BOLD);
+    screenUpdatingMode = SCRUPD_AUTO;           // force a full repaint, else the X line stays bold on screen
+    refreshScreen(166);
   }
 }
 
@@ -85,19 +194,51 @@ void lcd_clear_buf(void) {
 }
 
 void lcd_refresh(void) {
-  bool_t changed = false;
-  drawQueued = false;
   for(uint8_t row = 0; row < SCREEN_HEIGHT; row++) {
     if(lcd_buffer[52 * row]) { // check dirty flag byte for line
-      changed = true;
       LCD_write_line(&lcd_buffer[52 * row]);
     }
   }
-  #if defined(FULLUPDATE) // (UGLY)
-  if(changed) {
-    refresh_gui();
+}
+
+
+void lcd_refresh_dma(void) {
+  lcd_refresh();
+}
+
+
+void lcd_refresh_wait(void) {
+  lcd_refresh();
+}
+
+
+void lcd_forced_refresh(void) {
+  for(uint8_t row = 0; row < SCREEN_HEIGHT; row++) {
+    LCD_write_line(&lcd_buffer[52 * row]);
   }
-  #endif // FULLUPDATE (UGLY)
+}
+
+
+void LCD_power_on(void) {
+}
+
+
+void LCD_power_off(int clear) {
+  backToDMCP = true;                    // the simulator closes when the calculator switches off
+}
+
+
+void draw_power_off_image(int allow_errors) {
+}
+
+
+void lcd_set_buf_cleared(int val) {
+  bufCleared = val;
+}
+
+
+int lcd_get_buf_cleared(void) {
+  return bufCleared;
 }
 
 void lcd_refresh_lines(uint8_t ln, uint8_t cnt){
@@ -111,6 +252,12 @@ void lcd_refresh_lines(uint8_t ln, uint8_t cnt){
   for(uint8_t row = ln; row < ln + cnt; row++) {
     LCD_write_line(&lcd_buffer[52 * row]);
   }
+}
+
+
+int create_screenshot(int report_error) {
+  fnScreenDump(0);
+  return 0;
 }
 
 
@@ -202,43 +349,3 @@ void lcd_fill_rect(uint32_t x, uint32_t y, uint32_t dx, uint32_t dy, int val) {
     plotrect(x, y, x+dx, y+dy);
   #endif // DEBUGCLEARS
 }
-
-gboolean ui_is_active = FALSE;
-
-void refresh_gui(void) {
-  if(headlessMode) return;
-  while(gtk_events_pending()) {
-    if(ui_is_active) {
-      break;  // Exit if UI active - original W32 issue, but safer on all OS
-    }
-    gtk_main_iteration();
-  }
-}
-
-
-void _lcdRefresh(void) {              //called by force_refresh() and _printHalfSecUpdate_Integer()
-          #if defined(ANALYSE_REFRESH)
-            print_caller(NULL);
-          #endif //ANALYSE_REFRESH
-  lcd_refresh();
-}
-
-static gboolean pumpGuardTick(gpointer data) {
-  return TRUE;                          // kept alive so the id stays valid to remove
-}
-
-void _lcdSBRefresh(void) {
-          #if defined(ANALYSE_REFRESH)
-            print_caller(NULL);
-          #endif //ANALYSE_REFRESH
-  lcd_refresh();
-  // gtk_main_level() is 0 in the batch runs (--writeexportall, --mockup, --dumpmenus, --exec, --script), which paint before gtk_main() and never release a blocked pump
-  if(drawQueued && gtk_main_level() > 0 && !headlessMode && !ui_is_active && !printerIconRefresh && screen != NULL && gtk_widget_get_mapped(screen)) {
-    guint pumpGuard = g_timeout_add_full(G_PRIORITY_LOW, 20, pumpGuardTick, NULL, NULL);   // 20 ms cap on the pump; below GDK_PRIORITY_REDRAW, so a ready frame paints first
-    gtk_main_iteration();
-    g_source_remove(pumpGuard);
-    refresh_gui();
-  }
-}
-
-

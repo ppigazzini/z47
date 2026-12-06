@@ -28,9 +28,7 @@ const frontier_screen_snap = @import("screen_snap.zig");
 //   * extra_info / ir_printing as the siblings.
 //   * Dead/omitted: DISCRIMINANT, GENERATE_CATALOGS,
 //     VERBOSE_SCREEN/MONITOR_*/ANALYSE_REFRESH/FN_TIME_DEBUG1/DEBUG_SHOWNAME
-//     (DEBUGSFN=false)/INLINE_TEST. The #if PC_BUILD clipboard/cairo helpers and
-//     the GTK refreshLcd are host-only (comptime !dmcp_build); drawScreen / the
-//     copy*ToClipboard / get_binary_bits / refreshLcd are PC-only exports. The
+//     (DEBUGSFN=false)/INLINE_TEST. get_binary_bits is a PC-only export. The
 //     VERBOSE_MINIMUM refresh trace is host-only and excluded from the testSuite,
 //     which undefines that macro.
 //
@@ -790,8 +788,8 @@ const constR = abi.constants.cstRAligned;
 const constR34 = abi.constants.cst34;
 const const_1000 = constR(12728);
 // const34_0 / const34_1e6 : real34 constants. (offsets via constantPointers.h)
-const const34_0 = constR34(28796);
-const const34_1e6 = constR34(29452);
+const const34_0 = constR34(28784);
+const const34_1e6 = constR34(29440);
 
 // ---------------------------------------------------------------------------
 // font tables (real extern const structs, taken by &name).
@@ -1257,27 +1255,15 @@ extern fn resetShiftState() void;
 extern fn showShiftState() void;
 extern fn nameFunction(keyOffset: i16, sf: bool_t, sg: bool_t) i16;
 extern fn moreInfoOnError(m1: [*c]const u8, m2: [*c]const u8, m3: [*c]const u8, m4: [*c]const u8) void;
-extern fn refresh_gui() void;
 extern fn dmcpResetAutoOff() void;
 extern fn checkBattery() void;
 extern fn fnTimerStart(nr: u8, param: u16, time: u32) void;
-// On DMCP_BUILD these are static-inline wrappers in lcd.h over lcd_refresh /
-// lcd_refresh_lines(0, 20); on host they are real first-party symbols.
-const c__lcdRefresh = if (!dmcp_build) @extern(*const fn () callconv(.c) void, .{ .name = "_lcdRefresh" }) else {};
-const c__lcdSBRefresh = if (!dmcp_build) @extern(*const fn () callconv(.c) void, .{ .name = "_lcdSBRefresh" }) else {};
+// lcd.h's static-inline wrappers over lcd_refresh / lcd_refresh_lines(0, 20).
 fn _lcdRefresh() void {
-    if (comptime dmcp_build) {
-        lcd_refresh();
-    } else {
-        c__lcdRefresh();
-    }
+    lcd_refresh();
 }
 fn _lcdSBRefresh() void {
-    if (comptime dmcp_build) {
-        lcd_refresh_lines(0, 20);
-    } else {
-        c__lcdSBRefresh();
-    }
+    lcd_refresh_lines(0, 20);
 }
 // lcd_line_addr marks a line of lcd_buffer dirty and returns its pixel bytes: a
 // DMCP ROM function-table entry on firmware, the HAL's own symbol on host.
@@ -1308,11 +1294,6 @@ extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn memcpy(d: ?*anyopaque, s: ?*const anyopaque, n: usize) ?*anyopaque;
 
-// GTK event-loop pumping (host only; referenced under !dmcp_build).
-const gtk_events_pending = if (!dmcp_build) @extern(*const fn () callconv(.c) c_int, .{ .name = "gtk_events_pending" }) else {};
-const gtk_main_iteration = if (!dmcp_build) @extern(*const fn () callconv(.c) c_int, .{ .name = "gtk_main_iteration" }) else {};
-extern var headlessMode: bool; // c47.c global; in --dumpMenus there is no GTK loop to pump
-
 // stdio for fnScreenDump (host only).
 const FILE = opaque {};
 // See graph_text.zig: c_long is 32-bit on Windows LLP64; time_t is always 64-bit.
@@ -1325,16 +1306,14 @@ extern fn fopen(name: [*c]const u8, mode: [*c]const u8) ?*FILE;
 extern fn strncpy(dst: [*c]u8, src: [*c]const u8, n: usize) [*c]u8;
 // Optional SNAP filename override: the graph coverage suite writes the next
 // capture's path here; fnScreenDump consumes it once and clears it.
-extern var _ioFileNameOverride: [1024]u8;
+extern var _ioFileNameOverride: [C47_PATH_MAX]u8;
 extern fn fwrite(ptr: ?*const anyopaque, size: usize, nmemb: usize, stream: ?*FILE) usize;
 extern fn fclose(stream: ?*FILE) c_int;
 extern fn printf(fmt: [*c]const u8, ...) c_int;
 extern fn fflush(stream: ?*FILE) c_int;
-// defines.h C47_PATH_MAX, the sim's capture-name width. The C macro takes the
-// host's PATH_MAX/MAX_PATH when one is visible and 1024 otherwise; 1024 is the
-// width _ioFileNameOverride is already bound at above, and both ends of the
-// copy must agree, so the fallback is the value used here.
-const C47_PATH_MAX = 1024;
+// defines.h C47_PATH_MAX, the sim's capture-name width, which
+// _ioFileNameOverride is bound at above too.
+const C47_PATH_MAX = abi.C47_PATH_MAX;
 
 // real34 = decQuad helpers (libdecnumber).
 extern fn decQuadReduce(r: *real34_t, a: *const real34_t, ctx: *realContext_t) *real34_t;
@@ -3001,9 +2980,7 @@ fn _printHalfSecUpdate_Integer(modeArg: u8, txt: [*c]const u8, loop: i32, clearZ
     if ((modeArg != timed and !blockForcedRefreshes) or (frontier_timer.getUptimeMs() >> 10) != halfSecTick3) {
         halfSecTick3 = frontier_timer.getUptimeMs() >> 10;
         ret_value = 1;
-        if (comptime dmcp_build) {
-            dmcpResetAutoOff();
-        }
+        dmcpResetAutoOff();
 
         if (clearT != 0 and blockMonitoring == 0) {
             clearRegisterLine(REGISTER_T, true, true);
@@ -3031,13 +3008,6 @@ pub export fn progressHalfSecUpdate_Integer(modeArg: u8, txt: [*c]const u8, loop
 }
 
 pub export fn checkHalfSec() callconv(.c) bool_t {
-    if (comptime !dmcp_build) {
-        if (!headlessMode) { // C guards the GTK pump with !headlessMode; --dumpMenus has no main loop
-            while (gtk_events_pending() != 0) {
-                _ = gtk_main_iteration();
-            }
-        }
-    }
     if (getSystemFlag(FLAG_MONIT) == 0) {
         return 0;
     }
@@ -3047,9 +3017,7 @@ pub export fn checkHalfSec() callconv(.c) bool_t {
     const halfSecSlot = frontier_timer.getUptimeMs() >> 10;
     if (halfSecSlot != halfSecTick2) {
         halfSecTick2 = halfSecSlot;
-        if (comptime dmcp_build) {
-            dmcpResetAutoOff();
-        }
+        dmcpResetAutoOff();
         return 1;
     }
     return 0;
@@ -4237,23 +4205,21 @@ fn _refreshRegisterLine(regist_in: calcRegister_t, restoreRegisterT: bool_t) voi
     var prefix: [200]u8 = undefined;
     var lastBase: [20]u8 = undefined;
 
-    if (comptime dmcp_build) {
-        const pendingKey = rom.key_tail(); // peek the DMCP buffer before the pop empties it: >0 a press, 0 a release, -1 nothing
-        keyBuffer_pop();
-        if (!(skippedStackLines != 0) and (calcMode == CM_NORMAL or calcMode == CM_MIM) and
-            !(regist == REGISTER_X) and
-            // Not on USB: a polar complex or polar vector line takes a rectangular to polar conversion per draw, so
-            // defer it and reach the X line and the waiting key sooner (see fnTimerEndOfActivity in timer.zig).
-            !runningOnSimOrUSB() and
-            // A press, not a release: the file chooser returns without waiting for the release of the key that
-            // closed it, and deferring a line does nothing for a release.
-            pendingKey > 0 and
-            !(emptyKeyBuffer() != 0) and
-            rom.key_empty() == 1)
-        {
-            skippedStackLines = 1;
-            return;
-        }
+    const pendingKey = rom.key_tail(); // peek the DMCP buffer before the pop empties it: >0 a press, 0 a release, -1 nothing
+    keyBuffer_pop();
+    if (!(skippedStackLines != 0) and (calcMode == CM_NORMAL or calcMode == CM_MIM) and
+        !(regist == REGISTER_X) and
+        // Not on USB: a polar complex or polar vector line takes a rectangular to polar conversion per draw, so
+        // defer it and reach the X line and the waiting key sooner (see fnTimerEndOfActivity in timer.zig).
+        !runningOnSimOrUSB() and
+        // A press, not a release: the file chooser returns without waiting for the release of the key that
+        // closed it, and deferring a line does nothing for a release.
+        pendingKey > 0 and
+        !(emptyKeyBuffer() != 0) and
+        rom.key_empty() == 1)
+    {
+        skippedStackLines = 1;
+        return;
     }
 
     // The function name is drawn over the T line, and nothing draws it a second time:
@@ -6179,12 +6145,10 @@ pub export fn clearScreenGraphs(source: u8, clearTextArea: bool_t, clearGraphAre
 
 fn _refreshPemScreen() void {
     skippedStackLines = 0;
-    if (comptime dmcp_build) {
-        keyBuffer_pop();
-        if (!runningOnSimOrUSB() and !(emptyKeyBuffer() != 0) and rom.key_empty() == 1) {
-            skippedStackLines = 1;
-            return;
-        }
+    keyBuffer_pop();
+    if (!runningOnSimOrUSB() and !(emptyKeyBuffer() != 0) and rom.key_empty() == 1) {
+        skippedStackLines = 1;
+        return;
     }
 
     if (functionNameOnScreen) { // nothing under the name changes while it is up, and the listing redraw would mark those rows and push the name off the screen
@@ -6389,9 +6353,7 @@ fn _refreshNormalScreen() void {
 
     frontier_status_bar.refreshStatusBar();
 
-    if (comptime dmcp_build) {
-        lcd_refresh_dma(); // the whole repaint reaches the display, not only the menu: a screen drawn with the menu suppressed never left the buffer
-    }
+    lcd_refresh_dma(); // the whole repaint reaches the display, not only the menu: a screen drawn with the menu suppressed never left the buffer
 
     // RETURN_NORMAL:
     screenUpdatingMode |= SCRUPD_MANUAL_STATUSBAR | SCRUPD_MANUAL_STACK | SCRUPD_MANUAL_MENU;
@@ -6578,83 +6540,47 @@ pub export fn refreshScreen(source: u16) callconv(.c) void {
     }
 
     doRefreshSoftMenu = 0;
-    if (comptime !dmcp_build) {
-        _ = refreshLcd(null);
-    }
 }
 
-// refreshLcd: host = GTK timer cb (gboolean(*)(gpointer)); dmcp = void(void).
-// Both are exported (called by refreshScreen and the main loop / GTK).
+// refreshLcd: the main loop calls this roughly every SCREEN_REFRESH_PERIOD ms
+// while a timer runs, and at the minute wake.
 const cursorCycle: i8 = 3;
 
-pub export fn refreshLcd(unusedData: ?*anyopaque) callconv(.c) c_int {
-    if (comptime !dmcp_build) {
-        _ = unusedData;
-        const S = struct {
-            var cursorBlink: bool_t = 1;
-        };
-        if (cursorEnabled != 0) {
-            cursorBlinkCounter += 1;
-            if (cursorBlinkCounter > cursorCycle) {
-                cursorBlinkCounter = 0;
-                if (S.cursorBlink != 0 and !checkHP()) {
-                    _ = showGlyph(STD_CURSOR, cursorFont.?, xCursor, @intCast(@as(i32, @bitCast(yCursor)) - checkHPoffset()), vmNormal, 1, 0, 0);
-                } else {
-                    hideCursor();
-                }
-                S.cursorBlink = @intFromBool(S.cursorBlink == 0);
+pub export fn refreshLcd() callconv(.c) void {
+    // Cursor blinking
+    const S = struct {
+        var cursorBlink: bool_t = 1;
+    };
+    if (cursorEnabled != 0) {
+        cursorBlinkCounter += 1;
+        if (cursorBlinkCounter > cursorCycle) {
+            cursorBlinkCounter = 0;
+            if (S.cursorBlink != 0 and !checkHP()) {
+                _ = showGlyph(STD_CURSOR, cursorFont.?, xCursor, @intCast(@as(i32, @bitCast(yCursor)) - checkHPoffset()), vmNormal, 1, 0, 0);
+            } else {
+                hideCursor();
             }
         }
+    }
 
-        if (showFunctionNameCounter > 0) {
-            showFunctionNameCounter -= SCREEN_REFRESH_PERIOD;
-            if (showFunctionNameCounter <= 0) {
-                // No hide first: the new name covers the same band, and taking the old one
-                // down would mark that band for a push in between.
-                tmpString[0] = 0;
-                showFunctionName(ITM_NOP, 0, "SF:R");
-            }
+    // Function name display
+    if (showFunctionNameCounter > 0) {
+        showFunctionNameCounter -= FAST_SCREEN_REFRESH_PERIOD;
+        if (showFunctionNameCounter <= 0) {
+            // No hide first: the new name covers the same band, and taking the old one
+            // down would mark that band for a push in between.
+            tmpString[0] = 0;
+            showFunctionName(ITM_NOP, 0, "SF:R");
         }
+    }
 
-        if (!screenHoldsDrawnPixels) { // if not CLLCD, PIXEL, POINT or AGRAPH painted
-            _ = frontier_status_bar.showDateTime();
-        }
-        lcd_refresh();
-        refresh_gui();
-        return 1; // TRUE
-    } else {
-        _ = unusedData;
-        const S = struct {
-            var cursorBlink: bool_t = 1;
-        };
-        if (cursorEnabled != 0) {
-            cursorBlinkCounter += 1;
-            if (cursorBlinkCounter > cursorCycle) {
-                cursorBlinkCounter = 0;
-                if (S.cursorBlink != 0 and !checkHP()) {
-                    _ = showGlyph(STD_CURSOR, cursorFont.?, xCursor, @intCast(@as(i32, @bitCast(yCursor)) - checkHPoffset()), vmNormal, 1, 0, 0);
-                } else {
-                    hideCursor();
-                }
-            }
-        }
-
-        if (showFunctionNameCounter > 0) {
-            showFunctionNameCounter -= FAST_SCREEN_REFRESH_PERIOD;
-            if (showFunctionNameCounter <= 0) {
-                // No hide first: the new name covers the same band, and taking the old one
-                // down would mark that band for a push in between.
-                tmpString[0] = 0;
-                showFunctionName(ITM_NOP, 0, "SF:R");
-            }
-        }
-
-        if (!screenHoldsDrawnPixels and frontier_status_bar.showDateTime()) { // if not CLLCD, PIXEL, POINT or AGRAPH painted
-            dmcpResetAutoOff();
-            frontier_timer.fnPollTimerApp();
-        }
+    // Update date and time
+    if (!screenHoldsDrawnPixels and frontier_status_bar.showDateTime()) { // if not CLLCD, PIXEL, POINT or AGRAPH painted
+        dmcpResetAutoOff();
+        frontier_timer.fnPollTimerApp();
+    }
+    if (comptime dmcp_build) {
         checkBattery();
-        return 0;
     }
 }
 
@@ -6662,6 +6588,9 @@ pub export fn refreshLcd(unusedData: ?*anyopaque) callconv(.c) c_int {
 pub export fn fnScreenDump(unusedButMandatoryParameter: u16) callconv(.c) void {
     _ = unusedButMandatoryParameter;
     if (comptime !dmcp_build) {
+        if (!snapSkipRefresh) {
+            lcd_refresh(); // the capture is taken from the pushed screen, and --snapskiprefresh takes it as it is
+        }
         frontier_status_bar.paintDateTimeForCapture();
         // Holds whatever _ioFileNameOverride holds; fnMenuDump uses 1024 for the same job.
         var bmpFileName: [C47_PATH_MAX]u8 = undefined;

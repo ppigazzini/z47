@@ -21,11 +21,11 @@
 //  4. letteredRegisterName — the trivial registerFlagLetters[] lookup, externed
 //     by the print / textfiles / solver owners and upstream C.
 //
-//  5. The host-only (PC_BUILD) GTK clipboard / cairo helpers: drawScreen,
-//     copy{Screen,Menu,RegisterX,RegisterXImage,StackRegisters,AllRegisters}ToClipboard
-//     and the copyStackRegistersToClipboardString builder. These bind the GTK clipboard,
-//     cairo surface and gdk-pixbuf APIs and are dead on firmware (gated by
-//     comptime !dmcp_build; GTK/cairo are not linked into the DMCP build).
+//  5. The host-only (PC_BUILD) text clipboard helpers:
+//     copy{RegisterX,StackRegisters,AllRegisters}ToClipboard and the
+//     copyStackRegistersToClipboardString builder. They hand the text to the GUI
+//     HAL's guiSetClipboardText and are dead on firmware (gated by comptime
+//     !dmcp_build). The screen image copies belong to the simulator's LCD HAL.
 
 const std = @import("std");
 const frontier_build_options = @import("frontier_build_options");
@@ -148,12 +148,6 @@ fn clipboardBytes(regist: calcRegister_t) usize {
 }
 extern fn malloc(size: usize) ?[*]u8;
 extern fn free(ptr: ?*anyopaque) void;
-
-// cairo / gdk constants.
-const CAIRO_FORMAT_RGB24: c_int = 1;
-const CAIRO_FILTER_FAST: c_int = 0;
-// GDK_SELECTION_CLIPBOARD = _GDK_MAKE_ATOM(69) = GUINT_TO_POINTER(69).
-const GDK_SELECTION_CLIPBOARD: ?*anyopaque = @ptrFromInt(69);
 
 // ---------------------------------------------------------------------------
 // Version strings (build-stamp, assembled in frontier.zig)
@@ -502,116 +496,17 @@ pub export fn copyRegisterToClipboardString(regist: calcRegister_t, clipboardStr
 }
 
 // ===========================================================================
-// Host-only GTK clipboard / cairo helpers (PC_BUILD). Dead on firmware.
+// Host-only clipboard helpers (PC_BUILD). Dead on firmware. The text goes to the
+// PC clipboard through the GUI HAL, which owns GTK.
 // ===========================================================================
-// screenData is a `u32 *` global (the malloc'd LCD framebuffer). @extern returns
-// a pointer TO the symbol, so to read the stored buffer pointer we need
-// @extern(*[*c]u32) and a `.*` — mirroring screenStride just below. Declaring it
-// as @extern([*c]u32) (missing one level) yielded &screenData instead, so
-// drawScreen handed cairo the data-segment address and pixman ran off it into an
-// unmapped page (SIGSEGV) while also rendering garbage. See drawScreen.
-const screenDataPtr = if (!dmcp_build) @extern(*[*c]u32, .{ .name = "screenData" }) else {};
-const screenStride = if (!dmcp_build) @extern(*i16, .{ .name = "screenStride" }) else {};
-fn screenData() [*c]u32 {
-    return screenDataPtr.*;
-}
-
-extern var headlessMode: bool; // c47.c global; --dumpMenus and friends run with no GTK widget to draw
-// The data is the LCD framebuffer's words, which cairo reads as their bytes.
-extern fn cairo_image_surface_create_for_data(data: [*c]u32, format: c_int, width: c_int, height: c_int, stride: c_int) ?*anyopaque;
-extern fn cairo_set_source_surface(cr: ?*anyopaque, surface: ?*anyopaque, x: f64, y: f64) void;
-extern fn cairo_surface_mark_dirty(surface: ?*anyopaque) void;
-extern fn cairo_get_source(cr: ?*anyopaque) ?*anyopaque;
-extern fn cairo_pattern_set_filter(pattern: ?*anyopaque, filter: c_int) void;
-extern fn cairo_paint(cr: ?*anyopaque) void;
-extern fn cairo_surface_destroy(surface: ?*anyopaque) void;
-extern fn gtk_clipboard_get(selection: ?*anyopaque) ?*anyopaque;
-extern fn gtk_clipboard_clear(clipboard: ?*anyopaque) void;
-extern fn gtk_clipboard_set_text(clipboard: ?*anyopaque, text: [*c]const u8, len: c_int) void;
-extern fn gtk_clipboard_set_image(clipboard: ?*anyopaque, pixbuf: ?*anyopaque) void;
-extern fn gdk_pixbuf_get_from_surface(surface: ?*anyopaque, src_x: c_int, src_y: c_int, width: c_int, height: c_int) ?*anyopaque;
-
-fn stride4() c_int {
-    return @as(c_int, screenStride.*) * 4;
-}
-// A cairo surface over the top `height` rows of the LCD framebuffer.
-fn screenSurface(height: c_int) ?*anyopaque {
-    return cairo_image_surface_create_for_data(screenData(), CAIRO_FORMAT_RGB24, SCREEN_WIDTH, height, stride4());
-}
-fn clipboardForClear() ?*anyopaque {
-    const clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-    gtk_clipboard_clear(clipboard);
-    gtk_clipboard_set_text(clipboard, "", 0);
-    return clipboard;
-}
-
-pub export fn drawScreen(widget: ?*anyopaque, cr: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
-    _ = widget;
-    _ = data;
-    // On firmware this UI helper is dead; reference cr (no discard, which the
-    // lint would conflict with its host use below) and return FALSE.
-    if (comptime dmcp_build) return @intFromBool(cr != cr);
-    if (headlessMode) return 0; // FALSE: C returns before touching cairo at all
-    const imageSurface = screenSurface(SCREEN_HEIGHT);
-    cairo_set_source_surface(cr, imageSurface, 0, 0);
-    cairo_surface_mark_dirty(imageSurface);
-    cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_FAST); // Quartz antialiases GOOD at device scale, so a 1 px damage strip covers its row only in part
-    cairo_paint(cr);
-    cairo_surface_destroy(imageSurface);
-    return 0; // FALSE
-}
-
-pub export fn copyScreenToClipboard() callconv(.c) void {
-    if (comptime dmcp_build) return;
-    const clipboard = clipboardForClear();
-    const imageSurface = screenSurface(SCREEN_HEIGHT);
-    gtk_clipboard_set_image(clipboard, gdk_pixbuf_get_from_surface(imageSurface, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
-}
-
-pub export fn copyMenuToClipboard() callconv(.c) void {
-    if (comptime dmcp_build) return;
-    if (!frontier_screen.snapMenusOk()) {
-        return;
-    }
-    const clipboard = clipboardForClear();
-    const imageSurface = screenSurface(SCREEN_HEIGHT - 170);
-    gtk_clipboard_set_image(clipboard, gdk_pixbuf_get_from_surface(imageSurface, 0, 170, SCREEN_WIDTH, SCREEN_HEIGHT - 170));
-}
-
-// The X register band to the clipboard: the bold numericFont band fnSNAPX writes
-// to disk. FLAG_BOLD is forced and the band repainted before the grab, and the
-// flag is put back afterwards.
-pub export fn copyRegisterXImageToClipboard() callconv(.c) void {
-    if (comptime dmcp_build) return;
-    if (!frontier_screen.snapRegistersOk()) {
-        return;
-    }
-    const boldWasSet = getSystemFlag(FLAG_BOLD) != 0;
-    const isString = getRegisterDataType(REGISTER_X) == dtString;
-    const bandFirst: c_int = Y_POSITION_OF_REGISTER_X_LINE - @as(c_int, if (isString) 0 else 3);
-    const bandLast: c_int = Y_POSITION_OF_MENU_TOP - @as(c_int, if (isString) 1 else 1 + 3);
-    setSystemFlag(FLAG_BOLD);
-    screenUpdatingMode = SCRUPD_AUTO; // paint the bold X line into screenData before the grab, as fnSNAPX does before its capture
-    frontier_screen.refreshScreen(165);
-
-    const clipboard = clipboardForClear();
-    const imageSurface = screenSurface(SCREEN_HEIGHT);
-    gtk_clipboard_set_image(clipboard, gdk_pixbuf_get_from_surface(imageSurface, 0, bandFirst, SCREEN_WIDTH, bandLast - bandFirst + 1));
-
-    if (!boldWasSet) {
-        clearSystemFlag(FLAG_BOLD);
-        screenUpdatingMode = SCRUPD_AUTO; // a full repaint, else the X line stays bold on screen
-        frontier_screen.refreshScreen(166);
-    }
-}
+const guiSetClipboardText = if (!dmcp_build) @extern(*const fn (text: [*c]const u8) callconv(.c) void, .{ .name = "guiSetClipboardText" }) else {};
 
 pub export fn copyRegisterXToClipboard() callconv(.c) void {
     if (comptime dmcp_build) return;
     const clipboardString: [*c]u8 = malloc(clipboardBytes(REGISTER_X)) orelse return;
     defer free(clipboardString);
-    const clipboard = clipboardForClear();
     copyRegisterToClipboardString(REGISTER_X, clipboardString, 0);
-    gtk_clipboard_set_text(clipboard, clipboardString, -1);
+    guiSetClipboardText(clipboardString);
 }
 
 // CLIPSTR for the register names and the statistical sums, and each stack
@@ -641,9 +536,8 @@ pub export fn copyStackRegistersToClipboard() callconv(.c) void {
     if (comptime dmcp_build) return;
     const clipboardString: [*c]u8 = malloc(stackClipboardBytes()) orelse return;
     defer free(clipboardString);
-    const clipboard = clipboardForClear();
     copyStackRegistersToClipboardString(clipboardString, LAST_SPARE_REGISTER);
-    gtk_clipboard_set_text(clipboard, clipboardString, -1);
+    guiSetClipboardText(clipboardString);
 }
 
 // StatSumNames[NUMBER_OF_STATISTICAL_SUMS]: fixed-width 14-glyph-column labels,
@@ -698,7 +592,6 @@ pub export fn copyAllRegistersToClipboard() callconv(.c) void {
     const clipboardString: [*c]u8 = malloc(bytes) orelse return;
     defer free(clipboardString);
     var ptr: [*c]u8 = clipboardString;
-    const clipboard = clipboardForClear();
 
     copyStackRegistersToClipboardString(ptr, LAST_SPARE_REGISTER);
 
@@ -741,7 +634,7 @@ pub export fn copyAllRegistersToClipboard() callconv(.c) void {
         }
     }
 
-    gtk_clipboard_set_text(clipboard, clipboardString, -1);
+    guiSetClipboardText(clipboardString);
 }
 
 // currentNumberOfLocalRegisters: currentSubroutineLevelData->numberOfLocalRegisters.

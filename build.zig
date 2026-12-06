@@ -117,7 +117,6 @@ fn registerNativeUnitTests(b: *std.Build) void {
         "src/core/state/register_metadata/reserved_register.zig",
         "src/core/input/solver_status.zig",
         "src/core/state/flags/flag_bits.zig",
-        "src/core/input/keyboard_hit_test.zig",
         "src/shell/display/statusbar/status_bar_geometry.zig",
         "src/shell/display/softmenus/softmenu_math.zig",
         "src/core/state/runtime/stack_runtime_register_range.zig",

@@ -41,8 +41,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SAVE_FILE "c47.sav"
-#define REGS_FILE "c47.regs" // ioPathRegExport, per the host HAL
+#define SAVE_FILE "c47Test.sav" // ioPathManualSave, per the host HAL
+#define REGS_FILE "c47regsTest.txt" // ioPathRegExport, per the host HAL
 
 // The deterministic fixture, shared with save_load_roundtrip_harness.c so the two
 // calc-state lanes serialize the same calculator.
@@ -238,7 +238,7 @@ static int runSaveFormatDifferential(void) {
 // fnSave writes the state file; the register export is a different entry point
 // (fnSaveXFNRegister -> doSaveDataFile -> fnSaveDataRegisters) writing a
 // human-readable register file through ioPathRegExport, which the host HAL maps
-// to c47.regs. It is the ONLY path that emits the RXFN type tag, because that tag
+// to c47regsTest.txt. It is the ONLY path that emits the RXFN type tag, because that tag
 // comes from registerToSaveString's isXFNRegister branch and nothing else sets
 // that flag.
 //

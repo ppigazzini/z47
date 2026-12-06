@@ -76,6 +76,12 @@ pub fn addToModule(
         }),
     });
 
+    // abi gives the I/O object C47_PATH_MAX, the width of its paths.
+    const abi_module = b.createModule(.{
+        .root_source_file = b.path("src/abi/types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const io_runtime = b.addObject(.{
         .name = b.fmt("{s}-gtk-io-runtime", .{name_prefix}),
         .root_module = b.createModule(.{
@@ -83,7 +89,10 @@ pub fn addToModule(
             .target = target,
             .optimize = optimize,
             .link_libc = true,
-            .imports = &.{.{ .name = "host_gtk_options", .module = gtk_options_module }},
+            .imports = &.{
+                .{ .name = "host_gtk_options", .module = gtk_options_module },
+                .{ .name = "abi", .module = abi_module },
+            },
         }),
     });
 

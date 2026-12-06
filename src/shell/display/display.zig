@@ -338,7 +338,7 @@ const const_60 = constR(12644);
 const const_3600 = constR(12796);
 const const_360000 = constR(12896);
 const const_86400 = constR(12884);
-const const_100 = constR(15388);
+const const_100 = constR(15376);
 const const_24 = constR(12428);
 const const_12 = constR(12404);
 const const39_ln2 = constR(5216);
@@ -346,21 +346,21 @@ const const39_root2 = constR(5444);
 const const39_pi = constR(1848);
 const const39_eE = constR(176);
 const const39_PHI = constR(1596);
-const const39_rt3 = constR(13096);
-const const39_rt5 = constR(13132);
-const const39_rt7 = constR(13168);
-const const39_rtpi = constR(13228);
-const const39_1onpi = constR(13264);
+const const39_rt3 = constR(13084);
+const const39_rt5 = constR(13120);
+const const39_rt7 = constR(13156);
+const const39_rtpi = constR(13216);
+const const39_1onpi = constR(13252);
 const const39_1oneE = constR(4716);
-const const39_pisq = constR(13300);
-const const39_eEsq = constR(13336);
-const const39_1onpisq = constR(13372);
-const const39_1oneEsq = constR(13408);
+const const39_pisq = constR(13288);
+const const39_eEsq = constR(13324);
+const const39_1onpisq = constR(13360);
+const const39_1oneEsq = constR(13396);
 const const_plusInfinity = constR(1696);
 const const_minusInfinity = constR(1684);
 const const_1e_24 = constR(4812);
-const const34_1e_24 = constR34(28844);
-const const34_2p32 = constR34(29484);
+const const34_1e_24 = constR34(28832);
+const const34_2p32 = constR34(29472);
 
 // ---------------------------------------------------------------------------
 // font tables: real extern const structs (taken by &name).
@@ -4190,15 +4190,16 @@ fn showShortIntegerLine(showRegis_p: calcRegister_t, tag: i16, startOffset: i16,
     var d: i16 = undefined;
     var dest: i16 = undefined;
     const lastSlot: i16 = startOffset + (numLines - 1) * SHOWLineSize;
+    const scratch: i16 = 12 * SHOWLineSize; // the digits are built from scratch + ERROR_MESSAGE_LENGTH / 2 on, and they end below 2100
     setRegisterTag(showRegis_p, @intCast(tag));
     if (showName) {
-        frontier_screen.viewRegName2(tmpString + 2400); // name at 2400, where the digits are put after it
+        frontier_screen.viewRegName2(tmpString + @as(usize, @intCast(scratch))); // name at scratch, where the digits are put after it
     } else {
-        tmpString[2400] = 0;
+        tmpString[@intCast(scratch)] = 0;
     }
-    shortIntegerToDisplayString(showRegis_p, tmpString + 2400 + @as(usize, @intCast(stringByteLength(tmpString + 2400))), 1, noBaseOverride, SCREEN_WIDTH);
-    last = 2400 + @as(i16, @intCast(stringByteLength(tmpString + 2400)));
-    src = 2400;
+    shortIntegerToDisplayString(showRegis_p, tmpString + @as(usize, @intCast(scratch)) + @as(usize, @intCast(stringByteLength(tmpString + @as(usize, @intCast(scratch))))), 1, noBaseOverride, SCREEN_WIDTH);
+    last = scratch + @as(i16, @intCast(stringByteLength(tmpString + @as(usize, @intCast(scratch)))));
+    src = scratch;
     tmpString[@intCast(startOffset)] = 0;
     d = startOffset;
     while (d <= lastSlot) : (d += SHOWLineSize) {
@@ -4250,7 +4251,6 @@ pub export fn fnC47Show(fnShow_param: u16) callconv(.c) void {
         showMatrixUserDisplayFormat = savedDisplayFormat;
         showMatrixUserDisplayFormatDigits = savedDisplayFormatDigits;
     }
-    clearSystemFlag(@intCast(FLAG_IRFRAC));
 
     switch (fnShow_param) {
         NOPARAM => {

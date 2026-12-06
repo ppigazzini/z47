@@ -6,3 +6,4 @@
 void calcModeNormalGui (void) {}
 void calcModeAimGui    (void) {}
 void calcModeTamGui    (void) {}
+void guiSetClipboardText(const char *text) {}

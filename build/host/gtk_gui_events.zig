@@ -36,14 +36,26 @@ const tamState_t = extern struct {
 
 const GdkEventKey = @import("gtk_gui_host_decls.zig").GdkEventKey;
 
+// The leading fields of GdkEventButton, as far as button: the mouse handlers read
+// the event through GTK's pointer and never copy it.
+const GdkEventButton = extern struct {
+    type: c_int,
+    window: ?*anyopaque,
+    send_event: i8,
+    time: u32,
+    x: f64,
+    y: f64,
+    axes: ?*f64,
+    state: c_uint,
+    button: c_uint,
+};
+const GDK_DOUBLE_BUTTON_PRESS: c_int = 5;
+const GDK_TRIPLE_BUTTON_PRESS: c_int = 6;
+
 const KEY_fg: i16 = 1893;
 const ITM_SHIFTf: i16 = 1731;
 const ITM_SHIFTg: i16 = 1732;
 const FLAG_USER: u16 = 0x8014;
-const FLAG_ALPHA: u16 = 0x800e;
-const CM_AIM: u8 = 1;
-const CM_PEM: u8 = 3;
-const CM_EIM: u8 = 13;
 
 const GDK_KEY_Shift_L: u32 = 65505;
 const GDK_KEY_Shift_R: u32 = 65506;
@@ -56,284 +68,183 @@ const GDK_KEY_F3: u32 = 65472;
 const GDK_KEY_F4: u32 = 65473;
 const GDK_KEY_F5: u32 = 65474;
 const GDK_KEY_F6: u32 = 65475;
-const GDK_KEY_f: u32 = 102;
-const GDK_KEY_g: u32 = 103;
 const GDK_KEY_P: u32 = 80;
 const GDK_KEY_p: u32 = 112;
 const GDK_CONTROL_MASK: u32 = 1 << 2;
 
-pub var CTRL_State: u32 = 0;
-pub var SHIFT_State: u32 = 0;
-pub var event_keyval: u32 = 99999999;
-pub var event_command_shift: u32 = 0;
+// The key state the press handler keeps, which the release reads.
+const kp = keypress_owned;
+
 pub var previousEventStateR: u32 = 0;
 pub var previousEventKeyR: u32 = 0;
-pub var previousEventStateP: u32 = 0;
-pub var previousEventKeyP: u32 = 0;
 
-var ui_settle_timer: c_uint = 0;
-var first_call_time_us: i64 = 0;
-
-extern var calcMode: u8;
-extern var screenUpdatingMode: u8;
 extern var shiftF: bool;
 extern var shiftG: bool;
-extern var swapCtrlCode: bool;
+extern var forceFf: bool;
 extern var tam: tamState_t;
 extern var kbd_usr: [37]calcKey_t;
-extern var ui_is_active: c_int;
 extern fn getSystemFlag(flag: i32) bool;
-extern fn btnClicked(widget: ?*anyopaque, data: [*:0]const u8) void;
-extern fn btnFnClickedR(widget: ?*anyopaque, data: [*:0]const u8) void;
-extern fn btnFnPressed(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) void;
-extern fn btnFnReleased(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) void;
 extern fn refreshStatusBar() void;
 extern fn showShiftState() void;
-extern fn z47_keyPressed_c_impl(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int;
-extern fn fnStopTimerApp() void;
-extern fn saveCalc() void;
-extern fn gtk_main_quit() void;
 extern fn gtk_widget_queue_draw(widget: ?*anyopaque) void;
-extern fn g_get_monotonic_time() i64;
-extern fn g_source_remove(tag: c_uint) c_int;
-extern fn g_timeout_add(interval: c_uint, function: *const fn (?*anyopaque) callconv(.c) c_int, data: ?*anyopaque) c_uint;
 extern fn printf(format: [*:0]const u8, ...) c_int;
+extern fn exit(code: c_int) noreturn;
+extern fn keyPushKey(data: [*:0]const u8, press: bool, button: u8) void;
+extern fn keyPushPcEvent(event: *const GdkEventKey, press: bool) void;
+extern fn keyPushQuit() void;
 
-fn stripCapsLockForCommand(keyval: u32) u32 {
-    const is_alpha = (keyval >= 'A' and keyval <= 'Z') or (keyval >= 'a' and keyval <= 'z');
-    if (!is_alpha) return keyval;
-    return (keyval & 0xFFFFDF) + (0x20 & ~(event_command_shift >> (16 - 5)));
+// A mouse press on a key goes to the key buffer, with the f shift for the middle
+// button and the g shift for the right one. GTK repeats the press of a double or
+// triple click, and the repeat is not a press of its own.
+pub fn guiKeyPressed(widget: ?*anyopaque, event: *const GdkEventButton, data: [*:0]const u8) callconv(.c) c_int {
+    _ = widget;
+    if (event.type != GDK_DOUBLE_BUTTON_PRESS and event.type != GDK_TRIPLE_BUTTON_PRESS) {
+        keyPushKey(data, true, @truncate(event.button));
+    }
+    return 0; // Let GTK continue event processing
 }
 
-fn clearUiActiveFlag(data: ?*anyopaque) callconv(.c) c_int {
+pub fn guiKeyReleased(widget: ?*anyopaque, event: *const GdkEventButton, data: [*:0]const u8) callconv(.c) c_int {
+    _ = widget;
+    _ = event;
+    keyPushKey(data, false, 1);
+    return 0; // Let GTK continue event processing
+}
+
+// A PC key event goes to the key buffer as a host event. The main loop processes
+// it with pcKeyHandle(), and code that pops it while the calculator is busy takes
+// the calculator keys it maps to in CM_NORMAL.
+pub fn keyReleased(widget: ?*anyopaque, event: *const GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
+    _ = widget;
     _ = data;
-    ui_is_active = 0;
-    ui_settle_timer = 0;
+    keyPushPcEvent(event, false);
     return 0;
 }
 
-pub fn btnFnPressedWrapper(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int {
-    btnFnPressed(widget, event, data);
-    return 0;
-}
-
-pub fn btnFnReleasedWrapper(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int {
-    btnFnReleased(widget, event, data);
-    return 0;
-}
-
-pub fn keyPressedImpl(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int {
-    const key_event = event orelse return z47_keyPressed_c_impl(widget, event, data);
-    // Ctrl+P is read from the event state, not from CTRL_State: the print-out
-    // window takes the focus, so a Control press often goes to it and CTRL_State
-    // stays 0. This prologue and the keypress body each keep a CTRL_State, and
-    // both clear.
-    if ((key_event.state & GDK_CONTROL_MASK) != 0 and (key_event.keyval == GDK_KEY_p or key_event.keyval == GDK_KEY_P)) {
-        CTRL_State = 0;
-        keypress_owned.CTRL_State = 0;
+// The press twin of keyReleased. Ctrl+P is a window of the simulator only, and is
+// shown or hidden here on the GTK thread.
+pub fn keyPressed(widget: ?*anyopaque, event: *const GdkEventKey, data: ?*anyopaque) callconv(.c) c_int {
+    _ = widget;
+    _ = data;
+    if ((event.state & GDK_CONTROL_MASK) != 0 and (event.keyval == GDK_KEY_p or event.keyval == GDK_KEY_P)) {
+        // Ctrl+P is taken from the event state, not from CTRL_State: the print-out
+        // window takes the focus, so a Control press often goes to it and
+        // CTRL_State stays 0
         _ = printf("key pressed: CTRL+p Print-out window\n");
         printer_window.printerWindowToggle();
-        return 1;
     }
-    event_keyval = key_event.keyval + CTRL_State;
-
-    const altgr_pressed = key_event.keyval == GDK_KEY_Alt_R and (key_event.state & 0b10100) != 0;
-    const ctrl_pressed = if (swapCtrlCode)
-        (key_event.keyval == GDK_KEY_Control_L and (key_event.state & 0b00100) == 0)
-    else
-        (key_event.keyval == GDK_KEY_Control_L and (key_event.state & 0b00100) != 0);
-
-    if (ctrl_pressed) {
-        previousEventStateP = key_event.state;
-        previousEventKeyP = key_event.keyval;
-        return z47_keyPressed_c_impl(widget, event, data);
-    }
-
-    if (altgr_pressed) {
-        SHIFT_State = 0;
-        event_command_shift = 0;
-        CTRL_State = 0;
-        shiftF = false;
-        shiftG = false;
-        refreshStatusBar();
-        showShiftState();
-        previousEventStateP = key_event.state;
-        previousEventKeyP = key_event.keyval;
-        return 0;
-    }
-
-    SHIFT_State = 0;
-    switch (event_keyval) {
-        GDK_KEY_Shift_L, GDK_KEY_Shift_R => {
-            SHIFT_State = 65536;
-            event_command_shift = 65536;
-            previousEventStateP = key_event.state;
-            previousEventKeyP = key_event.keyval;
-            return 0;
-        },
-        GDK_KEY_Control_L, GDK_KEY_Control_R => {
-            CTRL_State = 65536;
-            previousEventStateP = key_event.state;
-            previousEventKeyP = key_event.keyval;
-            return 0;
-        },
-        else => {},
-    }
-
-    if (CTRL_State == 65536 and !ctrl_pressed) {
-        previousEventStateP = key_event.state;
-        previousEventKeyP = key_event.keyval;
-        return z47_keyPressed_c_impl(widget, event, data);
-    }
-
-    const in_text_modes = calcMode == CM_AIM or calcMode == CM_EIM or tam.mode != 0 or (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or tam.alpha;
-    if (!in_text_modes) {
-        const key_strip = stripCapsLockForCommand(key_event.keyval);
-        const standard_keys = shortcut_owned.currentStdKeyboard();
-
-        switch (key_strip) {
-            GDK_KEY_f => {
-                if (shortcut_owned.checkNormal(0, ITM_SHIFTf)) btnClicked(widget, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTf)) btnClicked(widget, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTf)) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == ITM_SHIFTf) btnClicked(widget, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == ITM_SHIFTf) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == KEY_fg) btnClicked(widget, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == KEY_fg) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[27].primary else standard_keys[27].primary) == KEY_fg) btnClicked(widget, "27");
-
-                previousEventStateP = key_event.state;
-                previousEventKeyP = key_event.keyval;
-                return 0;
-            },
-            GDK_KEY_g => {
-                if (shortcut_owned.checkNormal(0, ITM_SHIFTg)) btnClicked(widget, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTg)) btnClicked(widget, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTg)) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == ITM_SHIFTg) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == ITM_SHIFTg) btnClicked(widget, "10") else {
-                    shiftF = false;
-                    shiftG = !shiftG;
-                    refreshStatusBar();
-                    showShiftState();
-                }
-
-                previousEventStateP = key_event.state;
-                previousEventKeyP = key_event.keyval;
-                return 0;
-            },
-            else => {},
-        }
-    }
-
-    previousEventStateP = key_event.state;
-    previousEventKeyP = key_event.keyval;
-    return z47_keyPressed_c_impl(widget, event, data);
+    keyPushPcEvent(event, true);
+    return 0;
 }
 
-pub fn keyReleasedImpl(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int {
-    _ = data;
+// Processes a PC keyboard event on the calculator thread. With busy set, code that
+// runs pops the event: the calculator keys the event maps to in CM_NORMAL go to
+// the key buffer, and nothing else acts.
+pub export fn pcKeyHandle(event: *const GdkEventKey, press: bool, busy: bool) callconv(.c) void {
+    var keyEvent = event.*;
+    shortcut_owned.pcKeyBusy = busy;
+    if (press) {
+        _ = keypress_owned.keyPressedCImpl(null, &keyEvent, null);
+    } else {
+        _ = keyReleasedNow(null, &keyEvent);
+    }
+    shortcut_owned.pcKeyBusy = false;
+}
 
-    const key_event = event.?;
-
-    if (event_keyval == key_event.keyval + CTRL_State) {
-        event_keyval = 99999999;
+fn keyReleasedNow(widget: ?*anyopaque, event: *const GdkEventKey) c_int {
+    if (kp.event_keyval == event.keyval + kp.CTRL_State) {
+        kp.event_keyval = 99999999;
     }
 
-    const ctrl_released = (key_event.keyval == GDK_KEY_Control_L and (key_event.state & 0b00000) != 0) and
-        (previousEventKeyP == GDK_KEY_Control_L and previousEventStateP == 0b00100);
-    if (ctrl_released) {
-        previousEventStateR = key_event.state;
-        previousEventKeyR = key_event.keyval;
-        return 0;
-    }
-
-    const altgr_released = (key_event.keyval == GDK_KEY_Alt_R and (key_event.state & 0b00000) != 0) and
-        (previousEventKeyR == GDK_KEY_Control_L and previousEventStateR == 0b1000);
-    if (altgr_released) {
-        SHIFT_State = 0;
-        event_command_shift = 0;
-        CTRL_State = 0;
-        shiftF = false;
-        shiftG = false;
-        refreshStatusBar();
-        showShiftState();
-        previousEventStateR = key_event.state;
-        previousEventKeyR = key_event.keyval;
-        return 0;
-    }
+    // C47SpecialKey_Ctrl_Released and C47SpecialKey_AltGr_Released test the state
+    // against 0b00000, so neither is ever true and both branches are omitted.
 
     const standard_keys = shortcut_owned.currentStdKeyboard();
+    const busy = shortcut_owned.pcKeyBusy;
 
-    switch (key_event.keyval) {
+    switch (event.keyval) {
         GDK_KEY_Shift_L, GDK_KEY_Shift_R => {
-            event_command_shift = 0;
-            if (SHIFT_State != 0) {
-                if (shortcut_owned.checkNormal(0, KEY_fg)) btnClicked(widget, "00") else if (shortcut_owned.checkNormal(10, KEY_fg)) btnClicked(widget, "10") else if (shortcut_owned.checkNormal(11, KEY_fg)) btnClicked(widget, "11") else if (shortcut_owned.checkNormal(0, ITM_SHIFTf)) btnClicked(widget, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTf)) btnClicked(widget, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTf)) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == ITM_SHIFTf) btnClicked(widget, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[0].primary else standard_keys[0].primary) == KEY_fg) btnClicked(widget, "00") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == KEY_fg) btnClicked(widget, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == KEY_fg) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[27].primary else standard_keys[27].primary) == KEY_fg) btnClicked(widget, "27") else {
+            kp.event_command_shift = 0;
+            if (kp.SHIFT_State != 0) { // f-shift activated on the release of the shift key, to allow for standard PC shifted chars
+                if (forceFf and !busy) { // --ff: the PC shift key steps none, f, g, none, so a second press reaches g as the single fg key does
+                    if (!shiftF and !shiftG) {
+                        shiftF = true;
+                    } else if (shiftF) {
+                        shiftF = false;
+                        shiftG = true;
+                    } else {
+                        shiftG = false;
+                    }
+                    refreshStatusBar();
+                    showShiftState();
+                } else if (shortcut_owned.checkNormal(0, KEY_fg)) shortcut_owned.pcKeyClicked(widget, "00") else if (shortcut_owned.checkNormal(10, KEY_fg)) shortcut_owned.pcKeyClicked(widget, "10") else if (shortcut_owned.checkNormal(11, KEY_fg)) shortcut_owned.pcKeyClicked(widget, "11") else if (shortcut_owned.checkNormal(0, ITM_SHIFTf)) shortcut_owned.pcKeyClicked(widget, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTf)) shortcut_owned.pcKeyClicked(widget, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTf)) shortcut_owned.pcKeyClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == ITM_SHIFTf) shortcut_owned.pcKeyClicked(widget, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[0].primary else standard_keys[0].primary) == KEY_fg) shortcut_owned.pcKeyClicked(widget, "00") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[10].primary else standard_keys[10].primary) == KEY_fg) shortcut_owned.pcKeyClicked(widget, "10") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == KEY_fg) shortcut_owned.pcKeyClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[27].primary else standard_keys[27].primary) == KEY_fg) shortcut_owned.pcKeyClicked(widget, "27") else if (!busy) {
                     shiftF = !shiftF;
                     shiftG = false;
                     refreshStatusBar();
                     showShiftState();
                 }
             }
-            SHIFT_State = 0;
+            kp.SHIFT_State = 0;
         },
 
         GDK_KEY_Control_L, GDK_KEY_Control_R => {
-            if (CTRL_State != 0) {
-                if (shortcut_owned.checkNormal(0, KEY_fg)) btnClicked(widget, "00") else if (shortcut_owned.checkNormal(10, KEY_fg)) btnClicked(widget, "10") else if (shortcut_owned.checkNormal(11, KEY_fg)) btnClicked(widget, "11") else if (shortcut_owned.checkNormal(0, ITM_SHIFTg)) btnClicked(widget, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTg)) btnClicked(widget, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTg)) btnClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == ITM_SHIFTg) btnClicked(widget, "11") else {
+            if (kp.CTRL_State != 0 and !kp.ctrlUsed) {
+                if (shortcut_owned.checkNormal(0, KEY_fg)) shortcut_owned.pcKeyClicked(widget, "00") else if (shortcut_owned.checkNormal(10, KEY_fg)) shortcut_owned.pcKeyClicked(widget, "10") else if (shortcut_owned.checkNormal(11, KEY_fg)) shortcut_owned.pcKeyClicked(widget, "11") else if (shortcut_owned.checkNormal(0, ITM_SHIFTg)) shortcut_owned.pcKeyClicked(widget, "00") else if (shortcut_owned.checkNormal(10, ITM_SHIFTg)) shortcut_owned.pcKeyClicked(widget, "10") else if (shortcut_owned.checkNormal(11, ITM_SHIFTg)) shortcut_owned.pcKeyClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[11].primary else standard_keys[11].primary) == ITM_SHIFTg) shortcut_owned.pcKeyClicked(widget, "11") else if ((if (getSystemFlag(FLAG_USER)) kbd_usr[27].primary else standard_keys[27].primary) == KEY_fg) { // one key steps none, f, g, none
+                    const noShift = !shiftF and !shiftG;
+                    shortcut_owned.pcKeyClicked(widget, "27");
+                    if (noShift) {
+                        shortcut_owned.pcKeyClicked(widget, "27");
+                    }
+                } else if (!busy) {
                     shiftF = false;
                     shiftG = !shiftG;
                     refreshStatusBar();
                     showShiftState();
                 }
             }
-            CTRL_State = 0;
+            kp.CTRL_State = 0;
+            kp.ctrlUsed = false;
+            kp.event_keyval = 99999999;
         },
 
-        GDK_KEY_F1 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) btnFnClickedR(widget, "1"),
-        GDK_KEY_F2 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) btnFnClickedR(widget, "2"),
-        GDK_KEY_F3 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) btnFnClickedR(widget, "3"),
-        GDK_KEY_F4 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) btnFnClickedR(widget, "4"),
-        GDK_KEY_F5 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) btnFnClickedR(widget, "5"),
-        GDK_KEY_F6 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) btnFnClickedR(widget, "6"),
+        GDK_KEY_F1 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) shortcut_owned.btnFnClickedR(widget, "1"),
+        GDK_KEY_F2 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) shortcut_owned.btnFnClickedR(widget, "2"),
+        GDK_KEY_F3 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) shortcut_owned.btnFnClickedR(widget, "3"),
+        GDK_KEY_F4 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) shortcut_owned.btnFnClickedR(widget, "4"),
+        GDK_KEY_F5 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) shortcut_owned.btnFnClickedR(widget, "5"),
+        GDK_KEY_F6 => if (shortcut_owned.isLabelText() or tam.mode == 0 or shortcut_owned.alphaArrowsOffAndUpDn()) shortcut_owned.btnFnClickedR(widget, "6"),
         else => {},
     }
 
-    if (key_event.keyval != GDK_KEY_Shift_L and key_event.keyval != GDK_KEY_Shift_R) {
-        SHIFT_State = 0;
+    if (event.keyval != GDK_KEY_Shift_L and event.keyval != GDK_KEY_Shift_R) {
+        kp.SHIFT_State = 0;
     }
 
-    previousEventStateR = key_event.state;
-    previousEventKeyR = key_event.keyval;
+    previousEventStateR = event.state;
+    previousEventKeyR = event.keyval;
     return 0;
 }
 
-pub fn destroyCalc(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int {
+// Closing the window switches the calculator off: the main loop takes the
+// request, and the simulator saves and closes when the main loop ends. A second
+// close leaves at once.
+var quitPushed: bool = false;
+pub fn deleteCalc(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
     _ = widget;
     _ = event;
     _ = data;
-
-    fnStopTimerApp();
-    saveCalc();
-    gtk_main_quit();
-    return 0;
+    if (quitPushed) {
+        exit(0);
+    }
+    quitPushed = true;
+    keyPushQuit();
+    return 1;
 }
 
-pub fn onConfigureEvent(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int {
+pub fn onConfigureEvent(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
     _ = event;
     _ = data;
 
     gtk_widget_queue_draw(widget);
-    return 0;
-}
-
-pub fn onUiActivity(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int {
-    _ = widget;
-    _ = event;
-    _ = data;
-
-    if (first_call_time_us == 0) {
-        first_call_time_us = g_get_monotonic_time();
-    }
-
-    if ((g_get_monotonic_time() - first_call_time_us) < 500000) {
-        return 0;
-    }
-
-    ui_is_active = 1;
-    if (ui_settle_timer != 0) {
-        _ = g_source_remove(ui_settle_timer);
-    }
-    ui_settle_timer = g_timeout_add(100, clearUiActiveFlag, null);
     return 0;
 }

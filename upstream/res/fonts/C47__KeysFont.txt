@@ -1,5 +1,15 @@
 C47__KeysFont change log:
 
+9. Replaced glyphs
+- replaced + and minus with those from Latin Modern Math
+
+8. Removed x under root and y under root
+- and superscript 2 (U+2162)
+- adjusted right limit of xth root accordingly
+
+7. Re-add hyphen
+- Added from LMSans10-Regular
+
 6. Docs(manual): Arrows centred in their key
 - arrowup, arrowdown: width 600 -> 500, the ink 0..500 now centred in the advance
 - arrowleft, arrowright: moved down 100, ink 0..500, so the box TeX centres is the ink

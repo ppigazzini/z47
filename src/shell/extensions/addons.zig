@@ -515,17 +515,17 @@ const const_1 = constR(12116);
 const const_1on2 = constR(5168);
 const const_1on4 = constR(5064);
 const const39_root3on2 = constR(5552);
-const const39_rt3 = constR(13096);
+const const39_rt3 = constR(13084);
 const const_1e_16 = constR(4824);
 const const_1e_24 = constR(4812);
 const const_10p9__1 = constR(12976);
 const const39_pi = constR(1848);
-const const34_10 = constR34(29020);
-const const34_60 = constR34(29132);
-const const34_100 = constR34(29148);
-const const34_3600 = constR34(29276);
-const const34_0 = constR34(28796);
-const const34_24 = constR34(29068);
+const const34_10 = constR34(29008);
+const const34_60 = constR34(29120);
+const const34_100 = constR34(29136);
+const const34_3600 = constR34(29264);
+const const34_0 = constR34(28784);
+const const34_24 = constR34(29056);
 
 // ===========================================================================
 // C-arrays bound by address (NOT pointer-typed externs).
@@ -564,7 +564,6 @@ extern var calcMode: u8;
 extern var calcModel: u8;
 extern var tam: tamState_t;
 extern var currentSolverStatus: u16;
-extern var currentKeyCode: u8;
 extern var displayStackSHOIDISP: u8;
 extern var hexDigits: u8;
 extern var nimNumberPart: u8;
@@ -1539,7 +1538,7 @@ fn editPemLiteral(opParam: u8, opParam2: u8) void {
         grpGroupingLeft = grpGroupingLeftOld;
         _ = strcpy(tempBuffer, tmpString);
     }
-    lastIntegerBase = if (opParam == BINARY_SHORT_INTEGER) opParam2 else if (opParam == STRING_SHORT_INTEGER) opParam2 else 0;
+    lastIntegerBase = if (opParam == BINARY_SHORT_INTEGER or opParam == STRING_SHORT_INTEGER) abi.config_bounds.boundLastIntegerBase(opParam2) else 0;
     frontier_manage.deleteStepsFromTo(currentStep, frontier_next_step.findNextStep(currentStep));
 
     _editReplay(tempBuffer, opParam, @intCast(lastIntegerBase));
@@ -1725,7 +1724,7 @@ const force: u8 = 1;
 const DISPLAY_WAIT_FOR_RELEASE: bool_t = 1;
 
 // ===========================================================================
-// standardScreenDump (DMCP_BUILD) + key buffer helpers.
+// standardScreenDump + key buffer helpers.
 // ===========================================================================
 const BACKED_UP_BUFFER_BYTES: u32 = ERROR_MESSAGE_LENGTH + AIM_BUFFER_LENGTH + NIM_BUFFER_LENGTH + TAM_BUFFER_LENGTH;
 
@@ -1747,50 +1746,34 @@ fn standardScreenDump() void {
     _Buzz(100, 5);
 }
 
-comptime {
-    if (dmcp_build) {
-        @export(&standardScreenDumpExport, .{ .name = "standardScreenDump" });
-    }
-}
 fn standardScreenDumpExport() callconv(.c) void {
     standardScreenDump();
 }
+comptime {
+    @export(&standardScreenDumpExport, .{ .name = "standardScreenDump" });
+}
 
 pub export fn anyKeyWaiting() callconv(.c) bool_t {
-    if (comptime dmcp_build) {
-        return @intFromBool(rom.key_empty() == 0 or rom.key_tail() != -1);
-    } else {
-        return @intFromBool(currentKeyCode == 32);
-    }
+    return @intFromBool(rom.key_empty() == 0 or rom.key_tail() != -1);
 }
 
 // EXIT (32) or R/S (35) both stop a long computation (solver, integrator,
 // grapher, prime, matrix, ...).
 pub export fn exitKeyWaiting() callconv(.c) bool_t {
-    if (comptime dmcp_build) {
-        const interruptKey = C47PopKeyNoBuffer(DISPLAY_WAIT_FOR_RELEASE);
-        // An EXIT or R/S that a refresh's keyBuffer_pop parked in the C47 ring
-        // buffer is invisible to C47PopKeyNoBuffer, which reads the SDK buffer only.
-        const ringInterrupt = interruptKeyInBuffer();
-        const checkKey: bool_t = @intFromBool((interruptKey == 32 or interruptKey == 35) or ringInterrupt);
-        if (checkKey == 0) {
-            rom.key_pop_all();
-            clearKeyBuffer();
-        } else if (ringInterrupt) {
-            // Consume the ring-buffer key so a queued R/S cannot later relaunch
-            // fnRunProgram; an EXIT arriving through the SDK is left untouched.
-            clearKeyBuffer();
-        }
-        return checkKey;
-    } else {
-        if (currentKeyCode == 35) {
-            // R/S is a run/stop toggle, so a surviving press was being re-read as
-            // "run" and relaunching the operation it just stopped.
-            currentKeyCode = 255;
-            return 1;
-        }
-        return @intFromBool(currentKeyCode == 32);
+    const interruptKey = C47PopKeyNoBuffer(DISPLAY_WAIT_FOR_RELEASE);
+    // An EXIT or R/S that a refresh's keyBuffer_pop parked in the C47 ring
+    // buffer is invisible to C47PopKeyNoBuffer, which reads the SDK buffer only.
+    const ringInterrupt = interruptKeyInBuffer();
+    const checkKey: bool_t = @intFromBool((interruptKey == 32 or interruptKey == 35) or ringInterrupt);
+    if (checkKey == 0) {
+        rom.key_pop_all();
+        clearKeyBuffer();
+    } else if (ringInterrupt) {
+        // Consume the ring-buffer key so a queued R/S cannot later relaunch
+        // fnRunProgram; an EXIT arriving through the SDK is left untouched.
+        clearKeyBuffer();
     }
+    return checkKey;
 }
 
 // Install the shell's host-boundary hooks (abi.host) so the headless core can
@@ -1809,50 +1792,44 @@ pub export fn installCoreHostHooks() callconv(.c) void {
 
 pub export fn C47PopKeyNoBuffer(displayWaitForRelease: bool_t) callconv(.c) c_int {
     var tmpf: c_int = -1;
-    if (comptime dmcp_build) {
-        if (anyKeyWaiting() == 0) {
-            return -1;
-        }
-        if (displayWaitForRelease != 0) {
-            frontier_screen.force_refresh(force);
-        }
-        rom.wait_for_key_release(0);
-        var signalToDoScreenDump: bool = false;
-        var signalToDoEXIT: bool = false;
-        var signalToDoRS: bool = false;
-        var tmpz: c_int = -1;
-        while (anyKeyWaiting() != 0) {
-            tmpz = rom.key_pop();
-            if (tmpz > 0) {
-                tmpf = tmpz;
-            }
-            if (tmpz == 44) {
-                signalToDoScreenDump = true;
-            }
-            if (tmpz == 33) {
-                signalToDoEXIT = true;
-            }
-            if (tmpz == 36) {
-                signalToDoRS = true;
-            }
-        }
-
-        if (signalToDoScreenDump) {
-            standardScreenDump();
-            tmpf = 0;
-        }
-        if (signalToDoRS) {
-            tmpf = 36;
-        }
-        if (signalToDoEXIT) {
-            tmpf = 33;
-        }
-        return tmpf - 1; // EXIT = 33-1
-    } else {
-        tmpf = currentKeyCode;
-        currentKeyCode = 255;
-        return tmpf; // EXIT = 32
+    if (anyKeyWaiting() == 0) {
+        return -1;
     }
+    if (displayWaitForRelease != 0) {
+        frontier_screen.force_refresh(force);
+    }
+    rom.wait_for_key_release(0);
+    var signalToDoScreenDump: bool = false;
+    var signalToDoEXIT: bool = false;
+    var signalToDoRS: bool = false;
+    var tmpz: c_int = -1;
+    while (anyKeyWaiting() != 0) {
+        tmpz = rom.key_pop();
+        if (tmpz > 0) {
+            tmpf = tmpz;
+        }
+        if (tmpz == 44) {
+            signalToDoScreenDump = true;
+        }
+        if (tmpz == 33) {
+            signalToDoEXIT = true;
+        }
+        if (tmpz == 36) {
+            signalToDoRS = true;
+        }
+    }
+
+    if (signalToDoScreenDump) {
+        standardScreenDump();
+        tmpf = 0;
+    }
+    if (signalToDoRS) {
+        tmpf = 36;
+    }
+    if (signalToDoEXIT) {
+        tmpf = 33;
+    }
+    return tmpf - 1; // EXIT = 33-1
 }
 
 pub export fn fnShoiXRepeats(numberOfRepeats: u16) callconv(.c) void {

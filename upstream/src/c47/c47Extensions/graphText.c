@@ -964,9 +964,7 @@ void print_linestr(const char *line1, bool_t line_init) {        //prints one li
       g_line_x += 4;
     }
     force_refresh(timed);
-    #if defined(DMCP_BUILD)
-      lcd_refresh_wait();
-    #endif //DMCP_BUILD
+    lcd_refresh_wait();
 }
 
 void print_numberstr(const char *line1, bool_t line_init) {     //ONLY N=ASCII NUMBERS AND E AND . //FIXED FONT
@@ -987,9 +985,7 @@ void print_numberstr(const char *line1, bool_t line_init) {     //ONLY N=ASCII N
     }
     g_line_x = 0;
     force_refresh(timed);
-    #if defined(DMCP_BUILD)
-      lcd_refresh_wait();
-    #endif //DMCP_BUILD
+    lcd_refresh_wait();
 }
 
 
@@ -1015,9 +1011,7 @@ void print_inlinestr(const char *line1, bool_t endline) {  //prints with or with
       t_line_x = 0;
     }
     force_refresh(force);
-    #if defined(DMCP_BUILD)
-      lcd_refresh_wait();
-    #endif //DMCP_BUILD
+    lcd_refresh_wait();
 }
 
 

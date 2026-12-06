@@ -156,27 +156,21 @@ pub fn glyphLength(strIn: [*]const u8) i32 {
     return len;
 }
 
-/// codePointToUtf8: encode `codePoint` (<= 0xFFFF) into 1-3 UTF-8 bytes + trailing
-/// zeros, into a 5-byte buffer.
+/// codePointToUtf8: encode `codePoint` (<= 0xFFFF) into 1-3 UTF-8 bytes and
+/// one terminating zero; the bytes past that zero are left as they are.
 pub fn codePointToUtf8(codePoint: u32, utf8: [*]u8) void {
     if (codePoint <= 0x00007F) {
         utf8[0] = @truncate(codePoint);
         utf8[1] = 0;
-        utf8[2] = 0;
-        utf8[3] = 0;
-        utf8[4] = 0;
     } else if (codePoint <= 0x0007FF) {
         utf8[0] = @truncate(0xC0 | (codePoint >> 6));
         utf8[1] = @truncate(0x80 | (codePoint & 0x3F));
         utf8[2] = 0;
-        utf8[3] = 0;
-        utf8[4] = 0;
     } else {
         utf8[0] = @truncate(0xE0 | (codePoint >> 12));
         utf8[1] = @truncate(0x80 | ((codePoint >> 6) & 0x3F));
         utf8[2] = @truncate(0x80 | (codePoint & 0x3F));
         utf8[3] = 0;
-        utf8[4] = 0;
     }
 }
 
@@ -345,13 +339,17 @@ test "prevNumberGlyph returns the previous digit glyph" {
 }
 
 test "codePointToUtf8 encodes the three length classes" {
-    var buf: [5]u8 = undefined;
+    // Each class writes its bytes and one terminator, and leaves the rest of the
+    // buffer as it was.
+    var buf: [5]u8 = @splat(0xEE);
     codePointToUtf8('A', &buf);
-    try testing.expectEqualSlices(u8, &.{ 0x41, 0, 0, 0, 0 }, &buf);
+    try testing.expectEqualSlices(u8, &.{ 0x41, 0, 0xEE, 0xEE, 0xEE }, &buf);
+    buf = @splat(0xEE);
     codePointToUtf8(0x00A9, &buf); // copyright sign
-    try testing.expectEqualSlices(u8, &.{ 0xC2, 0xA9, 0, 0, 0 }, &buf);
+    try testing.expectEqualSlices(u8, &.{ 0xC2, 0xA9, 0, 0xEE, 0xEE }, &buf);
+    buf = @splat(0xEE);
     codePointToUtf8(0x20AC, &buf); // euro sign
-    try testing.expectEqualSlices(u8, &.{ 0xE2, 0x82, 0xAC, 0, 0 }, &buf);
+    try testing.expectEqualSlices(u8, &.{ 0xE2, 0x82, 0xAC, 0, 0xEE }, &buf);
 }
 
 test "utf8ToCodePoint inverts codePointToUtf8, returning the byte count" {

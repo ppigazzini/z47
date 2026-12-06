@@ -108,12 +108,11 @@ fn runRegister(register_no: u16) void {
     frontier_textfiles.stackregister_csv_out(@as(i16, @intCast(register_no)), @as(i16, @intCast(register_no)), false);
 }
 
-// fnP_Sigma's printing-disabled hint is a `#if defined(PC_BUILD)` console line
-// built through the shared errorMessage buffer, host-only like the printf
-// traces in the print owner.
+// fnP_Sigma's printing-disabled hint is an EXTRA_INFO console line built
+// through the shared errorMessage buffer.
 fn reportPrintingDisabled() void {
     frontier_error.displayCalcErrorMessage(ERROR_PRINTING_DISABLED, ERR_REGISTER_LINE);
-    if (comptime !frontier_print.is_dmcp_build) {
+    if (comptime extra_info) {
         abi.fmtBufZ(errorMessage[0..ERROR_MESSAGE_LENGTH], "Printing is disabled", .{});
         frontier_error.moreInfoOnErrorImpl("In function fnP_Sigma:", errorMessage, null, null);
     }

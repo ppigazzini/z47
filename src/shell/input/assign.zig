@@ -2,14 +2,15 @@ const std = @import("std");
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // Zig owner for src/c47/assign.c: the keyboard-layout tables (kbd_std_C47,
-// kbd_std_DM42, the four R47 variants, and the host-only E47/V47/N47/D47) plus the
-// ASSIGN / user-menu machinery (fnAssign, removeUserItemAssignments, fnDeleteMenu,
-// fnDeleteUserMenus, fnClearUserMenus, updateAssignTamBuffer, _assignItem,
-// assignToMyMenu, assignToMyAlpha, assignToUserMenu, assignToKey,
+// kbd_std_DM42, the four R47 variants, the host-only E47/V47/N47/D47, and the
+// OPTION_XFN_1000 keysets kbd_xfn_C47 / kbd_xfn_R47) plus the ASSIGN / user-menu
+// machinery (fnAssign, removeUserItemAssignments, fnDeleteMenu, fnDeleteUserMenus,
+// fnClearUserMenus, updateAssignTamBuffer, _assignItem, assignToMyMenu,
+// assignToMyAlpha, assignToUserMenu, createUserMenuFromList, assignToKey,
 // initUserKeyArgument, setUserKeyArgument, createMenu, assignEnterAlpha,
 // assignLeaveAlpha, assignGetName1, assignGetName2) and the file-static helpers
-// (_typeOfFunction, _assignTamAlpha, _assignTamNum, _assignToKey). Faithful,
-// line-by-line port.
+// (_getAlphaKeyCode, _typeOfFunction, _assignTamAlpha, _assignTamNum,
+// _assignToKey). Faithful, line-by-line port.
 //
 // The kbd_std_E47/V47/N47/D47 tables are host-only (#if PC_BUILD) and exported
 // only when !dmcp_build. The keyboard tables are pure int16 -> code_section. The
@@ -27,6 +28,9 @@ const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
 const old_hw: bool = frontier_build_options.old_hw;
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+// TESTSUITE_BUILD undefines VERBOSE_MINIMUM.
+const is_testsuite_build: bool = frontier_build_options.is_testsuite_build;
+const option_xfn_1000: bool = frontier_build_options.option_xfn_1000;
 
 // Pure int16 tables: executable QSPI region on flash-limited old_hw DM42.
 const code_section = abi.codeSection(dmcp_build and old_hw);
@@ -175,6 +179,8 @@ extern var previousCalcMode: u8;
 extern var itemToBeAssigned: i16;
 extern var cachedDynamicMenu: i16;
 extern var bulkAssign: bool_t;
+extern var doRefreshSoftMenu: bool_t;
+extern var last_CM: u8;
 extern var aimBuffer: [*c]u8;
 extern var tmpString: [*c]u8;
 extern var tamBuffer: [*c]u8;
@@ -675,6 +681,95 @@ pub export const kbd_std_R47fg_g linksection(code_data_section) = [37]calcKey_t{
     .{ .keyId = 85, .primary = 95, .fShifted = -3022, .gShifted = -3027, .keyLblAim = 817, .primaryAim = 806, .fShiftedAim = -3001, .gShiftedAim = 817, .primaryTam = 95 },
 };
 
+// The XFN keysets (OPTION_XFN_1000): templates fnKeysManagement copies into the
+// user key profile.
+pub const kbd_xfn_C47 linksection(code_data_section) = [37]calcKey_t{
+    .{ .keyId = 21, .primary = 2579, .fShifted = 1871, .gShifted = 1422, .keyLblAim = 0, .primaryAim = 550, .fShiftedAim = 576, .gShiftedAim = 620, .primaryTam = 531 },
+    .{ .keyId = 22, .primary = 2562, .fShifted = 2571, .gShifted = 1872, .keyLblAim = 809, .primaryAim = 551, .fShiftedAim = 577, .gShiftedAim = 832, .primaryTam = 532 },
+    .{ .keyId = 23, .primary = 2572, .fShifted = 2583, .gShifted = 1909, .keyLblAim = 1000, .primaryAim = 552, .fShiftedAim = 578, .gShiftedAim = 1000, .primaryTam = 533 },
+    .{ .keyId = 24, .primary = 2568, .fShifted = 2570, .gShifted = 2596, .keyLblAim = 0, .primaryAim = 553, .fShiftedAim = 579, .gShiftedAim = 2069, .primaryTam = 534 },
+    .{ .keyId = 25, .primary = 2567, .fShifted = 2569, .gShifted = 1, .keyLblAim = 0, .primaryAim = 554, .fShiftedAim = 580, .gShiftedAim = 2070, .primaryTam = 2342 },
+    .{ .keyId = 26, .primary = 3, .fShifted = 1740, .gShifted = 2, .keyLblAim = 0, .primaryAim = 555, .fShiftedAim = 581, .gShiftedAim = 628, .primaryTam = 628 },
+    .{ .keyId = 31, .primary = 2588, .fShifted = 2581, .gShifted = 1706, .keyLblAim = 0, .primaryAim = 556, .fShiftedAim = 582, .gShiftedAim = 998, .primaryTam = 2344 },
+    .{ .keyId = 32, .primary = 2589, .fShifted = 1695, .gShifted = 1666, .keyLblAim = 0, .primaryAim = 557, .fShiftedAim = 583, .gShiftedAim = 605, .primaryTam = 2345 },
+    .{ .keyId = 33, .primary = 2587, .fShifted = 2561, .gShifted = 2584, .keyLblAim = 0, .primaryAim = 558, .fShiftedAim = 584, .gShiftedAim = 644, .primaryTam = 536 },
+    .{ .keyId = 34, .primary = 2558, .fShifted = 2564, .gShifted = 1830, .keyLblAim = 0, .primaryAim = 559, .fShiftedAim = 585, .gShiftedAim = 2071, .primaryTam = 537 },
+    .{ .keyId = 35, .primary = 2559, .fShifted = 2565, .gShifted = 1850, .keyLblAim = 0, .primaryAim = 560, .fShiftedAim = 586, .gShiftedAim = 2072, .primaryTam = 538 },
+    .{ .keyId = 36, .primary = 2560, .fShifted = 2566, .gShifted = 1849, .keyLblAim = 0, .primaryAim = 561, .fShiftedAim = 587, .gShiftedAim = 2073, .primaryTam = 535 },
+    .{ .keyId = 41, .primary = 35, .fShifted = 1848, .gShifted = -3046, .keyLblAim = 35, .primaryAim = 35, .fShiftedAim = 2420, .gShiftedAim = 1172, .primaryTam = 35 },
+    .{ .keyId = 42, .primary = 2586, .fShifted = 1502, .gShifted = -3125, .keyLblAim = 981, .primaryAim = 562, .fShiftedAim = 588, .gShiftedAim = 981, .primaryTam = 2336 },
+    .{ .keyId = 43, .primary = 2580, .fShifted = -3085, .gShifted = -3132, .keyLblAim = 847, .primaryAim = 563, .fShiftedAim = 589, .gShiftedAim = 847, .primaryTam = 2337 },
+    .{ .keyId = 44, .primary = 990, .fShifted = -3051, .gShifted = -3058, .keyLblAim = 0, .primaryAim = 564, .fShiftedAim = 590, .gShiftedAim = 2032, .primaryTam = 2346 },
+    .{ .keyId = 45, .primary = 1738, .fShifted = 1723, .gShifted = -3025, .keyLblAim = 1738, .primaryAim = 1738, .fShiftedAim = 1874, .gShiftedAim = 1874, .primaryTam = 1738 },
+    .{ .keyId = 51, .primary = 1733, .fShifted = 1734, .gShifted = 1560, .keyLblAim = 1733, .primaryAim = 1733, .fShiftedAim = 1878, .gShiftedAim = 893, .primaryTam = 1733 },
+    .{ .keyId = 52, .primary = 547, .fShifted = -3057, .gShifted = -3070, .keyLblAim = 547, .primaryAim = 565, .fShiftedAim = 591, .gShiftedAim = 547, .primaryTam = 547 },
+    .{ .keyId = 53, .primary = 548, .fShifted = -3000, .gShifted = -3061, .keyLblAim = 548, .primaryAim = 566, .fShiftedAim = 592, .gShiftedAim = 548, .primaryTam = 548 },
+    .{ .keyId = 54, .primary = 549, .fShifted = -3081, .gShifted = -3142, .keyLblAim = 549, .primaryAim = 567, .fShiftedAim = 593, .gShiftedAim = 549, .primaryTam = 549 },
+    .{ .keyId = 55, .primary = 2576, .fShifted = -3124, .gShifted = -3103, .keyLblAim = 857, .primaryAim = 568, .fShiftedAim = 594, .gShiftedAim = 857, .primaryTam = 2341 },
+    .{ .keyId = 61, .primary = 1735, .fShifted = 1736, .gShifted = 1935, .keyLblAim = 1735, .primaryAim = 1735, .fShiftedAim = 1879, .gShiftedAim = 895, .primaryTam = 1735 },
+    .{ .keyId = 62, .primary = 544, .fShifted = -3016, .gShifted = -3018, .keyLblAim = 544, .primaryAim = 569, .fShiftedAim = 595, .gShiftedAim = 544, .primaryTam = 544 },
+    .{ .keyId = 63, .primary = 545, .fShifted = -3137, .gShifted = -3024, .keyLblAim = 545, .primaryAim = 570, .fShiftedAim = 596, .gShiftedAim = 545, .primaryTam = 545 },
+    .{ .keyId = 64, .primary = 546, .fShifted = -3062, .gShifted = -3094, .keyLblAim = 546, .primaryAim = 571, .fShiftedAim = 597, .gShiftedAim = 546, .primaryTam = 546 },
+    .{ .keyId = 65, .primary = 2575, .fShifted = -3108, .gShifted = -3074, .keyLblAim = 855, .primaryAim = 572, .fShiftedAim = 598, .gShiftedAim = 855, .primaryTam = 0 },
+    .{ .keyId = 71, .primary = 1893, .fShifted = 1893, .gShifted = 1893, .keyLblAim = 1893, .primaryAim = 1893, .fShiftedAim = 1893, .gShiftedAim = 1893, .primaryTam = 1893 },
+    .{ .keyId = 72, .primary = 541, .fShifted = 1411, .gShifted = -3076, .keyLblAim = 541, .primaryAim = 573, .fShiftedAim = 599, .gShiftedAim = 541, .primaryTam = 541 },
+    .{ .keyId = 73, .primary = 542, .fShifted = 1729, .gShifted = -3006, .keyLblAim = 542, .primaryAim = 574, .fShiftedAim = 600, .gShiftedAim = 542, .primaryTam = 542 },
+    .{ .keyId = 74, .primary = 543, .fShifted = -3095, .gShifted = -3078, .keyLblAim = 543, .primaryAim = 575, .fShiftedAim = 601, .gShiftedAim = 543, .primaryTam = 543 },
+    .{ .keyId = 75, .primary = 2574, .fShifted = -3106, .gShifted = -3075, .keyLblAim = 819, .primaryAim = 833, .fShiftedAim = 1155, .gShiftedAim = 819, .primaryTam = 0 },
+    .{ .keyId = 81, .primary = 1737, .fShifted = 1543, .gShifted = 1405, .keyLblAim = 1737, .primaryAim = 1737, .fShiftedAim = 1543, .gShiftedAim = 1405, .primaryTam = 1737 },
+    .{ .keyId = 82, .primary = 540, .fShifted = 101, .gShifted = 1622, .keyLblAim = 540, .primaryAim = 822, .fShiftedAim = 823, .gShiftedAim = 540, .primaryTam = 540 },
+    .{ .keyId = 83, .primary = 820, .fShifted = 2552, .gShifted = -3072, .keyLblAim = 820, .primaryAim = 818, .fShiftedAim = 809, .gShiftedAim = 820, .primaryTam = 820 },
+    .{ .keyId = 84, .primary = 1725, .fShifted = 1724, .gShifted = -3129, .keyLblAim = 0, .primaryAim = 827, .fShiftedAim = 807, .gShiftedAim = 821, .primaryTam = 1725 },
+    .{ .keyId = 85, .primary = 2573, .fShifted = -3022, .gShifted = -3027, .keyLblAim = 817, .primaryAim = 806, .fShiftedAim = -3001, .gShiftedAim = 817, .primaryTam = 0 },
+};
+
+pub const kbd_xfn_R47 linksection(code_data_section) = [37]calcKey_t{
+    .{ .keyId = 21, .primary = 2583, .fShifted = 1830, .gShifted = 1850, .keyLblAim = 0, .primaryAim = 550, .fShiftedAim = 576, .gShiftedAim = 1159, .primaryTam = 531 },
+    .{ .keyId = 22, .primary = 2572, .fShifted = 1795, .gShifted = 1849, .keyLblAim = 1000, .primaryAim = 551, .fShiftedAim = 577, .gShiftedAim = 1000, .primaryTam = 532 },
+    .{ .keyId = 23, .primary = 2562, .fShifted = 108, .gShifted = 1909, .keyLblAim = 0, .primaryAim = 552, .fShiftedAim = 578, .gShiftedAim = 807, .primaryTam = 533 },
+    .{ .keyId = 24, .primary = 2571, .fShifted = 2584, .gShifted = 2596, .keyLblAim = 0, .primaryAim = 553, .fShiftedAim = 579, .gShiftedAim = 832, .primaryTam = 534 },
+    .{ .keyId = 25, .primary = 2568, .fShifted = 2570, .gShifted = 1871, .keyLblAim = 0, .primaryAim = 554, .fShiftedAim = 580, .gShiftedAim = 1155, .primaryTam = 2342 },
+    .{ .keyId = 26, .primary = 2567, .fShifted = 2569, .gShifted = 1872, .keyLblAim = 809, .primaryAim = 555, .fShiftedAim = 581, .gShiftedAim = 809, .primaryTam = 2343 },
+    .{ .keyId = 31, .primary = 2588, .fShifted = 2581, .gShifted = 1706, .keyLblAim = 0, .primaryAim = 556, .fShiftedAim = 582, .gShiftedAim = 998, .primaryTam = 2344 },
+    .{ .keyId = 32, .primary = 2589, .fShifted = 1695, .gShifted = 1666, .keyLblAim = 0, .primaryAim = 557, .fShiftedAim = 583, .gShiftedAim = 605, .primaryTam = 2345 },
+    .{ .keyId = 33, .primary = 2587, .fShifted = 2561, .gShifted = 2579, .keyLblAim = 0, .primaryAim = 558, .fShiftedAim = 584, .gShiftedAim = 644, .primaryTam = 536 },
+    .{ .keyId = 34, .primary = 2582, .fShifted = 1729, .gShifted = 1411, .keyLblAim = 0, .primaryAim = 559, .fShiftedAim = 585, .gShiftedAim = 1160, .primaryTam = 537 },
+    .{ .keyId = 35, .primary = 1731, .fShifted = 0, .gShifted = 0, .keyLblAim = 1731, .primaryAim = 0, .fShiftedAim = 0, .gShiftedAim = 0, .primaryTam = 1731 },
+    .{ .keyId = 36, .primary = 1732, .fShifted = 0, .gShifted = 0, .keyLblAim = 1732, .primaryAim = 0, .fShiftedAim = 0, .gShiftedAim = 0, .primaryTam = 1732 },
+    .{ .keyId = 41, .primary = 35, .fShifted = 1848, .gShifted = -3046, .keyLblAim = 35, .primaryAim = 35, .fShiftedAim = 2420, .gShiftedAim = 1172, .primaryTam = 35 },
+    .{ .keyId = 42, .primary = 2586, .fShifted = 1502, .gShifted = -3125, .keyLblAim = 981, .primaryAim = 560, .fShiftedAim = 586, .gShiftedAim = 981, .primaryTam = 538 },
+    .{ .keyId = 43, .primary = 2580, .fShifted = -3051, .gShifted = -3134, .keyLblAim = 847, .primaryAim = 561, .fShiftedAim = 587, .gShiftedAim = 847, .primaryTam = 535 },
+    .{ .keyId = 44, .primary = 990, .fShifted = -3105, .gShifted = -3058, .keyLblAim = 0, .primaryAim = 562, .fShiftedAim = 588, .gShiftedAim = 2032, .primaryTam = 2336 },
+    .{ .keyId = 45, .primary = 1738, .fShifted = 1723, .gShifted = -3025, .keyLblAim = 1738, .primaryAim = 1738, .fShiftedAim = 1874, .gShiftedAim = 1874, .primaryTam = 1738 },
+    .{ .keyId = 51, .primary = 3, .fShifted = 1740, .gShifted = 2, .keyLblAim = 0, .primaryAim = 833, .fShiftedAim = 653, .gShiftedAim = 628, .primaryTam = 628 },
+    .{ .keyId = 52, .primary = 547, .fShifted = 2558, .gShifted = 2564, .keyLblAim = 547, .primaryAim = 563, .fShiftedAim = 589, .gShiftedAim = 547, .primaryTam = 547 },
+    .{ .keyId = 53, .primary = 548, .fShifted = 2559, .gShifted = 2565, .keyLblAim = 548, .primaryAim = 564, .fShiftedAim = 590, .gShiftedAim = 548, .primaryTam = 548 },
+    .{ .keyId = 54, .primary = 549, .fShifted = 2560, .gShifted = 2566, .keyLblAim = 549, .primaryAim = 565, .fShiftedAim = 591, .gShiftedAim = 549, .primaryTam = 549 },
+    .{ .keyId = 55, .primary = 2576, .fShifted = -3124, .gShifted = -3103, .keyLblAim = 857, .primaryAim = 566, .fShiftedAim = 592, .gShiftedAim = 857, .primaryTam = 0 },
+    .{ .keyId = 61, .primary = 1733, .fShifted = 1734, .gShifted = 1560, .keyLblAim = 1733, .primaryAim = 1733, .fShiftedAim = 1878, .gShiftedAim = 893, .primaryTam = 1733 },
+    .{ .keyId = 62, .primary = 544, .fShifted = -3016, .gShifted = -3018, .keyLblAim = 544, .primaryAim = 567, .fShiftedAim = 593, .gShiftedAim = 544, .primaryTam = 544 },
+    .{ .keyId = 63, .primary = 545, .fShifted = -3074, .gShifted = -3094, .keyLblAim = 545, .primaryAim = 568, .fShiftedAim = 594, .gShiftedAim = 545, .primaryTam = 545 },
+    .{ .keyId = 64, .primary = 546, .fShifted = -3081, .gShifted = -3142, .keyLblAim = 546, .primaryAim = 569, .fShiftedAim = 595, .gShiftedAim = 546, .primaryTam = 546 },
+    .{ .keyId = 65, .primary = 2575, .fShifted = -3057, .gShifted = -3000, .keyLblAim = 855, .primaryAim = 570, .fShiftedAim = 596, .gShiftedAim = 855, .primaryTam = 0 },
+    .{ .keyId = 71, .primary = 1735, .fShifted = 1736, .gShifted = 1935, .keyLblAim = 1735, .primaryAim = 1735, .fShiftedAim = 1879, .gShiftedAim = 895, .primaryTam = 1735 },
+    .{ .keyId = 72, .primary = 541, .fShifted = -3104, .gShifted = -3076, .keyLblAim = 541, .primaryAim = 571, .fShiftedAim = 597, .gShiftedAim = 541, .primaryTam = 541 },
+    .{ .keyId = 73, .primary = 542, .fShifted = -3137, .gShifted = -3024, .keyLblAim = 542, .primaryAim = 572, .fShiftedAim = 598, .gShiftedAim = 542, .primaryTam = 542 },
+    .{ .keyId = 74, .primary = 543, .fShifted = -3062, .gShifted = -3006, .keyLblAim = 543, .primaryAim = 573, .fShiftedAim = 599, .gShiftedAim = 543, .primaryTam = 543 },
+    .{ .keyId = 75, .primary = 2574, .fShifted = -3108, .gShifted = -3061, .keyLblAim = 819, .primaryAim = 574, .fShiftedAim = 600, .gShiftedAim = 819, .primaryTam = 0 },
+    .{ .keyId = 81, .primary = 1737, .fShifted = 1543, .gShifted = -3072, .keyLblAim = 1737, .primaryAim = 1737, .fShiftedAim = 1543, .gShiftedAim = 1405, .primaryTam = 1737 },
+    .{ .keyId = 82, .primary = 540, .fShifted = 101, .gShifted = -3075, .keyLblAim = 540, .primaryAim = 575, .fShiftedAim = 601, .gShiftedAim = 540, .primaryTam = 540 },
+    .{ .keyId = 83, .primary = 820, .fShifted = 2552, .gShifted = 1422, .keyLblAim = 820, .primaryAim = 818, .fShiftedAim = 823, .gShiftedAim = 820, .primaryTam = 820 },
+    .{ .keyId = 84, .primary = 1725, .fShifted = 1724, .gShifted = -3095, .keyLblAim = 0, .primaryAim = 827, .fShiftedAim = 822, .gShiftedAim = 821, .primaryTam = 1725 },
+    .{ .keyId = 85, .primary = 2573, .fShifted = -3022, .gShifted = -3027, .keyLblAim = 817, .primaryAim = 806, .fShiftedAim = -3001, .gShiftedAim = 817, .primaryTam = 0 },
+};
+
+comptime {
+    if (option_xfn_1000) {
+        @export(&kbd_xfn_C47, .{ .name = "kbd_xfn_C47", .linkage = .strong });
+        @export(&kbd_xfn_R47, .{ .name = "kbd_xfn_R47", .linkage = .strong });
+    }
+}
+
 comptime {
     if (!dmcp_build) {
         @export(&kbd_std_E47_data, .{ .name = "kbd_std_E47", .linkage = .strong });
@@ -999,6 +1094,43 @@ pub export fn assignToUserMenu(position: u16) callconv(.c) void {
     }
 }
 
+// Fills the named dynamic user menu from a list of 18 items, creating the menu when it is absent, and restores itemToBeAssigned on every exit.
+// Each position takes ITM_ENTER first, then the list item, which is the assignment sequence a single position receives when typed in.
+pub export fn createUserMenuFromList(menuName: [*c]const u8, menuItems: [*c]const i16, screenId: u16) callconv(.c) bool_t {
+    const itemToBeAssignedMeM: i16 = itemToBeAssigned;
+    if (frontier_softmenus.setCurrentUserMenu(-MNU_DYNAMIC, menuName) == 0) {
+        createMenu(menuName);
+        if (frontier_softmenus.setCurrentUserMenu(-MNU_DYNAMIC, menuName) == 0) {
+            itemToBeAssigned = itemToBeAssignedMeM;
+            return false;
+        }
+    }
+    // PC_BUILD && VERBOSE_MINIMUM: defined for the simulator, undefined for the
+    // testSuite.
+    if (comptime !dmcp_build and !is_testsuite_build) {
+        _ = printf("----------- ############################ CREATING %s #########################\n", menuName);
+    }
+    bulkAssign = true;
+    var ii: u16 = 0;
+    while (ii < 18) : (ii += 1) {
+        itemToBeAssigned = ITM_ENTER;
+        screenUpdatingMode = ~SCRUPD_AUTO;
+        doRefreshSoftMenu = false;
+        last_CM = 240;
+        assignToUserMenu(ii);
+        itemToBeAssigned = menuItems[ii];
+        screenUpdatingMode = ~SCRUPD_AUTO;
+        doRefreshSoftMenu = false;
+        last_CM = 240;
+        assignToUserMenu(ii);
+    }
+    bulkAssign = false;
+    screenUpdatingMode = SCRUPD_AUTO;
+    frontier_screen.refreshScreen(screenId);
+    itemToBeAssigned = itemToBeAssignedMeM;
+    return true;
+}
+
 // ===========================================================================
 // _typeOfFunction (static)
 // ===========================================================================
@@ -1222,7 +1354,7 @@ pub export fn assignToKey(data: [*c]const u8) callconv(.c) void {
         },
     }
 
-    if (keyCode == 5) {
+    if (keyCode == _getAlphaKeyCode()) { // alpha (5 for the C47, 17 for the R47)
         key.primaryTam = stdKey.primaryTam;
     }
 
@@ -1284,6 +1416,15 @@ comptime {
     if (dmcp_build) {
         @export(&getKbdStd, .{ .name = "getKbdStd" });
     }
+}
+
+fn isR47FAM() bool {
+    return calcModel == USER_R47f_g or calcModel == USER_R47bk_fg or calcModel == USER_R47fg_bk or calcModel == USER_R47fg_g;
+}
+
+// The key code of the alpha key: 5 on the C47 layouts, 17 on the R47 ones.
+fn _getAlphaKeyCode() i32 {
+    return if (isR47FAM()) 17 else 5;
 }
 
 // The key index of the Norm_Key_00 key per model, -1 where the model has none.

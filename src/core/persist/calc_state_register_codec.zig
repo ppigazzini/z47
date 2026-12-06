@@ -81,11 +81,10 @@ extern fn strlen(s: [*c]const u8) usize;
 extern fn sprintf(str: [*c]u8, format: [*c]const u8, ...) c_int;
 extern fn stringToUtf8(str: [*c]const u8, utf8: [*c]u8) void;
 extern fn ioFileWrite(buffer: ?*const anyopaque, size: u32) void;
-// Single-byte read primitives used by the dataFileMode token readers below.
-// These are the exact analogs of saveRestoreCalcState.c's static restore()
-// (a one-byte ioFileRead wrapper) and ioEof(); both are provided by the
-// runtime/HAL the same C uses, so they are genuinely linkable here.
-extern fn ioFileRead(buffer: ?*anyopaque, size: u32) u32;
+// Single-byte read primitives used by the dataFileMode token readers below:
+// saveRestoreCalcState.c's static restore(), which calc_state.zig holds with the
+// line readers, and the HAL's ioEof().
+const restore = calc_state.restore;
 extern fn ioEof() c_int;
 
 // Read the next whitespace-delimited token, skipping leading whitespace.
@@ -97,19 +96,19 @@ fn readToken(tok: [*c]u8, maxLen: usize) void {
     var p = tok;
     const end = if (maxLen == 0) tok else tok + maxLen - 1; // last writable slot; reserve one byte for the terminator
     if (maxLen != 0 and ioEof() == 0) {
-        _ = ioFileRead(p, 1);
+        _ = restore(p, 1);
         while ((p[0] == ' ' or p[0] == '\t' or p[0] == '\n' or p[0] == '\r') and ioEof() == 0) {
-            _ = ioFileRead(p, 1);
+            _ = restore(p, 1);
         }
         while (@intFromPtr(p) < @intFromPtr(end) and p[0] != ' ' and p[0] != '\t' and p[0] != '\n' and p[0] != '\r' and ioEof() == 0) {
             p += 1;
-            _ = ioFileRead(p, 1);
+            _ = restore(p, 1);
         }
         // Token longer than the buffer: drain to the separator so the next read
         // resyncs, as readLine() does. A read that returns nothing cannot make
         // progress, and ioEof() stays false on an I/O error.
         while (p[0] != ' ' and p[0] != '\t' and p[0] != '\n' and p[0] != '\r') {
-            if (ioFileRead(p, 1) == 0) {
+            if (restore(p, 1) == 0) {
                 break;
             }
         }
@@ -126,19 +125,19 @@ fn readComplexToken(tok: [*c]u8, maxLen: usize) void {
     var p = tok;
     const end = if (maxLen == 0) tok else tok + maxLen - 1; // last writable slot; reserve one byte for the terminator
     if (maxLen != 0 and ioEof() == 0) {
-        _ = ioFileRead(p, 1);
+        _ = restore(p, 1);
         while ((p[0] == ' ' or p[0] == '\t' or p[0] == '\n' or p[0] == '\r') and ioEof() == 0) {
-            _ = ioFileRead(p, 1);
+            _ = restore(p, 1);
         }
         if (p[0] == '(') {
             while (@intFromPtr(p) < @intFromPtr(end) and p[0] != ')' and ioEof() == 0) {
                 p += 1;
-                _ = ioFileRead(p, 1);
+                _ = restore(p, 1);
             }
             // Group longer than the buffer: drain to the closing parenthesis so the
             // next read resyncs. See readToken().
             while (p[0] != ')') {
-                if (ioFileRead(p, 1) == 0) {
+                if (restore(p, 1) == 0) {
                     break;
                 }
             }
@@ -148,11 +147,11 @@ fn readComplexToken(tok: [*c]u8, maxLen: usize) void {
         } else {
             while (@intFromPtr(p) < @intFromPtr(end) and p[0] != ' ' and p[0] != '\t' and p[0] != '\n' and p[0] != '\r' and ioEof() == 0) {
                 p += 1;
-                _ = ioFileRead(p, 1);
+                _ = restore(p, 1);
             }
             // Token longer than the buffer: drain to the separator. See readToken().
             while (p[0] != ' ' and p[0] != '\t' and p[0] != '\n' and p[0] != '\r') {
-                if (ioFileRead(p, 1) == 0) {
+                if (restore(p, 1) == 0) {
                     break;
                 }
             }
@@ -204,6 +203,7 @@ extern var ctxtReal75: abi.RealContext;
 
 const REGISTER_X: i16 = 100;
 const ERROR_OUT_OF_RANGE: u8 = 8;
+const ERROR_INVALID_INTEGER_INPUT: u8 = 9;
 const ERR_REGISTER_LINE: i16 = 102; // REGISTER_Z: the line displayCalcErrorMessage writes the message on
 // EXTRA_INFO_ON_CALC_ERROR. defines.h forces it to 0 for DMCP_BUILD, which DMCP5
 // defines as well as the DM42, and again for TESTSUITE_BUILD; only a hosted
@@ -711,7 +711,17 @@ pub fn restoreRegister(regist: i16, type_str: [*c]u8, value_in: [*c]u8, loaded_v
 
         var li: MpzStruct = undefined;
         __gmpz_init(&li);
-        _ = __gmpz_set_str(&li, value, 10);
+        // mpz_set_str() takes a - sign and refuses a + sign, so a + sign before a digit is skipped. A value it refuses leaves the register as it is.
+        const plusLength: usize = if (value[0] == '+' and value[1] >= '0' and value[1] <= '9') 1 else 0;
+        if (__gmpz_set_str(&li, value + plusLength, 10) != 0) { // stringToLongInteger
+            __gmpz_clear(&li);
+            displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
+            if (comptime EXTRA_INFO_ON_CALC_ERROR) {
+                abi.fmtBufZ(errorMessage[0..512], "long integer of a character other than a sign or a digit refused for register {d}", .{@as(i32, regist)});
+                moreInfoOnError("In function restoreRegister:", &errorMessage[0], null, null);
+            }
+            return false;
+        }
         convertLongIntegerToLongIntegerRegister(&li, regist);
         __gmpz_clear(&li);
     } else if (strcmpEq(type_str, "Stri")) {
@@ -732,11 +742,22 @@ pub fn restoreRegister(regist: i16, type_str: [*c]u8, value_in: [*c]u8, loaded_v
         }
         _ = xcopy(regStringData(regist), errorMessage, @intCast(len));
     } else if (strcmpEq(type_str, "ShoI")) {
-        const sign: i16 = if (value[0] == '-') 1 else 0;
-        const val = calc_state.stringToUint64(value + 1);
+        const minus = value[0] == '-';
+        const sign: i16 = @intFromBool(minus);
+        const val = calc_state.stringToUint64(value + @intFromBool(minus)); // only a - sign is skipped, sign keeps it: strtoull takes a + sign or none
         const hash = strchr(value, '#'); // accept "+255#16" or the old "+255 16"
         value = if (hash != null) hash + 1 else text.nextWord(value);
         const base = text.toUint32(value);
+
+        if (!abi.config_bounds.isShortIntegerBase(base)) {
+            calc_state.shortIntegerRefused = true;
+            if (comptime EXTRA_INFO_ON_CALC_ERROR) {
+                abi.fmtBufZ(errorMessage[0..256], "base {d} refused for register {d}, the base of the integer must be from 2 to 16!", .{ base, @as(i32, regist) });
+                abi.fmtBufZ(errorMessage[256..512], "line {d} of the file:", .{calc_state.restoredLine});
+                moreInfoOnError("In function restoreRegister:", &errorMessage[256], &errorMessage[0], null);
+            }
+            return false;
+        }
         convertUInt64ToShortIntegerRegister(sign, val, base, regist);
     } else if (strcmpEq(type_str, "Cplx")) {
         if (!reallocateRegister(regist, dtComplex34, 0, tag)) {

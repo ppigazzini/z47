@@ -30,9 +30,7 @@ extern var grid: ?*GtkWidget;
 extern var screenStride: i16;
 extern var screenData: [*]u32;
 
-extern fn z47_destroyCalc(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int;
-extern fn z47_keyPressed_wrapper(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int;
-extern fn z47_keyReleased_wrapper(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int;
+const events = @import("gtk_gui_events.zig");
 extern fn z47_drawScreen_wrapper(widget: ?*anyopaque, cr: ?*anyopaque, data: ?*anyopaque) c_int;
 extern fn cairo_format_stride_for_width(format: c_int, width: c_int) c_int;
 // C's malloc, read as the RGB24 pixels screenData holds: its result is aligned
@@ -52,9 +50,10 @@ pub fn setupShellWindow() void {
 }
 
 pub fn wireShellEvents() void {
-    _ = g_signal_connect_data(frmCalc, "destroy", &z47_destroyCalc, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "key_press_event", &z47_keyPressed_wrapper, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "key_release_event", &z47_keyReleased_wrapper, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "delete-event", &events.deleteCalc, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "key_press_event", &events.keyPressed, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "key_release_event", &events.keyReleased, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "configure-event", &events.onConfigureEvent, null, null, 0);
     gtk_widget_add_events(frmCalc, GDK_CONFIGURE);
 }
 

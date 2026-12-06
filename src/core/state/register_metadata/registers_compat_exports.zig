@@ -80,32 +80,48 @@ const C47_NULL: u16 = 65535; // defines.h: the null register-data pointer
 ///
 /// Masks every register class that can hold a short integer: the whole global
 /// block (numbered, stack, stat, spare, saved-stack, temp), the allocated named
-/// variables, and the allocated local registers.
+/// variables, and the allocated local registers. A register of a base outside 2
+/// to 16 is cleared with the error: backup.cfg restores the raw header,
+/// restoreRegister() refuses the base before it is stored.
 pub export fn clampShortIntegerRegistersToWordSize() void {
     var regist: stack_runtime.calcRegister_t = FIRST_GLOBAL_REGISTER;
     while (regist <= stack_runtime.LAST_GLOBAL_REGISTER) : (regist += 1) {
-        clampOneShortIntegerRegister(regist);
+        clampShortIntegerRegister(regist);
     }
 
     var i: u16 = 0;
     while (i < register_runtime.numberOfNamedVariables) : (i += 1) {
-        clampOneShortIntegerRegister(register_runtime.FIRST_NAMED_VARIABLE + @as(stack_runtime.calcRegister_t, @intCast(i)));
+        clampShortIntegerRegister(register_runtime.FIRST_NAMED_VARIABLE + @as(stack_runtime.calcRegister_t, @intCast(i)));
     }
 
     var local: u8 = 0;
     const local_count = stack_runtime.currentLocalRegisterCount();
     while (local < local_count) : (local += 1) {
-        clampOneShortIntegerRegister(stack_runtime.FIRST_LOCAL_REGISTER + @as(stack_runtime.calcRegister_t, local));
+        clampShortIntegerRegister(stack_runtime.FIRST_LOCAL_REGISTER + @as(stack_runtime.calcRegister_t, local));
     }
 }
 
-fn clampOneShortIntegerRegister(regist: stack_runtime.calcRegister_t) void {
+const ERROR_INVALID_INTEGER_INPUT: u8 = 9;
+
+fn clampShortIntegerRegister(regist: stack_runtime.calcRegister_t) void {
     if (stack_runtime.getRegisterDataType(regist) != dtShortInteger) return;
     // REGISTER_SHORT_INTEGER_DATA(a) is `(uint64_t *)getRegisterDataPointer(a)`.
     // A dtShortInteger register always has a payload, so a null here would be the
     // descriptor lying about the type -- let it trap rather than silently skip.
     const ptr: *align(1) u64 = abi.registerShortInteger(regist);
     ptr.* &= shortIntegerMask;
+    // PC_BUILD: backup.cfg, which only the simulator restores.
+    if (comptime builtin.target.os.tag != .freestanding) {
+        const base = stack_runtime.getRegisterTag(regist); // getRegisterShortIntegerBase
+        if (!abi.config_bounds.isShortIntegerBase(base)) {
+            stack_runtime.displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, stack_runtime.ERR_REGISTER_LINE);
+            if (comptime extra_info) {
+                _ = sprintf(errorMessage, "base %u refused for register %d, the base of the integer must be from 2 to 16!", @as(c_uint, base), @as(c_int, regist));
+                moreInfoOnError("In function clampShortIntegerRegister:", errorMessage, null, null);
+            }
+            stack_runtime.clearRegister(regist);
+        }
+    }
 }
 
 // Indirect-addressing support: constants, runtime globals, and the long-integer

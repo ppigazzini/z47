@@ -95,22 +95,42 @@ uint8_t *lcd_line_addr(int row) {
   return lcd_buffer + 52 * row + 2;
 }
 
-void _lcdRefresh(void) {
-}
-
-void _lcdSBRefresh(void) {
-}
-
 void lcd_refresh_lines(uint8_t ln, uint8_t cnt) {
 }
 
-void refresh_gui(void) {
+int create_screenshot(int report_error) {
+  return 0;
 }
 
 void LCD_write_line(uint8_t *line_buf) {
 }
 
 void lcd_refresh(void) {
+}
+
+void lcd_refresh_dma(void) {
+}
+
+void lcd_refresh_wait(void) {
+}
+
+void lcd_forced_refresh(void) {
+}
+
+void LCD_power_on(void) {
+}
+
+void LCD_power_off(int clear) {
+}
+
+void draw_power_off_image(int allow_errors) {
+}
+
+void lcd_set_buf_cleared(int val) {
+}
+
+int lcd_get_buf_cleared(void) {
+  return 0;
 }
 
 int create_dir(char *dir) {

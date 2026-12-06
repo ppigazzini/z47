@@ -74,9 +74,9 @@ const offset_const_5 = 12332; // const_5
 const offset_const_1on2 = 5168; // const_1on2
 const offset_const39_1on3 = 5088; // const39_1on3
 const offset_const39_1oneE = 4716; // const39_1oneE
-const offset_const_90 = 15400; // const_90
-const offset_const_100 = 15388; // const_100
-const offset_const_180 = 15316; // const_180
+const offset_const_90 = 15388; // const_90
+const offset_const_100 = 15376; // const_100
+const offset_const_180 = 15304; // const_180
 const offset_const39_ln2 = 5216; // const39_ln2
 const offset_const39_ln10 = 12200; // const39_ln10
 const offset_const39_PHI = 1596; // const39_PHI
@@ -85,9 +85,9 @@ const offset_const39_piOn4 = 5516; // const39_piOn4
 const offset_const39_piOn2 = 12140; // const39_piOn2
 const offset_const39_3piOn4 = 12236; // const39_3piOn4
 const offset_const39_3piOn2 = 12296; // const39_3piOn2
-const offset_const75_pi = 15244; // const75_pi
-const offset_const75_piOn2 = 15328; // const75_piOn2
-const offset_const75_piOn4 = 15412; // const75_piOn4
+const offset_const75_pi = 15232; // const75_pi
+const offset_const75_piOn2 = 15316; // const75_piOn2
+const offset_const75_piOn4 = 15400; // const75_piOn4
 const offset_const_3600 = 12796; // const_3600
 
 // Constants synthesized locally rather than read from the constants blob; here

@@ -97,21 +97,15 @@ pub fn showSolverBracket(a_in: *const real34_t, b_in: *const real34_t, fa_in: *c
     showValueAt(b, Y_POSITION_OF_REGISTER_X_LINE + 6);
     _ = runtime.showString(signMark(fb), &runtime.standardFont, SCREEN_WIDTH - 10, Y_POSITION_OF_REGISTER_X_LINE + 6, vmNormal, true, true);
     runtime.displayFormatDigits = saved;
-    lcdRefreshOnFirmware();
+    rom.lcd_refresh();
 }
 
 /// The solver and integrator panels refresh the whole LCD rather than going
-/// through force_refresh, and only on the firmware. lcd_refresh is a DMCP ROM
-/// function-table entry there, not a link symbol.
+/// through force_refresh. lcd_refresh is a DMCP ROM function-table entry on the
+/// firmware and the HAL's function of the same name on the host.
 const solve_build_options = @import("solve_build_options");
-const is_dmcp_build = @import("builtin").target.os.tag == .freestanding;
 const dm42_pkg_xip = solve_build_options.dm42_pkg_xip;
 const rom = @import("dmcp_rom");
-fn lcdRefreshOnFirmware() void {
-    if (comptime is_dmcp_build) {
-        rom.lcd_refresh();
-    }
-}
 
 /// The integrator's panel: the partial integral on X and the remaining interval
 /// width on Y.
@@ -120,7 +114,7 @@ pub fn showIntegralPartial(partial: *const real34_t, span: *const real34_t) void
     showValueAt(partial, Y_POSITION_OF_REGISTER_X_LINE + 6);
     showValueAt(span, Y_POSITION_OF_REGISTER_Y_LINE + 6);
     runtime.displayFormatDigits = saved;
-    lcdRefreshOnFirmware();
+    rom.lcd_refresh();
 }
 
 /// The integer sum/product panel: the running value, through TEMP_REGISTER_1

@@ -85,8 +85,17 @@ void generateConstant(char *name, int32_t digits, bool_t exact, char *value) {
   ctxtReal.digits = maxDigits;
 
   memset(real, 0, REAL_SIZE_IN_BYTES(12321));
+  ctxtReal.status = 0;
   stringToReal(value, real, &ctxtReal);
   realReduce(real, real, &ctxtReal);
+  if(ctxtReal.status & (DEC_Overflow | DEC_Underflow)) {
+    fprintf(stderr, "Constant %s = %s is out of range\n", name, value);
+    exit(1);
+  }
+  if(exact && (ctxtReal.status & DEC_Inexact)) {  // an approximate constant is rounded to its digits only
+    fprintf(stderr, "Constant %s = %s is inexact\n", name, value);
+    exit(1);
+  }
 
   if(exact) {
     strcpy(temp, "const_");
@@ -213,8 +222,8 @@ void generateAllConstants(void) {
 /*073*/  generateConstant("PHI",           39, APPROX, "+1.618033988749894848204586834365638117720309179805762862"    ); // math constant phi = (1 + sqrt(5)) / 2
 /*074*/  generateConstant("PHI0",          39, APPROX, "+2.067833848461929323081115412147497340171545654934323552e-15");
 /*075*/  generateConstant("omega",          7, EXACT,  "+7.292115e-05"                                                );
-/*076*/  generateConstant("minusInfinity",  1, EXACT,  "-9e+9999"                                                     ); // math "constant"
-/*077*/  generateConstant("plusInfinity",   1, EXACT,  "+9e+9999"                                                     ); // math "constant"
+/*076*/  generateConstant("minusInfinity",  1, EXACT,  "-Inf"                                                         ); // math "constant"
+/*077*/  generateConstant("plusInfinity",   1, EXACT,  "+Inf"                                                         ); // math "constant"
 /*078*/  generateConstant("0",              1, EXACT,  "0"                                                            );
 /*079*/  generateConstant("BB",            39, APPROX, "+3.566668367128895828373073810012662699038701534076244140e-01"); //  solution to equation 1.2 in https://arxiv.org/pdf/2309.05050.pdf : sqrt(36x+3) / 4 + sin(2 pi sqrt(12x+1) / 3) = 0
 /*080*/  generateConstant("DeltaS",        39, APPROX, "+2.414213562373095048801688724209698078569671875376948073"    ); //  1+√2
@@ -661,7 +670,6 @@ void generateAllConstants(void) {
          generateConstant("1000000000",    10, EXACT,  "+1000000000"                                                  ); // 10^9 for kg/m^3 ↔ t/mm^3
          generateConstant("2p63",          19, EXACT,  "+9223372036854775808"                                         );
          generateConstant("2p64",          20, EXACT,  "+18446744073709551616"                                        );
-         generateConstant("1e_10000",       1, EXACT,  "+1e-10000"                                                    );
          generateConstant("995on1000",      3, EXACT,  "+9.95e-01"                                                    );
          generateConstant("1e_32",          1, EXACT,  "+1e-32"                                                       );
          generateConstant("rt3",           39, APPROX, "+1.732050807568877293527446341505872366942805253810380628"    );
@@ -1103,6 +1111,7 @@ int main(int argc, char* argv[]) {
   decContextDefault(&ctxtReal34, DEC_INIT_DECQUAD);
   decContextDefault(&ctxtReal,   DEC_INIT_DECQUAD);
 
+  ctxtReal.emin   = -999999;  // the lower limit of ctxtReal39 to ctxtReal75
   ctxtReal.traps  = 0;
 
   strcpy(externalDeclarations, "  extern const uint8_t constants[];\n");

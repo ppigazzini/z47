@@ -255,6 +255,7 @@ const ITM_CC = 1730;
 const ITM_CEIL = 87;
 const ITM_CF = 110;
 const ITM_CHS = 97;
+const ITM_CHS_XFN = 2580;
 const ITM_CNST = 207;
 const ITM_COMB = 49;
 const ITM_COMMA = 818;
@@ -3055,7 +3056,7 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                 }
             },
 
-            ITM_CHS => { // +/-
+            ITM_CHS_XFN, ITM_CHS => { // +/-
                 done = true;
                 switch (nimNumberPart) {
                     NP_INT_10, NP_INT_16, NP_INT_BASE, NP_REAL_FLOAT_PART, NP_HP32SII_DENOMINATOR, NP_FRACTION_DENOMINATOR => {

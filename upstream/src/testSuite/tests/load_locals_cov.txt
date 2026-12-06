@@ -1,0 +1,26 @@
+;*************************************************************
+;** A file entry refused before the local registers leaves  **
+;** its register as it is, and the local registers load.    **
+;** A count of more than LocR allocates loads none of them. **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+; a data file
+Func: fnLoadLocalsCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
+
+; a state file, by LOADR
+Func: fnLoadLocalsCov
+In:  FARG=1
+Out: EC=0 RX=Real:"1"
+
+; a state file, by LOADST
+Func: fnLoadLocalsCov
+In:  FARG=2
+Out: EC=0 RX=Real:"1"
+
+; a data file of more local registers than LocR allocates
+Func: fnLoadLocalsCov
+In:  FARG=3
+Out: EC=0 RX=Real:"1"

@@ -188,6 +188,7 @@ extern var LongPressM: u8;
 extern var LongPressF: u8;
 extern var lastDenominator: u32;
 extern var significantDigits: u8;
+extern var xSignificantDigits: u16;
 extern var pcg32_global: pcg32_random_t;
 extern var exponentLimit: i16;
 extern var exponentHideLimit: i16;
@@ -546,7 +547,7 @@ pub export fn fnRecallConfig(regist: u16) callconv(.c) void {
         _ = configToRecall.compatibility_byte21;
         _ = configToRecall.compatibility_byte30; // fixed!
         _ = configToRecall.compatibility_byte00; // spare
-        _ = configToRecall.compatibility_int1; // spare
+        xSignificantDigits = configToRecall.xSignificantDigits;
         Input_Default = configToRecall.Input_Default;
         set_def_Input_Default();
         dispBase = @intFromBool(configToRecall.dispBase);
@@ -625,6 +626,7 @@ pub export fn fnRecallConfig(regist: u16) callconv(.c) void {
         exponentLimit = configToRecall.exponentLimit;
         exponentHideLimit = configToRecall.exponentHideLimit;
         lastIntegerBase = configToRecall.lastIntegerBase;
+        lastIntegerBase = abi.config_bounds.boundLastIntegerBase(lastIntegerBase);
         _ = configToRecall.compatibility_byte27;
         timeDisplayFormatDigits = configToRecall.timeDisplayFormatDigits;
     } else {

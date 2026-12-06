@@ -139,7 +139,6 @@ const ITM_Config = 2656;
 const ITM_DELITM = 1455;
 const ITM_DELITM_MENU = 1572;
 const ITM_DELITM_PROG = 1571;
-const ITM_DELP = 1425;
 const ITM_DENMAX2 = 2551;
 const ITM_DIV = 99;
 const ITM_END = 1458;
@@ -418,10 +417,18 @@ extern fn fnFp(unusedButMandatoryParameter: u16) void;
 extern fn fnIp(unusedButMandatoryParameter: u16) void;
 extern fn fnToReal(unusedButMandatoryParameter: u16) void;
 
-// host-only GUI (no-op macros on firmware).
-extern fn calcModeNormalGui() void;
-extern fn calcModeTamGui() void;
-extern fn calcModeAimGui() void;
+// The GUI-mode hooks: empty macros on firmware (hal/gui.h), the GUI HAL's
+// functions on host.
+const VoidFn = *const fn () callconv(.c) void;
+fn calcModeNormalGui() void {
+    if (comptime !dmcp_build) @extern(VoidFn, .{ .name = "calcModeNormalGui" })();
+}
+fn calcModeTamGui() void {
+    if (comptime !dmcp_build) @extern(VoidFn, .{ .name = "calcModeTamGui" })();
+}
+fn calcModeAimGui() void {
+    if (comptime !dmcp_build) @extern(VoidFn, .{ .name = "calcModeAimGui" })();
+}
 
 // stringCopy = stpcpy (non-MINGW64).
 fn stringCopy(dest: [*c]u8, source: [*c]const u8) [*c]u8 {
@@ -1428,7 +1435,7 @@ fn _tamProcessInput(item: u16) void {
                 }
             }
         }
-        if (calcMode == CM_PEM and tam.function != ITM_DELP and lastErrorCode == 0) {
+        if (calcMode == CM_PEM and lastErrorCode == 0) {
             if (tam.function == ITM_SET_42ALPHA and FIRST_RESERVED_VARIABLE <= value and value <= LAST_RESERVED_VARIABLE) {
                 frontier_error.displayCalcErrorMessage(ERROR_RESERVED_VARIABLE_NAME, ERR_REGISTER_LINE);
                 abi.fmtBufZ(errorMessage[0..512], "{s}", .{std.mem.sliceTo(allReservedVariables[@intCast(@as(i32, value) - FIRST_RESERVED_VARIABLE)].reservedVariableName[1..], 0)});
@@ -1452,8 +1459,6 @@ fn _tamProcessInput(item: u16) void {
                 matrix_editor.mimRunFunction(tamOperation(), @bitCast(value));
             } else if (tam.function == ITM_GTOP) {
                 frontier_lbl_gto_xeq.goToGlobalStep(@intCast(@abs(labelList[@intCast(value - FIRST_LABEL)].step)));
-            } else if (tam.function == ITM_DELP) {
-                frontier_items.reallyRunFunction(ITM_DELP, @bitCast(value));
             } else if (calcMode == CM_PEM) {
                 // already done
             } else if (tam.mode == TM_MENU) {
@@ -1694,16 +1699,14 @@ pub export fn leaveTamModeIfEnabled() callconv(.c) void {
         numberOfTamMenusToPop -= 1;
     }
 
-    if (comptime !dmcp_build) {
-        switch (calcMode) {
-            CM_NORMAL, CM_PEM, CM_MIM, CM_TIMER, CM_ASSIGN => {
-                calcModeNormalGui();
-            },
-            CM_AIM, CM_EIM => {
-                calcModeAimGui();
-            },
-            else => {},
-        }
+    switch (calcMode) {
+        CM_NORMAL, CM_PEM, CM_MIM, CM_TIMER, CM_ASSIGN => {
+            calcModeNormalGui();
+        },
+        CM_AIM, CM_EIM => {
+            calcModeAimGui();
+        },
+        else => {},
     }
 
     if (calcMode == CM_PEM) {
