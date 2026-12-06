@@ -599,7 +599,7 @@ pub fn const39_igammaC0_00() *const Real {
 }
 const igamma_table_start = [8]u32{ 0, 31, 60, 87, 112, 135, 152, 167 };
 pub fn igammaC39(table: u32, k: u32) *const Real {
-    return cstR(5636 + (igamma_table_start[table] + k) * 36);
+    return cstR(5636 + (igamma_table_start[table] + k) * 36); // const39_igammaC0_00
 }
 pub fn const75_pi() *const Real {
     return at(15244);
@@ -703,7 +703,7 @@ pub fn const75_gammaC01() *const Real {
     return at(13504);
 }
 pub fn gammaC75(k: u32) *const Real {
-    return cstR(13504 + k * 60);
+    return cstR(13504 + k * 60); // const75_gammaC01
 }
 pub fn c5308() *const Real {
     return at(12656);
