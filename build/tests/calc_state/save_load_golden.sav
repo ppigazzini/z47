@@ -6527,6 +6527,8 @@ shortIntegerMode
 2
 significantDigits
 16
+xSignificantDigits
+0
 fractionDigits
 0
 currentAngularMode

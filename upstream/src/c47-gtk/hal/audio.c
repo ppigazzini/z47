@@ -68,5 +68,8 @@ void fnVolumeDown(uint16_t unusedButMandatoryParameter) {
 void fnBuzz(uint16_t unusedButMandatoryParameter) {
 }
 
+void _Buzz(uint32_t frequency, uint32_t ms_delay) {
+}
+
 void fnPlay (uint16_t unusedButMandatoryParameter) {
 }

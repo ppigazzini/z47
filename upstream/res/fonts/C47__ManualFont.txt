@@ -1,5 +1,44 @@
 C47__ManualFont change log:
 
+20. Removed math glyphs, replaced with redirections to a specific font:
+- redirected to MSBM10:
+  double-struck C D I N Q R T Z and smaller Z
+- redirected to Latin Modern Math:
+  × ÷ euler e
+  complex i and j (resized)
+  Product and Summation (resized)
+- redirected to C47__StandardFont:
+  hamburger (U+21CC) and orthogonal (U+221F)
+
+19. Removed many glyphs
+- found in Latin Modern Sans or Latin Modern Math via the fallbacks:
+  ° Pi Sigma Sun (U+2299) angle measuredangle
+- recreated by superposition:
+  bold superscript x (U+02E3), BST (U+21C9), SST (U+21CB), polar (U+229A)
+- replaced + and minus with those from Latin Modern Math
+
+18. Halves of tiny gaussian bells
+- Built by hand (U+E008 to U+E00B)
+
+17. Better looking STD_SST
+- replaced by nabla (U+2207) from Latin Modern Math
+
+16. Removed x under root and y under root
+- adjusted right limit of radical, 3rd root and xth root accordingly
+
+15. Created accents:
+- overbar (U+E006), to be combined with u, v, w, x, y and Z
+- under root (U+E007), to create x under root and y under root
+
+14. Moved manual specific ("invented") glyphs to the Private Use Area
+- menus arrow navigation (U+E000 and U+E001)
+- catalogs arrow navigation (U+E002 and U+E003)
+- undefined check box (U+E004)
+- undefined radio button (U+E005)
+
+13. Re-add hyphen
+- Added from LMSans10-Regular
+
 12. Missing glyph for the C47 SST legend
 - U+21cb (STD_SST) copied from C47__StandardFont
 - avoids the ⇋ harpoons from Latin Modern Math on the C47 keyboard map, as f3ae2237b did for U+21cc

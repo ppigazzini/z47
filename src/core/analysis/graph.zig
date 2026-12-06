@@ -13,16 +13,14 @@ const consts = abi.constants;
 // TO_QSPI asymptote offset tables.
 //
 // Faithful, line-by-line port of the C. graph_eqn, complexSolver,
-// fnComplexSolver, fnPlot, initialize_function and the body of fnEqSolvGraph sit
+// fnComplexSolver, fnPlot and the body of fnEqSolvGraph sit
 // inside graph.c's own OPTION_GRAPHICS blocks. That option is defined by default
 // and re-defined for DMCP packages 1-4; its only #undef is in the
 // !TWO_FILE_PGM && !NEW_HW block, which no target z47 builds reaches. So
-// everything here is ported unconditionally. The PC_BUILD-gated diagnostics
-// that carry SIDE EFFECTS (lastErrorCode resets in initialize_function /
-// execute_rpn_function) are reproduced under !is_dmcp_build; the
-// PC_BUILD-active console output (the kick/revert notices, printSolverResult)
-// is reproduced too, since those blocks are compiled into the current host
-// builds. VERBOSE_SOLVER_ITERDATA is NOT: it is commented out and undef'd at
+// everything here is ported unconditionally. The PC_BUILD-active console
+// output (the missing-variable notices, the kick/revert notices,
+// printSolverResult) is reproduced under !is_dmcp_build, since those blocks
+// are compiled into the current host builds. VERBOSE_SOLVER_ITERDATA is NOT: it is commented out and undef'd at
 // the source, so its two per-iteration lines print nowhere upstream. The
 // ENABLE_COMPLEXSOLVER_FILE_OUTPUT blocks are compile-time dead (== 0).
 // Cold code (user-invoked plots) but kept in main .text (43+ KB flash free);
@@ -393,7 +391,6 @@ const progressHalfSecUpdate_Integer = abi.host.progressHalfSecUpdate_Integer; //
 // exitKeyWaiting now routes through the host-callback boundary (abi.host),
 // severing the direct engine->shell link; it reports "no abort" when headless.
 const exitKeyWaiting = abi.host.exitKeyWaiting;
-extern fn refreshLcd(unused: ?*anyopaque) c_int;
 
 // decNumber / decQuad externs behind the real* / real34* macros.
 extern fn decNumberCopy(r: *real_t, src: *const real_t) *real_t;
@@ -430,16 +427,10 @@ extern var graphAccActive: bool;
 // hand side instead of evaluating both sides.
 extern var eqnDrawLhsOnly: bool;
 
-// DMCP firmware: lcd_refresh is a ROM function-table entry, not a link symbol.
+// lcd_refresh is a DMCP ROM function-table entry on the firmware and the HAL's
+// function of the same name on the host.
 const dm42_pkg_xip: bool = solve_build_options.dm42_pkg_xip;
 const rom = @import("dmcp_rom");
-fn lcdRefresh() void {
-    if (comptime is_dmcp_build) {
-        rom.lcd_refresh();
-    } else {
-        _ = refreshLcd(null);
-    }
-}
 
 // libm.
 extern fn fabs(x: f64) f64;
@@ -573,21 +564,6 @@ fn fnPlot(unusedButMandatoryParameter: u16) void {
     _ = strcpy(&plotStatMx, "DrwMX");
     fnPlotSQ(0);
     //  C47 advanced plot ^^
-}
-
-// ===========================================================================
-// initialize_function (static)
-// ===========================================================================
-fn initialize_function() void {
-    if (graphVariabl1 > 0) {
-        if (comptime !is_dmcp_build) {
-            if (lastErrorCode != 0) {
-                lastErrorCode = 0;
-            }
-        }
-    } else {
-        // PC_BUILD VERBOSE diagnostics only; nothing live.
-    }
 }
 
 // ===========================================================================
@@ -1831,16 +1807,14 @@ fn graph_eqn(mode: u16) void {
                 _ = progressHalfSecUpdate_Integer(timed, "Iter: ", loop, halfSec_clearZ, halfSec_clearT, halfSec_disp); // timed
             }
 
-            if (comptime is_dmcp_build) {
-                if (exitKeyWaiting()) {
-                    _ = progressHalfSecUpdate_Integer(force + 1, "Interrupted Iter:", loop, halfSec_clearZ, halfSec_clearT, halfSec_disp);
-                    lastErrorCode = ERROR_SOLVER_ABORT;
-                    if (programRunStop == PGM_RUNNING) {
-                        programRunStop = PGM_WAITING;
-                    }
-                    plotAborted = true;
-                    break;
+            if (exitKeyWaiting()) {
+                _ = progressHalfSecUpdate_Integer(force + 1, "Interrupted Iter:", loop, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+                lastErrorCode = ERROR_SOLVER_ABORT;
+                if (programRunStop == PGM_RUNNING) {
+                    programRunStop = PGM_WAITING; // stop the outer program too, else it runs on and re-plots
                 }
+                plotAborted = true;
+                break;
             }
         }
 
@@ -2458,7 +2432,6 @@ pub export fn fnComplexSolver() callconv(.c) void {
     printStatus(1, errorMessageOf(COMPLEX_SOLVER), force);
     saveForUndo();
     // VERBOSE_SOLVER00/0 pre-conditioning block: never defined.
-    // initialize_function();
     cpxSlvUserRoundingMode = roundingMode;
     setRoundingMode(RM_ENGINE); // the iteration takes no mode from RM
     complexSolver();
@@ -2493,7 +2466,7 @@ pub export fn fnEqSolvGraph(func: u16) callconv(.c) void {
     }
     hourGlassIconEnabled = true;
     showHideHourGlass();
-    lcdRefresh();
+    rom.lcd_refresh();
 
     var x: real_t = undefined;
     var y: real_t = undefined;
@@ -2632,7 +2605,6 @@ pub export fn fnEqSolvGraph(func: u16) callconv(.c) void {
             }
             graphRangeGuard(x_min, x_max); // swap reversed limits; widen spans too small to plot at working precision
 
-            initialize_function();
             engineNestingDepth += 1; // one engine level for the whole sweep
             plotEngineActive += 1;
             eqnDrawLhsOnly = true; // Draw on an equation plots its left hand side; an expression has no = and plots unchanged

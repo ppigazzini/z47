@@ -7,7 +7,9 @@
 // (the main testSuite + the math-oracle mini-suites) where those .c files used
 // to be compiled; the product sim and DM42/DMCP5 firmware keep their own real
 // HAL under src/c47-gtk/hal and src/c47-dmcp*/hal, so this object is
-// testSuite-only and cannot clash with them.
+// testSuite-only and cannot clash with them. keys.c is ported here too: the
+// shared code reaches the DMCP key buffer, sleep and timer functions on every
+// build, and the testSuite has no keyboard to feed them.
 
 const std = @import("std");
 
@@ -19,6 +21,9 @@ const NOVAL_U16: u16 = @bitCast(@as(i16, -126)); // NOVAL = -126 returned as uin
 pub export fn calcModeNormalGui() callconv(.c) void {}
 pub export fn calcModeAimGui() callconv(.c) void {}
 pub export fn calcModeTamGui() callconv(.c) void {}
+pub export fn guiSetClipboardText(text: [*c]const u8) callconv(.c) void {
+    _ = text;
+}
 
 // ---------------------------------------------------------------------------
 // audio.c — no audio hardware in the testSuite.
@@ -43,6 +48,9 @@ pub export fn fnVolumeDown(unusedButMandatoryParameter: u16) callconv(.c) void {
 }
 pub export fn fnBuzz(unusedButMandatoryParameter: u16) callconv(.c) void {
     _ = unusedButMandatoryParameter;
+}
+pub export fn _Buzz(frequency: u32, ms_delay: u32) callconv(.c) void {
+    _ = .{ frequency, ms_delay };
 }
 pub export fn fnPlay(unusedButMandatoryParameter: u16) callconv(.c) void {
     _ = unusedButMandatoryParameter;
@@ -156,16 +164,98 @@ pub export fn create_dir(dir: [*c]u8) callconv(.c) c_int {
     return 0;
 }
 
-pub export fn _lcdRefresh() callconv(.c) void {}
-pub export fn _lcdSBRefresh() callconv(.c) void {}
 pub export fn lcd_refresh_lines(ln: u8, cnt: u8) callconv(.c) void {
     _ = .{ ln, cnt };
 }
-pub export fn refresh_gui() callconv(.c) void {}
 pub export fn LCD_write_line(line_buf: [*c]u8) callconv(.c) void {
     _ = line_buf;
 }
 pub export fn lcd_refresh() callconv(.c) void {}
+pub export fn create_screenshot(report_error: c_int) callconv(.c) c_int {
+    _ = report_error;
+    return 0;
+}
+pub export fn lcd_refresh_dma() callconv(.c) void {}
+pub export fn lcd_refresh_wait() callconv(.c) void {}
+pub export fn lcd_forced_refresh() callconv(.c) void {}
+pub export fn LCD_power_on() callconv(.c) void {}
+pub export fn LCD_power_off(clear: c_int) callconv(.c) void {
+    _ = clear;
+}
+pub export fn draw_power_off_image(allow_errors: c_int) callconv(.c) void {
+    _ = allow_errors;
+}
+pub export fn lcd_set_buf_cleared(val: c_int) callconv(.c) void {
+    _ = val;
+}
+pub export fn lcd_get_buf_cleared() callconv(.c) c_int {
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// keys.c -- the headless testSuite has no keyboard: the key buffer stays empty,
+// and a sleep, a delay and a wait for a key release return at once.
+// ---------------------------------------------------------------------------
+extern fn g_get_monotonic_time() i64;
+
+pub export var calc_state: u32 = 0;
+
+pub export fn key_empty() callconv(.c) c_int {
+    return 1;
+}
+pub export fn key_push(k1: c_int) callconv(.c) c_int {
+    _ = k1;
+    return 0;
+}
+pub export fn key_tail() callconv(.c) c_int {
+    return -1;
+}
+pub export fn key_pop() callconv(.c) c_int {
+    return -1;
+}
+pub export fn key_pop_all() callconv(.c) void {}
+pub export fn wait_for_key_release(tout: c_int) callconv(.c) void {
+    _ = tout;
+}
+pub export fn sys_sleep() callconv(.c) void {}
+pub export fn sys_delay(ms_delay: u32) callconv(.c) void {
+    _ = ms_delay;
+}
+pub export fn sys_current_ms() callconv(.c) u32 {
+    // The conversion to uint32_t keeps the low 32 bits of the millisecond count.
+    return @truncate(@as(u64, @bitCast(@divTrunc(g_get_monotonic_time(), 1000))));
+}
+pub export fn sys_timer_start(timer_ix: c_int, ms_value: u32) callconv(.c) void {
+    _ = .{ timer_ix, ms_value };
+}
+pub export fn sys_timer_disable(timer_ix: c_int) callconv(.c) void {
+    _ = timer_ix;
+}
+pub export fn reset_auto_off() callconv(.c) void {}
+pub export fn get_vbat() callconv(.c) c_int {
+    return 3100;
+}
+pub export fn rtc_wakeup_delay() callconv(.c) void {}
+pub export fn keyPopForMainLoop() callconv(.c) c_int {
+    return -1;
+}
+pub export fn keyIsHostEvent(key: c_int) callconv(.c) bool {
+    _ = key;
+    return false;
+}
+pub export fn keyDispatchHostEvent(key: c_int) callconv(.c) void {
+    _ = key;
+}
+pub export fn keyPushKey(data: [*c]const u8, press: bool, button: u8) callconv(.c) void {
+    _ = .{ data, press, button };
+}
+pub export fn keyPushClick(data: [*c]const u8, button: u8) callconv(.c) void {
+    _ = .{ data, button };
+}
+pub export fn keyPushPcEvent(event: ?*const anyopaque, press: bool) callconv(.c) void {
+    _ = .{ event, press };
+}
+pub export fn keyDispatchNow() callconv(.c) void {}
 
 // ---------------------------------------------------------------------------
 // print_ir.c — no infrared printer in the testSuite; the bytes the printer
@@ -208,6 +298,7 @@ const ioPathAutoSave: c_int = 1;
 const ioPathPgmFile: c_int = 2;
 const ioPathTestPgms: c_int = 3;
 const ioPathBackup: c_int = 4;
+const ioPathRegDump: c_int = 5;
 // State-file paths (SAVEST / LOADST), used by the serialize-state coverage suite
 // to round-trip the whole calculator state. io.h: SaveStateFile=6, LoadStateFile=7.
 const ioPathSaveStateFile: c_int = 6;
@@ -238,33 +329,31 @@ var _ioFileHandle: ?*FILE = null;
 // _ioFileNameOverride: the graph coverage suite's covBmpName() sprintf's the next
 // SNAP capture's bitmap path here; the screen SNAP writer consumes and clears it.
 // Storage-only in the headless HAL, matching io.c's definition (the SNAP path in
-// screen reads it). The array is unsized in io.h, so any adequate size links.
-pub export var _ioFileNameOverride: [1024]u8 = @splat(0);
+// screen reads it). io.c defines it C47_PATH_MAX wide, which screen.c and the
+// backup tests fill to.
+pub export var _ioFileNameOverride: [@import("abi").C47_PATH_MAX]u8 = @splat(0);
 
-// The testSuite is the C47 model (-DCALCMODEL=USER_C47), so the backup file is
-// "backup.cfg". Returns null for an unknown path (C returned `false`/NULL).
+// The suite runs in the imported tree, so every writable path gets a Test name to
+// keep it clear of the simulator's live files (backup.cfg, c47.sav, ...); the
+// corpus writes some of these files by hand and loads them. The testSuite is the
+// C47 model (-DCALCMODEL=USER_C47), so the backup file is "backupTest.cfg".
+// Returns null for an unknown path (C returned `false`/NULL).
 fn ioFileNameFromFilePath(path: c_int) ?[*:0]const u8 {
     return switch (path) {
-        ioPathManualSave => "c47.sav",
-        ioPathAutoSave => "c47auto.sav",
-        // Whole-state save/load round-trip to one headless file.
-        ioPathSaveStateFile, ioPathLoadStateFile => "c47state.bin",
-        ioPathPgmFile => "c47.dat",
-        ioPathTestPgms => "res/testPgms/testPgms.bin",
-        ioPathBackup => "backup.cfg",
-        // Register data-file (DATA_FILE) import/export. Both map to one headless
-        // file so the save/load parity harness can round-trip; the real HAL would
-        // resolve these to a user-chosen path via a file dialog.
-        ioPathRegImport, ioPathRegExport => "c47.regs",
-        // Program write/export to a headless file so the save/restore coverage
-        // suite can round-trip (the real HAL resolves these via a file dialog).
-        ioPathSaveProgram => "c47program.bin",
-        ioPathExportRTFProgram => "c47program.rtf",
-        ioPathSaveAllPrograms => "c47programs.bin",
-        ioPathExportRTFAllPrograms => "c47programs.rtf",
-        // Headless .p47 runner sets z47_pgm_run_file; otherwise the coverage
-        // suites' covWriteAndLoadPgm writes c47programTest.bin and loads it back.
+        ioPathManualSave => "c47Test.sav",
+        ioPathAutoSave => "c47autoTest.sav",
+        ioPathPgmFile => "c47Test.dat",
+        ioPathTestPgms => "res/testPgms/testPgms.bin", // read-only fixture
+        ioPathBackup => "backupTest.cfg",
+        ioPathRegDump => "c47regdumpTest.txt",
+        ioPathSaveStateFile, ioPathLoadStateFile => "c47stateTest.bin",
+        ioPathSaveProgram => "c47programTest.bin",
+        ioPathExportRTFProgram => "c47programTest.rtf",
+        // The headless .p47 runner sets z47_pgm_run_file.
         ioPathLoadProgram => z47_pgm_run_file orelse "c47programTest.bin",
+        ioPathSaveAllPrograms => "c47programsTest.bin",
+        ioPathExportRTFAllPrograms => "c47programsTest.rtf",
+        ioPathRegImport, ioPathRegExport => "c47regsTest.txt",
         else => null,
     };
 }

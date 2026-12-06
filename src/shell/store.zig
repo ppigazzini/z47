@@ -196,6 +196,7 @@ extern var LongPressM: u8;
 extern var LongPressF: u8;
 extern var lastDenominator: u32;
 extern var significantDigits: u8;
+extern var xSignificantDigits: u16;
 extern var pcg32_global: pcg32_random_t;
 extern var exponentLimit: i16;
 extern var exponentHideLimit: i16;
@@ -671,7 +672,6 @@ pub export fn fnStoreMax(regist_arg: u16) callconv(.c) void {
 // ===========================================================================
 pub export fn fnStoreConfig(regist: u16) callconv(.c) void {
     // Defaults to use when settings are removed (matches the C local values).
-    const compatibility_int1: i16 = 0;
     const compatibility_byte00: bool = false;
     const compatibility_byte1: u8 = 0;
     const compatibility_byte7: bool = false;
@@ -710,6 +710,9 @@ pub export fn fnStoreConfig(regist: u16) callconv(.c) void {
         return;
     }
     const configToStore = regConfig(@intCast(regist));
+    // The field writes below skip the descriptor's alignment padding and its
+    // reserved tail, and a state file saves the register as all of its bytes.
+    @memset(std.mem.asBytes(configToStore), 0);
 
     configToStore.shortIntegerMode = shortIntegerMode;
     configToStore.shortIntegerWordSize = shortIntegerWordSize;
@@ -739,7 +742,7 @@ pub export fn fnStoreConfig(regist: u16) callconv(.c) void {
     configToStore.compatibility_byte21 = compatibility_byte21;
     configToStore.compatibility_byte30 = compatibility_byte30;
     configToStore.compatibility_byte00 = compatibility_byte00; // added
-    configToStore.compatibility_int1 = compatibility_int1; // added
+    configToStore.xSignificantDigits = xSignificantDigits;
     configToStore.Input_Default = Input_Default;
     configToStore.dispBase = dispBase != 0;
     configToStore.compatibility_byte31 = compatibility_byte31;

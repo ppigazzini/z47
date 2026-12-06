@@ -248,13 +248,13 @@ pub fn implementation(comptime runtime: type) type {
                             runtime.refreshScreen(112);
                             runtime.screenUpdatingMode &= ~runtime.SCRUPD_ONE_TIME_FLAGS;
                             return;
-                        } else if ((runtime.tam.mode != 0 or runtime.getItemFunc(item) != runtime.addItemToBufferPtr()) and runtime.calcMode == runtime.CM_PEM and runtime.catalog == 0 and (runtime.tam.mode == runtime.TM_FLAGR or runtime.tam.mode == runtime.TM_FLAGW) and !(runtime.tam.mode != 0 and runtime.tam.function == runtime.ITM_DELP)) {
+                        } else if ((runtime.tam.mode != 0 or runtime.getItemFunc(item) != runtime.addItemToBufferPtr()) and runtime.calcMode == runtime.CM_PEM and runtime.catalog == 0 and (runtime.tam.mode == runtime.TM_FLAGR or runtime.tam.mode == runtime.TM_FLAGW)) {
                             if ((runtime.tam.mode == runtime.TM_FLAGR or runtime.tam.mode == runtime.TM_FLAGW) and (item != runtime.ITM_INDIRECTION) and !runtime.tam.indirect) {
                                 runtime.tam.value = @intCast(runtime.indexOfItemsParam(item) & 0xff);
                                 runtime.addStepInProgram(runtime.tamOperation());
                                 runtime.leaveTamModeIfEnabled();
                             }
-                        } else if ((runtime.tam.mode != 0 or runtime.getItemFunc(item) != runtime.addItemToBufferPtr()) and runtime.calcMode == runtime.CM_PEM and runtime.catalog != 0 and runtime.catalog != runtime.CATALOG_MVAR and !(runtime.tam.mode != 0 and runtime.tam.function == runtime.ITM_DELP)) {
+                        } else if ((runtime.tam.mode != 0 or runtime.getItemFunc(item) != runtime.addItemToBufferPtr()) and runtime.calcMode == runtime.CM_PEM and runtime.catalog != 0 and runtime.catalog != runtime.CATALOG_MVAR) {
                             runtime.fnKeyInCatalog = true;
                             if (runtime.itemFuncEquals(item, &runtime.fnGetSystemFlag) and (runtime.tam.mode == runtime.TM_FLAGR or runtime.tam.mode == runtime.TM_FLAGW) and !runtime.tam.indirect) {
                                 runtime.tam.value = @intCast(runtime.indexOfItemsParam(item) & 0xff);
@@ -1074,11 +1074,7 @@ pub fn implementation(comptime runtime: type) type {
                     runtime.nextChar = runtime.NC_NORMAL;
                 }
                 runtime.keyActionProcessed = true;
-            } else if (item >= 0 and runtime.itemFuncIsAddItemToBuffer(item)) {
-                // C reads indexOfItems[item] unguarded; negative menu items reach
-                // here (processKeyAction's tam.alpha path forwards item < 0), so the
-                // index is guarded to avoid the panic. The OOB read in C effectively
-                // never matches addItemToBuffer, so item < 0 -> no action, as here.
+            } else if (item > 0 and runtime.itemFuncIsAddItemToBuffer(item)) {
                 runtime.addItemToBuffer(@bitCast(item));
                 runtime.keyActionProcessed = true;
             }
@@ -1415,14 +1411,10 @@ pub fn implementation(comptime runtime: type) type {
                                     runtime.keyActionProcessed = true;
                                 }
                             } else {
-                                if (comptime runtime.is_dmcp_build) {
-                                    runtime.wait_for_key_release(0);
-                                    _ = runtime.key_pop();
-                                }
+                                runtime.wait_for_key_release(0);
+                                _ = runtime.key_pop();
                                 runtime.addItemToBuffer(@bitCast(item));
-                                if (comptime runtime.is_dmcp_build) {
-                                    _ = runtime.key_push(0);
-                                }
+                                _ = runtime.key_push(0);
                                 runtime.keyActionProcessed = true;
                             }
                         } else if (item == runtime.ITM_SNAP) {
@@ -1458,11 +1450,7 @@ pub fn implementation(comptime runtime: type) type {
                                         runtime.showStep();
                                         runtime.keyActionProcessed = true;
                                         runtime.showFunctionNameItem = 0;
-                                        if (comptime runtime.is_dmcp_build) {
-                                            runtime.lcd_refresh();
-                                        } else {
-                                            _ = runtime.refreshLcd(null);
-                                        }
+                                        runtime.lcd_refresh();
                                     }
                                 },
 
@@ -2773,14 +2761,7 @@ pub fn implementation(comptime runtime: type) type {
                             runtime.closeAim();
                         }
                         runtime.fnBst(runtime.NOPARAM);
-                        // The firmware lane blits the framebuffer; refreshLcd is
-                        // C47's own full refresh, which also blinks the cursor and
-                        // steps the function-name counter.
-                        if (comptime runtime.is_dmcp_build) {
-                            runtime.lcd_refresh();
-                        } else {
-                            _ = runtime.refreshLcd(null);
-                        }
+                        runtime.lcd_refresh();
                     }
                     if (runtime.currentMenu() == -runtime.MNU_PLOT_ASSESS) {
                         _ = runtime.strcpy(&runtime.plotStatMx[0], "STATS");
@@ -2949,14 +2930,7 @@ pub fn implementation(comptime runtime: type) type {
                             runtime.closeAim();
                         }
                         runtime.fnSst(runtime.NOPARAM);
-                        // The firmware lane blits the framebuffer; refreshLcd is
-                        // C47's own full refresh, which also blinks the cursor and
-                        // steps the function-name counter.
-                        if (comptime runtime.is_dmcp_build) {
-                            runtime.lcd_refresh();
-                        } else {
-                            _ = runtime.refreshLcd(null);
-                        }
+                        runtime.lcd_refresh();
                     }
                     if (runtime.currentMenu() == -runtime.MNU_PLOT_ASSESS) {
                         _ = runtime.strcpy(&runtime.plotStatMx[0], "STATS");

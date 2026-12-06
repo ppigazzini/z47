@@ -11,10 +11,10 @@
 // Transcription is verbatim (the three exported entry points drop their C-ABI
 // qualifiers to become the plain pub fns the wrappers call).
 
-const abi = @import("abi");
 const owner = @import("wp34s.zig");
 const runtime = @import("../command_wrappers/runtime.zig");
-// The abort below is !PC_BUILD only; the host runs the loop to completion.
+// The 1071 digit Taylor polls the exit key on firmware only (!PC_BUILD); the host
+// runs that loop to completion.
 const is_dmcp_build = @import("builtin").target.os.tag == .freestanding;
 const BigReal = owner.BigReal;
 const ERROR_SOLVER_ABORT = owner.ERROR_SOLVER_ABORT;
@@ -81,6 +81,11 @@ const realSetNegativeSign = owner.realSetNegativeSign;
 const realSetOne = owner.realSetOne;
 const realSetPositiveSign = owner.realSetPositiveSign;
 const realSubtract = owner.realSubtract;
+const realSquareRoot = owner.realSquareRoot;
+const realSetZero = owner.realSetZero;
+const realIsSpecial = owner.realIsSpecial;
+const uInt32ToReal = owner.uInt32ToReal;
+const xfn = @import("xfn.zig");
 const realDivideRemainder = owner.realDivideRemainder;
 const radianReduction2Pi = owner.radianReduction2Pi;
 const mallocBigReal = owner.mallocBigReal;
@@ -254,11 +259,21 @@ fn doWP34S_SinCosTanTaylor(
 
     // sin(90-x) = cos(x), cos(90-x) = sin(x)
     if (angularMode != amRadian and math_comparison_reals.realCompareEqual(angle, angle45)) { // angle == 45
-        if (sinOut) |s| {
-            realCopy(const39_root2on2(), s);
-        }
-        if (cosOut) |c| {
-            realCopy(const39_root2on2(), c);
+        if (savedContextDigits <= 39) {
+            if (sinOut) |s| {
+                realCopy(const39_root2on2(), s);
+            }
+            if (cosOut) |c| {
+                realCopy(const39_root2on2(), c);
+            }
+        } else {
+            realSquareRoot(const_1on2(), angle, realContext);
+            if (sinOut) |s| {
+                realCopy(angle, s);
+            }
+            if (cosOut) |c| {
+                realCopy(angle, c);
+            }
         }
         if (tanOut) |t| {
             realSetOne(t);
@@ -423,18 +438,14 @@ fn doTaylorIterations(
         }
 
         if (owner.explicitTaylorIterVisibilitySelection and checkHalfSec()) {
-            var ss: [100]u8 = undefined;
-            abi.fmtBufZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ i, TaylorIterationMax, -@as(i16, @truncate(tExp)) });
-            ss[40] = 0; // hard limit to what the screen shows
-            _ = progressHalfSecUpdate_Integer(halfSec_timed, ss[0..40 :0].ptr, epsilonDigits, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            var ss: [41]u8 = undefined; // hard limit to what the screen shows
+            const text = runtime.bufPrintZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ i, TaylorIterationMax, -@as(i16, @truncate(tExp)) }) catch unreachable;
+            _ = progressHalfSecUpdate_Integer(halfSec_timed, text.ptr, epsilonDigits, halfSec_clearZ, halfSec_clearT, halfSec_disp);
         }
-        // Firmware only: the host build runs the Taylor loop to completion.
-        if (comptime is_dmcp_build) {
-            if (exitKeyWaiting()) {
-                _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", i, halfSec_clearZ, halfSec_clearT, halfSec_disp);
-                displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
-                break;
-            }
+        if (exitKeyWaiting()) {
+            _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", i, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
+            break;
         }
     }
 
@@ -581,20 +592,26 @@ pub fn C47_WP34S_Cvt2RadSinCosTan(an: *const real_t, angularMode: angularMode_t,
 // `if (!option) return` head is a comptime-known branch, so with the option off
 // the whole 1071-digit body is unreachable and dropped, which is what upstream's
 // `#if defined(OPTION_XFN_1000)` around this function achieves.
+// The context digits select this 1071 engine at the shared dispatch, so they are
+// kept at 1071 and the working width is taken from xfnWorkingDigits(), the XSDIGS
+// setting. Only XFN produces a 1071 digit context: a non-XFN sin, cos or tan
+// arrives at 75 digits or fewer and takes the 75 digit Taylor, so the XSDIGS
+// width narrows XFN alone. The long integer angle reduction is a WP34S_Mod
+// elsewhere, not this Taylor.
 fn C47_WP34S_SinCosTanTaylor_temp1071(a: *const real_t, swap: bool, sinOut: ?*real_t, cosOut: ?*real_t, tanOut: ?*real_t, realContext: *realContext_t) void {
     if (comptime !runtime.option_xfn_1000) return;
-    // The eight working reals come from the heap, not the frame: eight 1071-digit
-    // decNumbers at 724 bytes is 5792 of this function's 5832-byte frame on an arm
-    // build with OPTION_XFN_1000 forced on. That frame is the stack reason XFN 1000
-    // is kept off the DM42.
-    const angle_p = owner.mallocBigReal(1071);
-    const a2_p = owner.mallocBigReal(1071);
-    const t_p = owner.mallocBigReal(1071);
-    const j_p = owner.mallocBigReal(1071);
-    const z_p = owner.mallocBigReal(1071);
-    const sin_p = owner.mallocBigReal(1071);
-    const cos_p = owner.mallocBigReal(1071);
-    const epsilon_p = owner.mallocBigReal(1071);
+    // The eight working reals come from the heap, not the frame: eight 1089-digit
+    // decNumbers at 736 bytes each would be nearly all of this function's frame on
+    // an arm build with OPTION_XFN_1000 forced on, and that frame is the stack
+    // reason XFN 1000 is kept off the DM42.
+    const angle_p = owner.mallocBigReal(1089);
+    const a2_p = owner.mallocBigReal(1089);
+    const t_p = owner.mallocBigReal(1089);
+    const j_p = owner.mallocBigReal(1089);
+    const z_p = owner.mallocBigReal(1089);
+    const sin_p = owner.mallocBigReal(1089);
+    const cos_p = owner.mallocBigReal(1089);
+    const epsilon_p = owner.mallocBigReal(1089);
     defer {
         owner.freeBigReal(angle_p);
         owner.freeBigReal(a2_p);
@@ -621,7 +638,105 @@ fn C47_WP34S_SinCosTanTaylor_temp1071(a: *const real_t, swap: bool, sinOut: ?*re
     const cos = cos_p.?;
     const epsilonOrCompare = epsilon_p.?;
 
-    doTaylorIterations(a, angle, a2, t, j, z, sin, cos, sinOut, cosOut, epsilonOrCompare, true, 1040, realContext);
+    const workDigits: i32 = xfn.xfnWorkingDigits() + 15; // XFN-only wide Taylor at the XSDIGS working width plus 15 guard digits; default 1034 keeps the 1086 of 1071
+    var workCtx: realContext_t = rampedContext(realContext, workDigits);
+    var termCtx: realContext_t = workCtx;
+    var halvings: i32 = 0;
+
+    realCopy(a, angle);
+    if (!realIsZero(angle) and !realIsSpecial(angle) and realGetExponent(angle) >= -3) {
+        halvings = 10;
+        uInt32ToReal(9765625, z); // 2^-10 = 9765625 * 10^-10
+        z.exponent += -10;
+        realMultiply(angle, z, angle, &workCtx);
+    }
+
+    const needSin = (sinOut != null) or (tanOut != null) or (halvings > 0);
+    const needCos = (cosOut != null) or (tanOut != null) or (halvings > 0);
+
+    if (realIsZero(angle)) {
+        realSetZero(sin);
+        realSetOne(cos);
+    } else {
+        realMultiply(angle, angle, a2, &workCtx);
+        realChangeSign(a2);
+        realSetOne(t);
+        realSetOne(sin);
+        realSetOne(cos);
+        var endSin = !needSin;
+        var endCos = !needCos;
+
+        var m: u32 = 1;
+        while (!(endSin and endCos) and m < @as(u32, @intCast(TaylorIterationMax))) : (m += 1) {
+            const curExp: i32 = if (realIsZero(t)) -workDigits else realGetExponent(t);
+            var td: i32 = workDigits + curExp + 8;
+            if (td < 12) {
+                td = 12;
+            } else if (td > workDigits) {
+                td = workDigits;
+            }
+            termCtx.digits = td;
+
+            const cosDiv: u32 = (2 * m - 1) * (2 * m);
+            uInt32ToReal(cosDiv, j);
+            realMultiply(t, a2, t, &termCtx);
+            realDivide(t, j, t, &termCtx);
+            const tExp: i32 = if (realIsZero(t)) -(workDigits + 4) else realGetExponent(t);
+
+            if (!endCos) {
+                if (tExp < -workDigits - 1) {
+                    endCos = true;
+                } else {
+                    realAdd(cos, t, cos, &workCtx);
+                }
+            }
+
+            if (!endSin) {
+                uInt32ToReal(2 * m + 1, j);
+                realDivide(t, j, z, &termCtx);
+                const zExp: i32 = if (realIsZero(z)) -(workDigits + 4) else realGetExponent(z);
+                if (zExp < -workDigits - 1) {
+                    endSin = true;
+                } else {
+                    realAdd(sin, z, sin, &workCtx);
+                }
+            }
+
+            if (owner.explicitTaylorIterVisibilitySelection and checkHalfSec()) {
+                var ss: [41]u8 = undefined; // hard limit to what the screen shows
+                const text = runtime.bufPrintZ(&ss, "Taylor Iter: {d}/{d}; Dig: {d}/", .{ m, TaylorIterationMax, -tExp }) catch unreachable;
+                _ = progressHalfSecUpdate_Integer(halfSec_timed, text.ptr, 1040, halfSec_clearZ, halfSec_clearT, halfSec_disp);
+            }
+            // Firmware only: the host build runs the Taylor loop to completion.
+            if (comptime is_dmcp_build) {
+                if (exitKeyWaiting()) {
+                    _ = progressHalfSecUpdate_Integer(halfSec_force + 1, "Interrupted Iter:", @intCast(m), halfSec_clearZ, halfSec_clearT, halfSec_disp);
+                    displayCalcErrorMessage(ERROR_SOLVER_ABORT, REGISTER_T);
+                    break;
+                }
+            }
+        }
+
+        if (needSin) {
+            realMultiply(sin, angle, sin, &workCtx);
+        }
+        var k: i32 = 0;
+        while (k < halvings) : (k += 1) {
+            realMultiply(sin, cos, z, &workCtx);
+            realAdd(z, z, z, &workCtx);
+            realMultiply(cos, cos, epsilonOrCompare, &workCtx);
+            realMultiply(sin, sin, t, &workCtx);
+            realSubtract(epsilonOrCompare, t, cos, &workCtx);
+            realCopy(z, sin);
+        }
+        if (realIsZero(cos)) {
+            realSetPositiveSign(cos);
+        }
+        if (realIsZero(sin)) {
+            realSetPositiveSign(sin);
+        }
+        owner.explicitTaylorIterVisibilitySelection = false;
+    }
 
     if (sinOut) |s| {
         realPlus(sin, s, realContext);
@@ -640,6 +755,15 @@ fn C47_WP34S_SinCosTanTaylor_temp1071(a: *const real_t, swap: bool, sinOut: ?*re
             }
         }
     }
+}
+
+// realType.h rampedContext: a copy of the base context at the given digits, with
+// its status cleared.
+fn rampedContext(base: *const realContext_t, digits: i32) realContext_t {
+    var c: realContext_t = base.*;
+    c.digits = digits;
+    c.status = 0;
+    return c;
 }
 
 // ===========================================================================

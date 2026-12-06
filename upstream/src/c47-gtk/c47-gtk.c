@@ -6,6 +6,7 @@
  ***********************************************/
 
 #include "c47.h"
+#include "c47-gtk.h"
 #include "version.h"
 
 #if defined(PC_BUILD)
@@ -55,6 +56,44 @@
   #ifdef _WIN32
     static bool consoleAttached = false;
   #endif
+
+  static gboolean quitGtk(gpointer unusedData) {
+    gtk_main_quit();
+    return G_SOURCE_REMOVE;
+  }
+
+
+  // The calculator thread of an interactive run: the main loop runs until the calculator switches off, and the state is saved then.
+  static gpointer calcThreadMain(gpointer unusedData) {
+    if(getSystemFlag(FLAG_AUTXEQ)) {
+      clearSystemFlag(FLAG_AUTXEQ);
+      if(programRunStop != PGM_RUNNING) {
+        screenUpdatingMode = SCRUPD_AUTO;
+        runFunction(ITM_RS);
+      }
+      refreshScreen(191);
+    }
+
+    mainLoop();
+    saveCalc();
+    g_idle_add(quitGtk, NULL);
+    return NULL;
+  }
+
+
+  #if defined(HAVE_T47_DSL)
+    static int scriptReturn = 0;
+
+    // The calculator thread of a script run with the window: the script presses the keys, and GTK keeps the window up to date meanwhile.
+    static gpointer scriptThreadMain(gpointer unusedData) {
+      initDSL();
+      scriptReturn = (scriptCommand != NULL ? executeCommand(scriptCommand) : executeScript(scriptFile));
+      cleanupDSL();
+      g_idle_add(quitGtk, NULL);
+      return NULL;
+    }
+  #endif // HAVE_T47_DSL
+
 
   void readyToExit(void) {
     #ifdef _WIN32
@@ -216,6 +255,10 @@
         swapCtrlCode = true;
         printf("Activated: %s\n", argv[arg]);
       }
+      if(strcmp(argv[arg], "--ff") == 0) {
+        forceFf = true;
+        printf("Activated: %s\n", argv[arg]);
+      }
       if(strcmp(argv[arg], "--writeexportall") == 0) {
         printf("Activated: %s\n", argv[arg]);
         writeExportAll = true;
@@ -354,6 +397,7 @@
         printf("%s47 --hp35                : Setting profile: HP-35 tribute\n\n", cc);
         printf("%s47 --deadkeys            : typewriter style dead keys\n", cc);
         printf("%s47 --swapctrlcode        : ctrl fix for Swiss keyboards\n", cc);
+        printf("%s47 --ff                  : PC shift key double-press reaches g, as the single f/g key does\n", cc);
         printf("%s47 --testPgms            : load the test programs testPgms.bin if present; reset calculator with testPgms and create new backup.cfg when exit\n", cc);
         printf("%s47 --testData            : load the test data in Reg 10 to Reg 38\n", cc);
         printf("%s47 --help                : list all SIM switches\n", cc);
@@ -550,29 +594,25 @@
       return 0;
     }
 
-    // Run --exec command if given, before any script handling.
-    if(scriptCommand != NULL) {
-      #if defined(HAVE_T47_DSL)
-        initDSL();
-        int ret = executeCommand(scriptCommand);
-        cleanupDSL();
-      #else
-        printf("This build has no T47 DSL: dep/jimtcl was missing when the build was configured.\n");
-        int ret = 1;
-      #endif
-      readyToExit();
-      return ret;
-    }
-    // Run scripts only after normal post-restore normalization.
-    if(headlessMode || scriptFile != NULL) {
+    // Run --exec command if given, before any script handling. Run scripts only after normal post-restore normalization.
+    if(scriptCommand != NULL || headlessMode || scriptFile != NULL) {
       // In headless mode with no script specified, use stdin.
-      if(scriptFile == NULL) {
+      if(scriptCommand == NULL && scriptFile == NULL) {
         scriptFile = "-";
       }
       #if defined(HAVE_T47_DSL)
-        initDSL();
-        int ret = executeScript(scriptFile);
-        cleanupDSL();
+        int ret;
+        if(headlessMode) {
+          initDSL();
+          ret = (scriptCommand != NULL ? executeCommand(scriptCommand) : executeScript(scriptFile));
+          cleanupDSL();
+        }
+        else {
+          guiStartCalcThread(scriptThreadMain, NULL);
+          gtk_main();
+          guiJoinCalcThread();
+          ret = scriptReturn;
+        }
       #else
         printf("This build has no T47 DSL: dep/jimtcl was missing when the build was configured.\n");
         int ret = 1;
@@ -582,31 +622,10 @@
     }
     refreshScreen(190);
 
-    gdk_threads_add_timeout(SCREEN_REFRESH_PERIOD, refreshLcd, NULL); // refreshLcd is called every SCREEN_REFRESH_PERIOD ms
-    fnTimerReset();                                                    //dr timeouts for kb handling
-    fnTimerConfig(TO_FG_LONG, refreshFn, TO_FG_LONG);
-    fnTimerConfig(TO_CL_LONG, refreshFn, TO_CL_LONG);
-    fnTimerConfig(TO_FG_TIMR, refreshFn, TO_FG_TIMR);
-    fnTimerConfig(TO_FN_LONG, refreshFn, TO_FN_LONG);
-    fnTimerConfig(TO_FN_EXEC, execFnTimeout, 0);
-    fnTimerConfig(TO_3S_CTFF, shiftCutoff, TO_3S_CTFF);
-    fnTimerConfig(TO_CL_DROP, fnTimerDummy1, TO_CL_DROP);
-    //fnTimerConfig(TO_AUTO_REPEAT, execAutoRepeat, 0);                 //dr no autorepeat for emulator
-    fnTimerConfig(TO_TIMER_APP, execTimerApp, 0);
-    fnTimerConfig(TO_ASM_ACTIVE, refreshFn, TO_ASM_ACTIVE);
-    //fnTimerConfig(TO_KB_ACTV, fnTimerEndOfActivity, TO_KB_ACTV);      //dr no keyboard scan boost for emulator
-    gdk_threads_add_timeout(5, refreshTimer, NULL);                     //dr refreshTimer is called every 5 ms    //^^
-
-    if(getSystemFlag(FLAG_AUTXEQ)) {
-      clearSystemFlag(FLAG_AUTXEQ);
-      if(programRunStop != PGM_RUNNING) {
-        screenUpdatingMode = SCRUPD_AUTO;
-        runFunction(ITM_RS);
-      }
-      refreshScreen(191);
-    }
-
+    keyFromGui(true);
+    guiStartCalcThread(calcThreadMain, NULL);
     gtk_main();
+    guiJoinCalcThread();
 
     readyToExit();
     return 0;

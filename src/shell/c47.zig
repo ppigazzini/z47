@@ -45,10 +45,7 @@ const stateFileNameVarLength = 20;
 // defines.h: sim gets 1024 because a scripted capture name may carry a path;
 // hardware keeps 40, sized for DMCP DATA\ names in the RAM it has.
 const FILENAMELEN = if (dmcp_build) 40 else 1024;
-// defines.h C47_PATH_MAX: the host's PATH_MAX/MAX_PATH when one is visible and
-// 1024 otherwise. 1024 is the width _ioFileNameOverride is bound at, and every
-// end of a path copy has to agree, so the fallback is the value used here.
-const C47_PATH_MAX = 1024;
+const C47_PATH_MAX = abi.C47_PATH_MAX;
 const TIMER_APP_STOPPED: u32 = 0xFFFFFFFF;
 const INVALID_VARIABLE: u16 = 2199;
 
@@ -136,6 +133,7 @@ comptime {
         @export(&deadKey, .{ .name = "deadKey", .linkage = .strong });
         @export(&testDeadKeys, .{ .name = "testDeadKeys", .linkage = .strong });
         @export(&swapCtrlCode, .{ .name = "swapCtrlCode", .linkage = .strong });
+        @export(&forceFf, .{ .name = "forceFf", .linkage = .strong });
         @export(&snapKeepShift, .{ .name = "snapKeepShift", .linkage = .strong });
         @export(&lastFolderData, .{ .name = "lastFolderData", .linkage = .strong });
         @export(&lastFolderState, .{ .name = "lastFolderState", .linkage = .strong });
@@ -146,6 +144,8 @@ var forceTamAlpha: bool = false;
 var deadKey: u32 = 0;
 var testDeadKeys: bool_t = false;
 var swapCtrlCode: bool_t = false;
+// --ff: the PC shift key steps none, f, g, none, as the single f/g key does.
+var forceFf: bool_t = false;
 var snapKeepShift: bool_t = false;
 // The folder the file chooser was left in, one per group of disk functions, saved
 // in backup.cfg. Empty means the group has no folder yet, so the chooser opens on
@@ -175,7 +175,6 @@ pub export var graphAccActive: bool_t = false; // graph-eqn precision reduction 
 pub export var graphToRemainOnScreen: bool_t = false; // a graph is the on-screen content and must survive the next halt
 pub export var watchIconEnabled: bool_t = false;
 pub export var printerIconEnabled: bool_t = false;
-pub export var printerIconRefresh: bool_t = false; // true while setPrinterSBI() refreshes the status bar
 pub export var serialIOIconEnabled: bool_t = false;
 pub export var shiftF: bool_t = false;
 pub export var shiftG: bool_t = false;
@@ -469,10 +468,10 @@ pub export var printerColumn: u16 = 0;
 const std = @import("std");
 
 // ===========================================================================
-// DMCP-only block (lines 376-1258 of c47.c are under `#if defined(DMCP_BUILD)`)
-// ---------------------------------------------------------------------------
-// convertKeyCode and program_main, plus the DMCP-only globals backToDMCP /
-// nextTimerRefresh / nextScreenRefresh / wp43KbdLayout, exist only on firmware.
+// The main loop. convertKeyCode and program_main are `#if defined(DMCP_BUILD)`
+// in c47.c; backToDMCP, nextTimerRefresh, nextScreenRefresh, processKeyCode and
+// mainLoop are on every build: program_main hands the firmware to mainLoop, and
+// the simulator runs it in its calculator thread.
 //
 // The frontier object is built per firmware variant, and the r47 targets pass
 // calcmodel = USER_R47 (build/firmware.zig), so upstream's `#if CALCMODEL ==
@@ -481,37 +480,20 @@ const std = @import("std");
 // was built for, while calcModel is a user-selectable keyboard LAYOUT that
 // fnKeysManagement rewrites at runtime. Branching that mapping on calcModel would
 // re-map the hardware the moment a user picked the other family's layout.
-const dmcp = struct {
-    // DMCP-only globals.
-    var backToDMCP: bool_t = false;
-    var nextTimerRefresh: u32 = 0;
-    var nextScreenRefresh: u32 = 0;
-    var wp43KbdLayout: bool_t = false;
+// ===========================================================================
+const rom = @import("dmcp_rom");
 
-    // ---- DMCP SDK constants ----
-    const calc_state_ptr: *volatile u32 = &rom.sdb().calc_state;
+var backToDMCP: bool_t = false;
+var nextTimerRefresh: u32 = 0;
+var nextScreenRefresh: u32 = 0; // timer substitute for refreshLcd(), which does cursor blinking and other stuff
 
-    fn bit(comptime n: u5) u32 {
-        return @as(u32, 1) << n;
-    }
-    const STAT_RUNNING = bit(1);
-    const STAT_SUSPENDED = bit(2);
-    const STAT_OFF = bit(4);
-    const STAT_PGM_END = bit(9);
-    const STAT_CLK_WKUP_ENABLE = bit(10);
-    const STAT_CLK_WKUP_FLAG = bit(12);
-    const STAT_POWER_CHANGE = bit(15);
+comptime {
+    @export(&backToDMCP, .{ .name = "backToDMCP", .linkage = .strong });
+    @export(&nextTimerRefresh, .{ .name = "nextTimerRefresh", .linkage = .strong });
+    @export(&nextScreenRefresh, .{ .name = "nextScreenRefresh", .linkage = .strong });
+}
 
-    fn ST(x: u32) u32 {
-        return calc_state_ptr.* & x;
-    }
-    fn SET_ST(x: u32) void {
-        calc_state_ptr.* |= x;
-    }
-    fn CLR_ST(x: u32) void {
-        calc_state_ptr.* &= ~x;
-    }
-
+const main_loop = struct {
     const SCREEN_REFRESH_PERIOD: u32 = if (dmcp_build) 160 else 100; // defines.h: 160 DMCP / 100 host
     const TIMER_IDX_REFRESH_SLEEP: c_int = 0;
     const TMR_RUNNING: u8 = 2;
@@ -520,9 +502,11 @@ const dmcp = struct {
     const FLAG_AUTXEQ: c_int = 0x801f;
     const ITM_RS: i16 = 1725;
     const SCREENDUMP_v: i16 = 9875;
-    const CONFIRMED_v: u16 = 9877;
     const NOPARAM_v: u16 = 9876;
-    const loadAutoSav: bool_t = true;
+    const CM_PEM_v: u8 = 3;
+    const CM_TIMER_v: u8 = 14;
+    const USER_C47_v: u8 = 46;
+    const USER_R47_v: u8 = 66;
 
     // Timer slot ids (defines.h).
     const TO_FG_LONG: u8 = 0;
@@ -542,19 +526,12 @@ const dmcp = struct {
 
     const BUFFER_SUCCESS: u8 = 1;
 
-    // ---- The DMCP ROM function table ----
-    const rom = @import("dmcp_rom");
-
-    // ---- Runtime C symbols (resolved at firmware link) ----
-    extern fn doFnReset(confirmation: u16, autoSav: bool_t) void;
     extern fn refreshScreen(source: u16) void;
-    extern fn installCoreHostHooks() void;
-    extern fn refreshLcd(unused_data: ?*anyopaque) c_int;
+    extern fn refreshLcd() void;
     extern fn refreshTimer() void;
     extern fn fnTimerReset() void;
     extern fn fnTimerConfig(nr: u8, func: *const fn (u16) callconv(.c) void, param: u16) void;
     extern fn fnTimerStart(nr: u8, param: u16, time: u32) void;
-    extern fn fnTimerStop(nr: u8) void;
     extern fn fnTimerGetStatus(nr: u8) u8;
     extern fn fnTimerDummy1(param: u16) void;
     extern fn fnTimerEndOfActivity(param: u16) void;
@@ -563,8 +540,8 @@ const dmcp = struct {
     extern fn shiftCutoff(unusedButMandatoryParameter: u16) void;
     extern fn execAutoRepeat(key: u16) void;
     extern fn execTimerApp(timerType: u16) void;
-    extern fn btnFnPressed(data: ?*anyopaque) void;
-    extern fn btnFnReleased(data: ?*anyopaque) void;
+    extern fn btnFnPressed(data: [*c]const u8) void;
+    extern fn btnFnReleased(data: [*c]const u8) void;
     extern fn btnPressed(data: [*c]const u8) void;
     extern fn btnReleased(data: [*c]const u8) void;
     extern fn resetShiftState() void;
@@ -580,6 +557,245 @@ const dmcp = struct {
     extern fn keyBuffer_pop() void;
     extern fn emptyKeyBuffer() bool_t;
     extern fn outKeyBuffer(pByte: *u8) u8;
+
+    // The key string processKeyCode hands btnPressed or btnFnPressed, kept for
+    // the release that follows.
+    var charKey: [3]u8 = @splat(0);
+
+    // Processes one key code from the key buffer, as the main loop does: 1 to 37
+    // a key press, 38 to 43 a softkey press, 0 a release, 44 the screen capture
+    // code, KEY_HOST_EVENT_FIRST and up a host event.
+    fn processKeyCode(key_in: c_int) callconv(.c) void {
+        var key = key_in;
+        if (key == 44) { // DISP for special SCREEN DUMP key code.
+            standardScreenDump();
+            rom.wait_for_key_release(0);
+            charKey[0] = 0;
+            charKey[1] = 0;
+            resetShiftState();
+            resetKeytimers();
+            rom.CLR_ST(rom.STAT_KEYUP_WAIT);
+            dmcpResetAutoOff();
+            key = -1;
+
+            keyBuffer_pop();
+            var outKey: u8 = undefined;
+            while (!emptyKeyBuffer()) {
+                _ = outKeyBuffer(&outKey);
+            }
+            lastItem = SCREENDUMP_v;
+        }
+
+        if (38 <= key and key <= 43) { // Function key
+            abi.fmtBufZ(&charKey, "{c}", .{@as(u8, @intCast(key + 11))});
+            btnFnPressed(&charKey);
+        } else if (1 <= key and key <= 37) { // Not a function key
+            abi.fmtBufZ(&charKey, "{d:0>2}", .{@as(u32, @intCast(key - 1))});
+            btnPressed(&charKey);
+        } else if (key == 0 and charKey[1] == 0) {
+            btnFnReleased(&charKey);
+        } else if (key == 0) {
+            btnReleased(&charKey);
+            // Faithful to upstream: this one compares the RUNTIME calcModel
+            // to the raw USER_C47 / USER_R47 enumerators, not to CALCMODEL,
+            // because it is the selected LAYOUT that decides which two key
+            // codes cancel the f shift in PEM.
+            if (calcMode == CM_PEM_v and shiftF != false and ((calcModel == USER_C47_v and ((charKey[0] == '1' and charKey[1] == '7') or (charKey[0] == '2' and charKey[1] == '2'))) or (calcModel == USER_R47_v and ((charKey[0] == '2' and charKey[1] == '2') or (charKey[0] == '2' and charKey[1] == '7'))))) {
+                shiftF = false;
+                refreshScreen(74);
+            }
+        } else if (rom.keyIsHostEvent(key)) {
+            rom.keyDispatchHostEvent(key);
+        }
+
+        if (key >= 0) {
+            rom.lcd_refresh_dma();
+            if (key > 0) {
+                fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, TO_KB_ACTV_MEDIUM); // Key pressed
+            } else if (cursorEnabled == 1) {
+                fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, TO_KB_ACTV_CURSOR);
+            } else {
+                fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, if (skippedStackLines != false) TO_KB_ACTV_MEDIUM / 5 else TO_KB_ACTV_SHORT); // Key released
+            }
+        }
+    }
+
+    // Takes keys from the key buffer and processes them, runs the timers and
+    // refreshes the screen, until backToDMCP is set.
+    fn mainLoop() callconv(.c) void {
+        var key: c_int = undefined;
+        backToDMCP = false;
+
+        rom.lcd_forced_refresh();
+        nextScreenRefresh = rom.sys_current_ms() +% SCREEN_REFRESH_PERIOD;
+
+        fnTimerReset();
+        fnTimerConfig(TO_FG_LONG, refreshFn, TO_FG_LONG);
+        fnTimerConfig(TO_CL_LONG, refreshFn, TO_CL_LONG);
+        fnTimerConfig(TO_FG_TIMR, refreshFn, TO_FG_TIMR);
+        fnTimerConfig(TO_FN_LONG, refreshFn, TO_FN_LONG);
+        fnTimerConfig(TO_FN_EXEC, execFnTimeout, 0);
+        fnTimerConfig(TO_3S_CTFF, shiftCutoff, TO_3S_CTFF);
+        fnTimerConfig(TO_CL_DROP, fnTimerDummy1, TO_CL_DROP);
+        fnTimerConfig(TO_AUTO_REPEAT, execAutoRepeat, 0);
+        fnTimerConfig(TO_TIMER_APP, execTimerApp, 0);
+        fnTimerConfig(TO_ASM_ACTIVE, refreshFn, TO_ASM_ACTIVE);
+        fnTimerConfig(TO_KB_ACTV, fnTimerEndOfActivity, TO_KB_ACTV);
+        nextTimerRefresh = SCREEN_REFRESH_PERIOD;
+
+        rom.SET_ST(rom.STAT_CLK_WKUP_ENABLE); // Enable wakeup each minute (for clock update)
+
+        //** ** ** MAIN LOOP START ** ** **
+        while (backToDMCP == false) {
+            if (rom.ST(rom.STAT_PGM_END) != 0 and rom.ST(rom.STAT_SUSPENDED) != 0) { // Already off and suspended
+                rom.CLR_ST(rom.STAT_RUNNING);
+                rom.sys_sleep();
+            } else if (rom.ST(rom.STAT_PGM_END) == 0 and rom.key_empty() != 0 and emptyKeyBuffer()) { // Just wait if no keys available.
+                rom.CLR_ST(rom.STAT_RUNNING);
+
+                if (nextTimerRefresh == 0) { // no timeout available
+                    rom.sys_sleep();
+                } else { // timeout available
+                    var timeoutTime: u32 = rom.sys_current_ms();
+                    if (nextTimerRefresh > timeoutTime) {
+                        timeoutTime = nextTimerRefresh - timeoutTime;
+                    } else {
+                        timeoutTime = 1;
+                    }
+
+                    if (fnTimerGetStatus(TO_KB_ACTV) == TMR_RUNNING) {
+                        timeoutTime = @min(timeoutTime, 40);
+                    }
+                    if (fnTimerGetStatus(TO_FN_EXEC) == TMR_RUNNING) {
+                        timeoutTime = @min(timeoutTime, 15);
+                    }
+                    if (fnTimerGetStatus(TO_CL_DROP) == TMR_RUNNING or fnTimerGetStatus(TO_FN_LONG) == TMR_RUNNING or fnTimerGetStatus(TO_CL_LONG) == TMR_RUNNING) {
+                        timeoutTime = @min(timeoutTime, 10);
+                    }
+
+                    const sleepTime: u32 = @min(SCREEN_REFRESH_PERIOD, timeoutTime);
+                    rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, @max(sleepTime, 1)); // wake up for screen refresh
+
+                    rom.sys_sleep();
+                    rom.sys_timer_disable(TIMER_IDX_REFRESH_SLEEP);
+                }
+            }
+
+            // =======================
+            // Externally forced LCD repaint
+            if (rom.ST(rom.STAT_CLK_WKUP_FLAG) != 0) {
+                if (rom.ST(rom.STAT_OFF) == 0 and (nextTimerRefresh == 0)) {
+                    _ = updateVbatIntegrated(true);
+                    refreshLcd();
+                    rom.lcd_refresh_wait();
+                }
+                rom.CLR_ST(rom.STAT_CLK_WKUP_FLAG);
+                continue;
+            }
+            if (rom.ST(rom.STAT_POWER_CHANGE) != 0) {
+                showHideUsbLowBattery();
+                refreshLcd();
+                rom.lcd_refresh_wait();
+                if (rom.ST(rom.STAT_OFF) == 0 and (fnTimerGetStatus(TO_KB_ACTV) != TMR_RUNNING)) {
+                    fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, 40);
+                }
+                rom.CLR_ST(rom.STAT_POWER_CHANGE);
+                continue;
+            }
+
+            // Wakeup in off state or going to sleep
+            if (rom.ST(rom.STAT_PGM_END) != 0 or rom.ST(rom.STAT_SUSPENDED) != 0) {
+                if (rom.ST(rom.STAT_SUSPENDED) == 0) {
+                    // Going to off mode
+                    rom.lcd_set_buf_cleared(0); // Mark no buffer change region
+                    rom.draw_power_off_image(1);
+
+                    rom.LCD_power_off(0);
+                    rom.SET_ST(rom.STAT_SUSPENDED);
+                    rom.SET_ST(rom.STAT_OFF);
+                }
+                // Already in OFF -> just continue to sleep above
+                continue;
+            }
+
+            // Well, we are woken-up
+            rom.SET_ST(rom.STAT_RUNNING);
+
+            // Clear suspended state, because now we are definitely reached the active state
+            rom.CLR_ST(rom.STAT_SUSPENDED);
+
+            // Get up from OFF state
+            if (rom.ST(rom.STAT_OFF) != 0) {
+                rom.LCD_power_on();
+                rom.rtc_wakeup_delay(); // Ensure that RTC readings after power off will be OK
+
+                rom.CLR_ST(rom.STAT_OFF);
+
+                if (rom.lcd_get_buf_cleared() == 0) {
+                    rom.lcd_forced_refresh(); // Just redraw from LCD buffer
+                }
+
+                if (getSystemFlag(FLAG_AUTXEQ)) { // Run the program if AUTXEQ is set
+                    clearSystemFlag(@intCast(FLAG_AUTXEQ));
+                    if (programRunStop != PGM_RUNNING_v) {
+                        screenUpdatingMode = SCRUPD_AUTO_v;
+                        runFunction(ITM_RS);
+                    }
+                    refreshScreen(72);
+                }
+            }
+
+            dmcpResetAutoOff();
+
+            var outKey: u8 = undefined;
+            keyBuffer_pop();
+
+            if (outKeyBuffer(&outKey) == BUFFER_SUCCESS) {
+                key = outKey;
+            } else {
+                key = -1;
+            }
+
+            processKeyCode(key);
+
+            var now: u32 = rom.sys_current_ms();
+
+            if (nextTimerRefresh != 0 and nextTimerRefresh <= now) {
+                refreshTimer(); // Executes pending timer jobs
+            }
+            now = rom.sys_current_ms();
+            if (nextScreenRefresh <= now) {
+                nextScreenRefresh +%= SCREEN_REFRESH_PERIOD;
+                if (nextScreenRefresh < now) {
+                    nextScreenRefresh = now +% SCREEN_REFRESH_PERIOD; // we were out longer than expected; just skip ahead.
+                }
+                if ((calcMode != CM_TIMER_v) or (fnTimerGetStatus(TO_TIMER_APP) != TMR_RUNNING)) {
+                    refreshLcd();
+                    if (key >= 0) {
+                        rom.lcd_refresh();
+                    } else {
+                        rom.lcd_refresh_wait();
+                    }
+                }
+            }
+        }
+        fnSaveAuto(NOPARAM_v);
+    }
+};
+
+comptime {
+    @export(&main_loop.processKeyCode, .{ .name = "processKeyCode", .linkage = .strong });
+    @export(&main_loop.mainLoop, .{ .name = "mainLoop", .linkage = .strong });
+}
+
+const dmcp = struct {
+    var wp43KbdLayout: bool_t = false;
+
+    const CONFIRMED_v: u16 = 9877;
+    const loadAutoSav: bool_t = true;
+
+    extern fn doFnReset(confirmation: u16, autoSav: bool_t) void;
+    extern fn installCoreHostHooks() void;
     extern fn allocGmp(sizeInBytes: usize) ?*anyopaque;
     extern fn reallocGmp(p: ?*anyopaque, oldSize: usize, newSize: usize) ?*anyopaque;
     extern fn freeGmp(p: ?*anyopaque, sizeInBytes: usize) void;
@@ -590,11 +806,6 @@ const dmcp = struct {
         free_fn: *const fn (?*anyopaque, usize) callconv(.c) void,
     ) void;
     const mp_set_memory_functions = __gmp_set_memory_functions;
-    extern fn sprintf(buf: [*]u8, fmt: [*:0]const u8, ...) c_int;
-
-    fn min(a: u32, b: u32) u32 {
-        return if (a < b) a else b;
-    }
 
     // Alpha keyboard mapping for DMCP, from the DM41X example, with the R47
     // keycodes. Index 0 is unused; '@' marks a key with no alpha character.
@@ -660,9 +871,6 @@ const dmcp = struct {
     }
 
     pub fn program_main() callconv(.c) void {
-        var key: c_int = 0;
-        var charKey: [3]u8 = undefined;
-
         installCoreHostHooks(); // wire the core->shell host boundary before any core code runs
         c47MemInBlocks = 0;
         gmpMemInBytes = 0;
@@ -688,7 +896,7 @@ const dmcp = struct {
                     lcd_putsAt(rom.sdb().pds_t24, @intCast(row), line);
                 }
                 rom.lcd_refresh();
-                key = -1;
+                var key: c_int = -1;
                 while (key == -1) {
                     rom.sys_sleep();
                     key = rom.key_pop();
@@ -699,226 +907,16 @@ const dmcp = struct {
         doFnReset(CONFIRMED_v, loadAutoSav);
         refreshScreen(71);
 
-        backToDMCP = false;
-
-        rom.lcd_forced_refresh();
-        nextScreenRefresh = rom.sys_current_ms() + SCREEN_REFRESH_PERIOD;
-
-        fnTimerReset();
-        fnTimerConfig(TO_FG_LONG, refreshFn, TO_FG_LONG);
-        fnTimerConfig(TO_CL_LONG, refreshFn, TO_CL_LONG);
-        fnTimerConfig(TO_FG_TIMR, refreshFn, TO_FG_TIMR);
-        fnTimerConfig(TO_FN_LONG, refreshFn, TO_FN_LONG);
-        fnTimerConfig(TO_FN_EXEC, execFnTimeout, 0);
-        fnTimerConfig(TO_3S_CTFF, shiftCutoff, TO_3S_CTFF);
-        fnTimerConfig(TO_CL_DROP, fnTimerDummy1, TO_CL_DROP);
-        fnTimerConfig(TO_AUTO_REPEAT, execAutoRepeat, 0);
-        fnTimerConfig(TO_TIMER_APP, execTimerApp, 0);
-        fnTimerConfig(TO_ASM_ACTIVE, refreshFn, TO_ASM_ACTIVE);
-        fnTimerConfig(TO_KB_ACTV, fnTimerEndOfActivity, TO_KB_ACTV);
-        nextTimerRefresh = SCREEN_REFRESH_PERIOD;
-
-        SET_ST(STAT_CLK_WKUP_ENABLE); // Enable wakeup each minute (for clock update)
-
-        //** ** ** MAIN LOOP START ** ** **
-        while (backToDMCP == false) {
-            if (ST(STAT_PGM_END) != 0 and ST(STAT_SUSPENDED) != 0) { // Already off and suspended
-                CLR_ST(STAT_RUNNING);
-                rom.sys_sleep();
-            } else if (ST(STAT_PGM_END) == 0 and rom.key_empty() != 0 and emptyKeyBuffer()) { // Just wait if no keys available.
-                CLR_ST(STAT_RUNNING);
-
-                if (nextTimerRefresh == 0) { // no timeout available
-                    rom.sys_sleep();
-                } else { // timeout available
-                    var timeoutTime: u32 = rom.sys_current_ms();
-                    if (nextTimerRefresh > timeoutTime) {
-                        timeoutTime = nextTimerRefresh - timeoutTime;
-                    } else {
-                        timeoutTime = 1;
-                    }
-
-                    if (fnTimerGetStatus(TO_KB_ACTV) == TMR_RUNNING) {
-                        timeoutTime = min(timeoutTime, 40);
-                    }
-                    if (fnTimerGetStatus(TO_FN_EXEC) == TMR_RUNNING) {
-                        timeoutTime = min(timeoutTime, 15);
-                    }
-                    if (fnTimerGetStatus(TO_CL_DROP) == TMR_RUNNING or fnTimerGetStatus(TO_FN_LONG) == TMR_RUNNING or fnTimerGetStatus(TO_CL_LONG) == TMR_RUNNING) {
-                        timeoutTime = min(timeoutTime, 10);
-                    }
-
-                    var sleepTime: u32 = SCREEN_REFRESH_PERIOD;
-                    sleepTime = min(sleepTime, timeoutTime);
-                    rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, @max(sleepTime, 1)); // wake up for screen refresh
-
-                    rom.sys_sleep();
-                    rom.sys_timer_disable(TIMER_IDX_REFRESH_SLEEP);
-                }
-            }
-
-            // =======================
-            // Externally forced LCD repaint
-            if (ST(STAT_CLK_WKUP_FLAG) != 0) {
-                if (ST(STAT_OFF) == 0 and (nextTimerRefresh == 0)) {
-                    _ = updateVbatIntegrated(true);
-                    _ = refreshLcd(null);
-                    rom.lcd_refresh_wait();
-                }
-                CLR_ST(STAT_CLK_WKUP_FLAG);
-                continue;
-            }
-            if (ST(STAT_POWER_CHANGE) != 0) {
-                showHideUsbLowBattery();
-                _ = refreshLcd(null);
-                rom.lcd_refresh_wait();
-                if (ST(STAT_OFF) == 0 and (fnTimerGetStatus(TO_KB_ACTV) != TMR_RUNNING)) {
-                    fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, 40);
-                }
-                CLR_ST(STAT_POWER_CHANGE);
-                continue;
-            }
-
-            // Wakeup in off state or going to sleep
-            if (ST(STAT_PGM_END) != 0 or ST(STAT_SUSPENDED) != 0) {
-                if (ST(STAT_SUSPENDED) == 0) {
-                    // Going to off mode
-                    rom.lcd_set_buf_cleared(0); // Mark no buffer change region
-                    rom.draw_power_off_image(1);
-
-                    rom.LCD_power_off(0);
-                    SET_ST(STAT_SUSPENDED);
-                    SET_ST(STAT_OFF);
-                }
-                // Already in OFF -> just continue to sleep above
-                continue;
-            }
-
-            // Well, we are woken-up
-            SET_ST(STAT_RUNNING);
-
-            // Clear suspended state, because now we are definitely reached the active state
-            CLR_ST(STAT_SUSPENDED);
-
-            // Get up from OFF state
-            if (ST(STAT_OFF) != 0) {
-                rom.LCD_power_on();
-                rom.rtc_wakeup_delay(); // Ensure that RTC readings after power off will be OK
-
-                CLR_ST(STAT_OFF);
-
-                if (rom.lcd_get_buf_cleared() == 0) {
-                    rom.lcd_forced_refresh(); // Just redraw from LCD buffer
-                }
-
-                if (getSystemFlag(FLAG_AUTXEQ)) { // Run the program if AUTXEQ is set
-                    clearSystemFlag(@intCast(FLAG_AUTXEQ));
-                    if (programRunStop != PGM_RUNNING_v) {
-                        screenUpdatingMode = SCRUPD_AUTO_v;
-                        runFunction(ITM_RS);
-                    }
-                    refreshScreen(72);
-                }
-            }
-
-            dmcpResetAutoOff();
-
-            var outKey: u8 = undefined;
-            keyBuffer_pop();
-
-            if (outKeyBuffer(&outKey) == BUFFER_SUCCESS) {
-                key = outKey;
-            } else {
-                key = -1;
-            }
-
-            if (key == 44) { // DISP for special SCREEN DUMP key code.
-                standardScreenDump();
-                rom.wait_for_key_release(0);
-                charKey[0] = 0;
-                charKey[1] = 0;
-                resetShiftState();
-                resetKeytimers();
-                CLR_ST(bit(3)); // STAT_KEYUP_WAIT
-                dmcpResetAutoOff();
-                key = -1;
-
-                keyBuffer_pop();
-                var outKey2: u8 = undefined;
-                while (!emptyKeyBuffer()) {
-                    _ = outKeyBuffer(&outKey2);
-                }
-                lastItem = SCREENDUMP_v;
-            }
-
-            if (38 <= key and key <= 43) { // Function key
-                abi.fmtBufZ(&charKey, "{c}", .{@as(u8, @intCast(key + 11))});
-                btnFnPressed(&charKey);
-            } else if (1 <= key and key <= 37) { // Not a function key
-                abi.fmtBufZ(&charKey, "{d:0>2}", .{@as(u32, @intCast(key - 1))});
-                btnPressed(&charKey);
-            } else if (key == 0 and charKey[1] == 0) {
-                btnFnReleased(&charKey);
-            } else if (key == 0) {
-                btnReleased(&charKey);
-                // Faithful to upstream: this one compares the RUNTIME calcModel
-                // to the raw USER_C47 / USER_R47 enumerators, not to CALCMODEL,
-                // because it is the selected LAYOUT that decides which two key
-                // codes cancel the f shift in PEM.
-                if (calcMode == CM_PEM_v and shiftF != false and ((calcModel == USER_C47_v and ((charKey[0] == '1' and charKey[1] == '7') or (charKey[0] == '2' and charKey[1] == '2'))) or (calcModel == USER_R47_v and ((charKey[0] == '2' and charKey[1] == '2') or (charKey[0] == '2' and charKey[1] == '7'))))) {
-                    shiftF = false;
-                    refreshScreen(74);
-                }
-            }
-
-            if (key >= 0) {
-                rom.lcd_refresh_dma();
-                if (key > 0) {
-                    fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, TO_KB_ACTV_MEDIUM); // Key pressed
-                } else if (cursorEnabled == 1) {
-                    fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, TO_KB_ACTV_CURSOR);
-                } else {
-                    fnTimerStart(TO_KB_ACTV, TO_KB_ACTV, if (skippedStackLines != false) TO_KB_ACTV_MEDIUM / 5 else TO_KB_ACTV_SHORT); // Key released
-                }
-            }
-
-            var now: u32 = rom.sys_current_ms();
-
-            if (nextTimerRefresh != 0 and nextTimerRefresh <= now) {
-                refreshTimer(); // Executes pending timer jobs
-            }
-            now = rom.sys_current_ms();
-            if (nextScreenRefresh <= now) {
-                nextScreenRefresh += SCREEN_REFRESH_PERIOD;
-                if (nextScreenRefresh < now) {
-                    nextScreenRefresh = now + SCREEN_REFRESH_PERIOD; // we were out longer than expected; just skip ahead.
-                }
-                if ((calcMode != CM_TIMER_v) or (fnTimerGetStatus(TO_TIMER_APP) != TMR_RUNNING)) {
-                    _ = refreshLcd(null);
-                    if (key >= 0) {
-                        rom.lcd_refresh();
-                    } else {
-                        rom.lcd_refresh_wait();
-                    }
-                }
-            }
-        }
-        fnSaveAuto(NOPARAM_v);
+        main_loop.mainLoop();
     }
 
-    const CM_PEM_v: u8 = 3;
-    const CM_TIMER_v: u8 = 14;
-    const USER_C47_v: u8 = 46;
-    const USER_R47_v: u8 = 66;
+    extern fn refreshScreen(source: u16) void;
 };
 
 comptime {
     if (dmcp_build) {
         @export(&dmcp.convertKeyCode, .{ .name = "convertKeyCode", .linkage = .strong });
         @export(&dmcp.program_main, .{ .name = "program_main", .linkage = .strong });
-        @export(&dmcp.backToDMCP, .{ .name = "backToDMCP", .linkage = .strong });
-        @export(&dmcp.nextTimerRefresh, .{ .name = "nextTimerRefresh", .linkage = .strong });
-        @export(&dmcp.nextScreenRefresh, .{ .name = "nextScreenRefresh", .linkage = .strong });
         @export(&dmcp.wp43KbdLayout, .{ .name = "wp43KbdLayout", .linkage = .strong });
     }
 }

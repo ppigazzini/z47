@@ -60,6 +60,7 @@ extern var labelList: ?[*]align(4) labelList_t;
 extern var programList: ?[*]align(4) programList_t;
 extern var tam: tamState_t;
 pub extern var dynamicMenuItem: i16;
+pub extern var programRunStop: u8;
 extern var numberOfLabels: u16;
 extern var numberOfPrograms: u16;
 extern var currentProgramNumber: u16;
@@ -243,27 +244,19 @@ pub fn tmpStringAppend(text: []const u8) void {
     tmpString[at + n] = 0;
 }
 
-/// Shift tmpString right by `indent` bytes and fill the gap with spaces, using
-/// `scratch` as the intermediate copy exactly as fnPExport uses asciiString.
-pub fn tmpStringIndent(indent: usize, scratch: []u8) void {
-    const len = @min(cStringLength(tmpString), scratch.len - 1);
-    @memcpy(scratch[0..len], tmpString[0..len]);
-    scratch[len] = 0;
-    const n = @min(len, TMP_STR_LENGTH - 1 - indent);
-    @memcpy(tmpString[indent..][0..n], scratch[0..n]);
-    tmpString[indent + n] = 0;
-    var ii: usize = 0;
-    while (ii < indent) : (ii += 1) {
-        tmpString[ii] = ' ';
-    }
-}
-
 pub fn writeTmpString() void {
     ioFileWrite(tmpString, @intCast(cStringLength(tmpString)));
 }
 
-pub fn tmpStringToRTFInPlace(source: [*c]const u8) void {
-    stringToRTF(source, tmpString);
+pub fn writeBytes(bytes: []const u8) void {
+    ioFileWrite(bytes.ptr, @intCast(bytes.len));
+}
+
+/// The RTF of a short glyph string, written into `rtf` and returned as a slice
+/// of it.
+pub fn stringToRTFInto(source: [*:0]const u8, rtf: []u8) []const u8 {
+    stringToRTF(source, rtf.ptr);
+    return rtf[0..std.mem.findScalar(u8, rtf, 0).?];
 }
 
 pub fn decodeStepForExport(step: [*c]u8) void {

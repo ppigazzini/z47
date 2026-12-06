@@ -323,19 +323,6 @@ pub extern fn forceSystemFlag(sf: c_uint, set: c_int) void;
 pub extern fn fnSetFlag(flag: u16) void;
 pub extern fn fnRefreshState() void;
 
-// The integer-check commands push the LCD out before answering, which is a
-// screen refresh, not a state refresh. On the firmware it is a DMCP ROM
-// function-table entry rather than a link symbol.
-const is_dmcp_build = @import("builtin").target.os.tag == .freestanding;
-const rom = @import("dmcp_rom");
-extern fn refreshLcd(unused_data: ?*anyopaque) c_int; // gboolean refreshLcd(gpointer) on the host
-pub fn refreshScreenNow() void {
-    if (comptime is_dmcp_build) {
-        rom.lcd_refresh();
-    } else {
-        _ = refreshLcd(null);
-    }
-}
 pub extern fn setLastintegerBasetoZero() void;
 pub extern fn setRegisterTag(reg: calcRegister_t, tag: u32) void;
 pub extern fn linkToComplexMatrixRegister(reg: calcRegister_t, matrix: *complex34Matrix_t) void;

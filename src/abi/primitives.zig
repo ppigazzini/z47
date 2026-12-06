@@ -133,7 +133,7 @@ pub const DtConfigDescriptor = extern struct {
     compatibility_byte21: bool,
     compatibility_byte30: bool,
     compatibility_byte00: bool,
-    compatibility_int1: i16,
+    xSignificantDigits: u16,
     Input_Default: u8,
     dispBase: bool,
     compatibility_byte31: bool,

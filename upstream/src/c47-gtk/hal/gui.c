@@ -1,71 +1,81 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: Copyright The WP43 and C47 Authors
 
+/**
+ * \file hal/gui.c
+ * The calculator thread and the calls it makes to GTK. GTK runs in the main thread only, so a call from the calculator thread is queued to the main
+ * thread, and the calculator thread waits for it to finish. While it waits it changes no calculator state, so the call may take what it needs from there.
+ */
+
 #include "c47.h"
+#include "c47-gtk.h"
 
-/*
-#if (SIMULATOR_ON_SCREEN_KEYBOARD == 1)
-  void calcModeNormalGui(void) {
-    int key;
+typedef struct {
+  void      (*fn)(void *);
+  void       *data;
+  bool_t      done;
+} guiCall_t;
 
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[1], -999,      -999);
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[2], -999,      -999);
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[0], bezelX[0], bezelY[0]);
-    currentBezel = 0;
+static GThread *calcThread = NULL;
+static GMutex   guiCallMutex;
+static GCond    guiCallCond;
 
-    for(key=0; key<43; key++) {
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[1], -999,                -999);
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[2], -999,                -999);
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[0], calcKeyboard[key].x, calcKeyboard[key].y);
-    }
-    gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[ 10].keyImage[3], -999,                -999);
+
+static gboolean runGuiCall(gpointer callPointer) {
+  guiCall_t *call = callPointer;
+  call->fn(call->data);
+  g_mutex_lock(&guiCallMutex);
+  call->done = true;
+  g_cond_broadcast(&guiCallCond);
+  g_mutex_unlock(&guiCallMutex);
+  return G_SOURCE_REMOVE;
+}
+
+
+void guiStartCalcThread(GThreadFunc threadMain, gpointer data) {
+  calcThread = g_thread_new("calculator", threadMain, data);
+}
+
+
+void guiJoinCalcThread(void) {
+  if(calcThread != NULL) {
+    g_thread_join(calcThread);
+    calcThread = NULL;
   }
+}
 
-  void calcModeAimGui(void) {
-    int key;
 
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[0], -999,      -999);
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[2], -999,      -999);
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[1], bezelX[1], bezelY[1]);
-    currentBezel = 1;
+bool_t guiOnCalcThread(void) {
+  return calcThread != NULL && g_thread_self() == calcThread;
+}
 
-    for(key=0; key<43; key++) {
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[0], -999,                -999);
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[2], -999,                -999);
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[1], calcKeyboard[key].x, calcKeyboard[key].y);
-    }
-    gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[ 10].keyImage[3], -999,                -999);
+
+void guiRunSync(void (*fn)(void *), void *data) {
+  if(!guiOnCalcThread()) {
+    fn(data);
+    return;
   }
-
-  void calcModeTamGui(void) {
-    int key;
-
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[0], -999,      -999);
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[1], -999,      -999);
-    gtk_fixed_move(GTK_FIXED(grid), bezelImage[2], bezelX[2], bezelY[2]);
-    currentBezel = 2;
-
-    for(key=0; key<43; key++) {
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[0], -999,                -999);
-      gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[1], -999,                -999);
-      if(key == 10) {
-        if(tam.mode == TM_LABEL || tam.mode == TM_LBLONLY || (tam.mode == TM_SOLVE && (tam.function != ITM_SOLVE || calcMode != CM_PEM)) || (tam.mode == TM_KEY && tam.keyInputFinished)) {
-          gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[2], -999,                -999);
-          gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[3], calcKeyboard[key].x, calcKeyboard[key].y);
-        }
-        else {
-          gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[2], calcKeyboard[key].x, calcKeyboard[key].y);
-          gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[3], -999,                -999);
-        }
-      }
-      else {
-        gtk_fixed_move(GTK_FIXED(grid), calcKeyboard[key].keyImage[2], calcKeyboard[key].x, calcKeyboard[key].y);
-      }
-    }
+  guiCall_t call = {fn, data, false};
+  g_main_context_invoke(NULL, runGuiCall, &call);
+  g_mutex_lock(&guiCallMutex);
+  while(!call.done) {
+    g_cond_wait(&guiCallCond, &guiCallMutex);
   }
-#else // SIMULATOR_ON_SCREEN_KEYBOARD != 1
-  void calcModeNormalGui (void) {}
-  void calcModeAimGui    (void) {}
-  void calcModeTamGui    (void) {}
-#endif // SIMULATOR_ON_SCREEN_KEYBOARD == 1
-*/
+  g_mutex_unlock(&guiCallMutex);
+}
+
+
+static void setClipboardText(void *text) {
+  GtkClipboard *clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  gtk_clipboard_clear(clipboard);
+  gtk_clipboard_set_text(clipboard, "", 0); //JM FOUND TIP TO PROPERLY CLEAR CLIPBOARD: https://stackoverflow.com/questions/2418487/clear-the-system-clipboard-using-the-gtk-lib-in-c/2419673#2419673
+  gtk_clipboard_set_text(clipboard, text, -1);
+}
+
+
+void guiSetClipboardText(const char *text) {
+  if(headlessMode) {
+    return;
+  }
+  guiRunSync(setClipboardText, (void *)text);
+}

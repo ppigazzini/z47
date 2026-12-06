@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
+const rom = @import("dmcp_rom");
 const plot_regression = @import("plot_regression.zig");
 const frontier_graphs = @import("graphs.zig");
 const frontier_curve_fitting = @import("curve_fitting.zig");
@@ -151,16 +152,10 @@ fn applyModeSelection(ctx: *PlotStatContext) void {
     }
 }
 
-// The DMCP split upstream draws here: the firmware lane blits the framebuffer
-// through the SDK's lcd_refresh, the host lane goes through C47's own full
-// refresh, which also blinks the cursor, steps the function-name counter and
-// re-reads the clock.
+// Pushes the plot to the screen: the SDK's lcd_refresh on firmware, the HAL's
+// on host.
 fn refreshPlotLcd() void {
-    if (comptime dmcp_build) {
-        frontier_graphs.lcd_refresh();
-    } else {
-        _ = frontier_screen.refreshLcd(null);
-    }
+    rom.lcd_refresh();
 }
 
 fn showSoftmenuForMode(ctx: PlotStatContext) void {

@@ -6,11 +6,11 @@ const policy_owned = @import("calc_state_policy.zig");
 const runtime = @import("calc_state_runtime.zig");
 const codec = @import("calc_state_register_codec.zig");
 const restore_owned = @import("calc_state_restore.zig");
+const calc_state = @import("calc_state.zig"); // intra-object Zig-to-Zig
 
 // --- Data-file (register import) primitives ---
 extern fn ioFileOpen(path: c_int, mode: c_int) c_int;
 extern fn ioFileClose() void;
-extern fn liftStack() void;
 extern fn show_warning(string: [*c]u8) void;
 const refreshScreen = abi.host.requestRefresh; // routed through the host-callback boundary
 extern fn showHideHourGlass() void;
@@ -27,6 +27,7 @@ const TI_DATA_LOADED: u16 = 143;
 const ERROR_CANNOT_READ_FILE: u8 = 35;
 const ERROR_INVALID_CORRUPTED_DATA: u8 = 18;
 const ERROR_RAM_FULL: u8 = 11;
+const ERROR_INVALID_INTEGER_INPUT: u8 = 9;
 const TI_NO_INFO: u8 = 0;
 const ERR_REGISTER_LINE: i16 = 102; // REGISTER_Z
 const REGISTER_X_LINE: i16 = 100;
@@ -38,7 +39,7 @@ extern fn fnClPAll(confirmation: u16) void;
 // registers.c's companion to updateShortIntegerMasks. Owned by the
 // register-metadata owner (registers_compat_exports.zig); c43 calls the two
 // together at both load exits.
-extern fn clampShortIntegerRegistersToWordSize() void;
+pub extern fn clampShortIntegerRegistersToWordSize() void;
 extern var beginOfProgramMemory: [*c]u8;
 
 pub fn doSave(save_type: u16) void {
@@ -86,6 +87,7 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
         return;
     }
 
+    calc_state.startRestore();
     runtime.forClearLoops(); // a state file carries no running FOR structure
 
     if (load_mode == runtime.LM_ALL) {
@@ -126,6 +128,8 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
     runtime.previousErrorCode = runtime.lastErrorCode;
     if (ramFull) {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
+    } else if (calc_state.shortIntegerRefused) {
+        displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
     }
 
     // The PROGRAMS section is applied in place, so a file claiming a label name longer than MAX_LABEL_NAME_LENGTH leaves nothing to roll back to.
@@ -168,6 +172,7 @@ pub fn doLoadDataFile(load_mode: u16, s: u16, n: u16, d: u16) void {
     hourGlassIconEnabled = true;
     showHideHourGlass();
 
+    calc_state.startRestore();
     codec.dataFileMode = true; // accept compact complex form / free-form matrix whitespace
 
     var line: [4000]u8 = undefined;
@@ -187,8 +192,6 @@ pub fn doLoadDataFile(load_mode: u16, s: u16, n: u16, d: u16) void {
         ioFileClose();
         return;
     }
-
-    liftStack();
 
     // A data file without a version line pair is treated as written by the
     // current version; the C47/R47_data_file_00 branch in restoreOneSection
@@ -214,6 +217,9 @@ pub fn doLoadDataFile(load_mode: u16, s: u16, n: u16, d: u16) void {
 
     codec.dataFileMode = false;
     ioFileClose();
+    if (calc_state.shortIntegerRefused) {
+        displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
+    }
     temporaryInformation = if (runtime.lastErrorCode == runtime.ERROR_NONE) @as(u8, TI_DATA_LOADED) else TI_NO_INFO;
 
     screenUpdatingMode = SCRUPD_AUTO;

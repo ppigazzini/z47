@@ -40,6 +40,7 @@ bool_t programListEnd = false;
 bool_t lastProgramListEnd = false;
 tamState_t tam;
 int16_t dynamicMenuItem = 0;
+uint8_t programRunStop = 0; // PGM_STOPPED: no case loads from a running program
 uint8_t temporaryInformation = 0;
 
 // Indexed by `label - FIRST_LABEL` on both sides, so it has to span the whole
@@ -384,6 +385,7 @@ void programSerializationParityReset(void) {
   namedLabelProgramNumber = 0;
   temporaryInformation = 0;
   dynamicMenuItem = 0;
+  programRunStop = 0;
   numberOfLabels = 0;
   numberOfPrograms = 0;
   currentProgramNumber = 0;

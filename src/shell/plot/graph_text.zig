@@ -166,7 +166,7 @@ pub export fn printStatus(row: u8, line1: [*c]const u8, forced: u8) callconv(.c)
 }
 
 // ===========================================================================
-// print_linestr (both builds; the DMCP lcd_refresh_wait tail is firmware-only)
+// print_linestr (both builds)
 // ===========================================================================
 pub export fn print_linestr(line1: [*c]const u8, line_init: bool_t) callconv(.c) void {
     var l1: [200]u8 = undefined;
@@ -200,9 +200,7 @@ pub export fn print_linestr(line1: [*c]const u8, line_init: bool_t) callconv(.c)
         g_line_x += 4;
     }
     frontier_screen.force_refresh(timed);
-    if (comptime dmcp_build) {
-        rom.lcd_refresh_wait();
-    }
+    rom.lcd_refresh_wait();
 }
 
 // ===========================================================================
@@ -226,9 +224,7 @@ pub export fn print_numberstr(line1: [*c]const u8, line_init: bool_t) callconv(.
     }
     g_line_x = 0;
     frontier_screen.force_refresh(timed);
-    if (comptime dmcp_build) {
-        rom.lcd_refresh_wait();
-    }
+    rom.lcd_refresh_wait();
 }
 
 // ===========================================================================
@@ -253,9 +249,7 @@ pub export fn print_inlinestr(line1: [*c]const u8, endline: bool_t) callconv(.c)
         t_line_x = 0;
     }
     frontier_screen.force_refresh(force);
-    if (comptime dmcp_build) {
-        rom.lcd_refresh_wait();
-    }
+    rom.lcd_refresh_wait();
 }
 
 // ===========================================================================

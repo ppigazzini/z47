@@ -1,0 +1,12 @@
+;*************************************************************
+;** XPORTP of a program whose step is a literal of 255      **
+;** characters: an integer, a real with a long exponent and **
+;** a text of superscript letters, with a separator after   **
+;** every digit and after every second digit. X is 1 when   **
+;** every listing is written without an error and the bytes **
+;** after tmpString are unchanged.                          **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+Func: fnExportLongLiteralCov
+Out: EC=0 RX=Real:"1"

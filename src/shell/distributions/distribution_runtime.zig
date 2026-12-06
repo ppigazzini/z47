@@ -509,10 +509,6 @@ pub fn const1e_12() *const real_t {
     return abi.constants.const_1e_12();
 }
 
-pub fn const1e_10000() *const real_t {
-    return abi.constants.const_1e_10000();
-}
-
 pub fn constGammaR() *const real_t {
     return abi.constants.const_gammaR();
 }

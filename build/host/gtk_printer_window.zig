@@ -323,9 +323,8 @@ const SourceFn = *const fn (?*anyopaque) callconv(.c) c_int;
 // print.zig's HP 82240 Roman-8 to Unicode table.
 extern const hp82240CharMap: [256]u16;
 extern var frmCalc: ?*GtkWidget;
-// gtkGui.c's onUIActivity: keeps _lcdSBRefresh() from running the main loop
-// while a window is moved, resized or focused.
-extern fn z47_onUIActivity(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int;
+// hal/gui.c: runs a call on the GTK thread and returns when it has finished.
+extern fn guiRunSync(func: *const fn (data: ?*anyopaque) callconv(.c) void, data: ?*anyopaque) void;
 
 extern fn gtk_window_get_size(window: ?*GtkWidget, width: *c_int, height: *c_int) void;
 extern fn gtk_window_get_position(window: ?*GtkWidget, x: *c_int, y: *c_int) void;
@@ -503,8 +502,20 @@ pub export fn sendByteIR(c: u8) callconv(.c) void {
     printerWindowByte(c);
 }
 
-// Decodes one byte of the HP 82240 byte stream.
+// The byte printerWindowByte hands the GTK thread, which guiRunSync waits for.
+var pendingByte: u8 = 0;
+
+// The window and its bitmap are GTK's, so a byte from the calculator thread is
+// decoded on the GTK thread.
 pub export fn printerWindowByte(c: u8) callconv(.c) void {
+    pendingByte = c;
+    guiRunSync(&prtByte, null);
+}
+
+// Decodes one byte of the HP 82240 byte stream.
+fn prtByte(unused: ?*anyopaque) callconv(.c) void {
+    _ = unused;
+    const c = pendingByte;
     if (comptime !ir_printing) return;
     init();
 
@@ -771,12 +782,6 @@ fn createWindow() void {
     connect(window, "delete-event", &hide);
     connect(window, "key-press-event", &keyPressed);
     connect(window, "configure-event", &configure);
-    // The guard the calculator window has against a main loop run while Windows
-    // moves or resizes it.
-    connect(window, "configure-event", &z47_onUIActivity);
-    connect(window, "button-press-event", &z47_onUIActivity);
-    connect(window, "focus-in-event", &z47_onUIActivity);
-    connect(window, "focus-out-event", &z47_onUIActivity);
 
     const box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_add(window, box);

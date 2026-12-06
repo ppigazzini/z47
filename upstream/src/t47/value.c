@@ -935,6 +935,12 @@ int parseValueToTempRegister(Jim_Interp *interp, const char *valueArg) {
   char *internalStr = malloc(stringLen);
   utf8ToString((const uint8_t *)valueArg, internalStr);
 
+  if(stringByteLength(internalStr) >= MAX_STRING_BYTE_LENGTH) {
+    free(internalStr);
+    Jim_SetResultString(interp, "string too long for a register", -1);
+    return JIM_ERR;
+  }
+
   reallocateRegister(TEMP_REGISTER_1, dtString, TO_BLOCKS(stringLen), amNone);
   xcopy(REGISTER_STRING_DATA(TEMP_REGISTER_1), internalStr, stringLen);
 

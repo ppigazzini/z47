@@ -413,6 +413,13 @@ void flipSystemFlag(unsigned int sf) {
   }
 }
 
+// flags.c's restoreSystemFlags, environment to both undo implementations: the
+// lane compares the two flag words it puts back, and has no status bar to clear.
+void restoreSystemFlags(uint64_t sf0, uint64_t sf1) {
+  systemFlags0 = sf0;
+  systemFlags1 = sf1;
+}
+
 void clearRegister(calcRegister_t reg) {
   registerHeader_t *header = mutableRegisterHeader(reg);
   void *ptr;

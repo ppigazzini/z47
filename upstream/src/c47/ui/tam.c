@@ -1089,7 +1089,7 @@ printf("tam.value: %d\n", tam.value);
           }
         }
       }
-      if(calcMode == CM_PEM && tam.function != ITM_DELP && lastErrorCode == 0) { //do not add a step of any kind if an error occurred in the processing prior to adding the step. This solves the MVAR and STO of an identified variable name problem.
+      if(calcMode == CM_PEM && lastErrorCode == 0) { //do not add a step of any kind if an error occurred in the processing prior to adding the step. This solves the MVAR and STO of an identified variable name problem.
         if((tam.function == ITM_SET_42ALPHA) && (FIRST_RESERVED_VARIABLE <= value && value <= LAST_RESERVED_VARIABLE)) {
           displayCalcErrorMessage(ERROR_RESERVED_VARIABLE_NAME, ERR_REGISTER_LINE);
           sprintf(errorMessage, "%s", allReservedVariables[value - FIRST_RESERVED_VARIABLE].reservedVariableName + 1);
@@ -1118,9 +1118,6 @@ printf("tam.value: %d\n", tam.value);
         }
         else if(tam.function == ITM_GTOP) {
           goToGlobalStep(abs(labelList[value - FIRST_LABEL].step));
-        }
-        else if(tam.function == ITM_DELP) {
-          reallyRunFunction(ITM_DELP, value);
         }
         else if(calcMode == CM_PEM) {
           // already done
@@ -1383,23 +1380,21 @@ printf("tam.value: %d\n", tam.value);
       }
     }
 
-    #if defined(PC_BUILD)
-      switch(calcMode) {
-        case CM_NORMAL:
-        case CM_PEM:
-        case CM_MIM:
-        case CM_TIMER:
-        case CM_ASSIGN: {
-          calcModeNormalGui();
-          break;
-        }
-        case CM_AIM:
-        case CM_EIM: {
-          calcModeAimGui();
-          break;
-        }
+    switch(calcMode) {
+      case CM_NORMAL:
+      case CM_PEM:
+      case CM_MIM:
+      case CM_TIMER:
+      case CM_ASSIGN: {
+        calcModeNormalGui();
+        break;
       }
-    #endif // PC_BUILD
+      case CM_AIM:
+      case CM_EIM: {
+        calcModeAimGui();
+        break;
+      }
+    }
 
     if(calcMode == CM_PEM) {
       hourGlassIconEnabled = false;

@@ -15,6 +15,7 @@ C64FX     Victor Valdes                                                         
 ECA       fm org C47 test program                                                                               64-bit elementary cellular automaton
 ELEM47    Victor Valdes                                                                                  1.1.0  Interactive periodic table of the 118 elements
 FFX       Jaco Mostert                                                                                          Extreme-scaled exponential PLOT and SOLVE stress test
+FORENSI   Jaco Mostert                                                                                   1      XFN thousand-digit trig round-trip residual
 FactIt    Warren Young, assisted by Cursor and Didier Lachieze                                           1.0    Iterative factorial using DSE
 FactRec   Walter Bonin                                                                                   3.1    Compute factorial recursively
 FreFp2    fm org C47 test program                                                                               Solves free-fall time, drives FreeFp

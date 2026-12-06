@@ -441,6 +441,9 @@ static void convertOldMatrixHeaderToNewMatrixHeader(calcRegister_t regist) {
     saveStateValue(&yzero,                          sizeof(yzero),                                               "yzero",                          "uint32");
     saveStateValue(&regStatsXY,                     sizeof(regStatsXY),                                          "regStatsXY",                     "int16");
     saveStateValue(&matrixIndex,                    sizeof(matrixIndex),                                         "matrixIndex",                    "uint16");
+    saveStateValue(&openMatrixMIMPointer.header,    sizeof(openMatrixMIMPointer.header),                         "openMatrixMIMHeader",            "hexDump");
+    ramPtr = TO_C47MEMPTR(calcMode == CM_MIM ? openMatrixMIMPointer.realMatrix.matrixElements : NULL);  // the open matrix stays allocated in the saved ram, as it stays in RAM on the calculator
+    saveStateValue(&ramPtr,                         sizeof(ramPtr),                                              "openMatrixMIMElements",          "c47Ptr");
     saveStateValue(&shadowI,                        sizeof(shadowI),                                             "shadowI",                        "int16");
     saveStateValue(&shadowJ,                        sizeof(shadowJ),                                             "shadowJ",                        "int16");
     saveStateValue(&currentViewRegister,            sizeof(currentViewRegister),                                 "currentViewRegister",            "uint16");
@@ -1059,6 +1062,11 @@ static void convertOldMatrixHeaderToNewMatrixHeader(calcRegister_t regist) {
     restoreStateValue(lastFolderData,                  sizeof(lastFolderData),                                      "lastFolderData",                 "hexDump");
     restoreStateValue(lastFolderState,                 sizeof(lastFolderState),                                     "lastFolderState",                "hexDump");
     restoreStateValue(lastFolderPrograms,              sizeof(lastFolderPrograms),                                  "lastFolderPrograms",             "hexDump");
+    // The hexDump restore adds no NUL: a backup.cfg written by hand, or for the folders by a build with a longer C47_PATH_MAX, can fill these to the end.
+    lastStateFileOpened[sizeof(lastStateFileOpened) - 1] = 0;
+    lastFolderData[C47_PATH_MAX - 1]                     = 0;
+    lastFolderState[C47_PATH_MAX - 1]                    = 0;
+    lastFolderPrograms[C47_PATH_MAX - 1]                 = 0;
 
     lastI = 0;
     lastJ = 0;
@@ -1159,6 +1167,7 @@ static void convertOldMatrixHeaderToNewMatrixHeader(calcRegister_t regist) {
     restoreStateValue(&imaginaryMantissaSignLocation,  sizeof(imaginaryMantissaSignLocation),                       "imaginaryMantissaSignLocation",  "int16");
     restoreStateValue(&lineTWidth,                     sizeof(lineTWidth),                                          "lineTWidth",                     "int16");
     restoreStateValue(&lastIntegerBase,                sizeof(lastIntegerBase),                                     "lastIntegerBase",                "uint32");
+    lastIntegerBase = boundLastIntegerBase(lastIntegerBase);
     restoreStateValue(&c47MemInBlocks,                 sizeof(c47MemInBlocks),                                      "c47MemInBlocks",                 "uint64");
     restoreStateValue(&gmpMemInBytes,                  sizeof(gmpMemInBytes),                                       "gmpMemInBytes",                  "uint64");
     restoreStateValue(&catalog,                        sizeof(catalog),                                             "catalog",                        "int16");
@@ -1232,6 +1241,9 @@ static void convertOldMatrixHeaderToNewMatrixHeader(calcRegister_t regist) {
     restoreStateValue(&yzero,                          sizeof(yzero),                                               "yzero",                          "uint32");
     restoreStateValue(&regStatsXY,                     sizeof(regStatsXY),                                          "regStatsXY",                     "int16");
     restoreStateValue(&matrixIndex,                    sizeof(matrixIndex),                                         "matrixIndex",                    "uint16");
+    restoreStateValue(&openMatrixMIMPointer.header,    sizeof(openMatrixMIMPointer.header),                         "openMatrixMIMHeader",            "hexDump");
+    bool_t mimElementsInThePool = true;
+    openMatrixMIMPointer.realMatrix.matrixElements = restoredPoolPointer(NULL, "openMatrixMIMElements", NULL, &mimElementsInThePool);  // NULL opens the matrix from its register again
     restoreStateValue(&shadowI,                        sizeof(shadowI),                                             "shadowI",                        "int16");
     restoreStateValue(&shadowJ,                        sizeof(shadowJ),                                             "shadowJ",                        "int16");
     restoreStateValue(&currentViewRegister,            sizeof(currentViewRegister),                                 "currentViewRegister",            "uint16");
@@ -1351,6 +1363,8 @@ static void convertOldMatrixHeaderToNewMatrixHeader(calcRegister_t regist) {
     grpGroupingHexBinDefault();
     restoreStateValue(&firstDayOfWeek,                 sizeof(firstDayOfWeek),                                      "firstDayOfWeek",                 "uint8");
     restoreStateValue(&firstWeekOfYearDay,             sizeof(firstWeekOfYearDay),                                  "firstWeekOfYearDay",             "uint8");
+    firstDayOfWeek     = boundWeekday(firstDayOfWeek, 1);
+    firstWeekOfYearDay = boundWeekday(firstWeekOfYearDay, 4);
     dispBase = 0;
     restoreStateValue(&dispBase,                       sizeof(dispBase),                                            "dispBase",                       "uint8");   //JM
     calcModel = USER_C47;
@@ -1640,7 +1654,9 @@ static void convertOldMatrixHeaderToNewMatrixHeader(calcRegister_t regist) {
     }
     else if(calcMode == CM_MIM) {
       calcModeNormalGui();
-      mimRestore();
+      if(openMatrixMIMPointer.realMatrix.matrixElements == NULL) {
+        mimRestore();
+      }
     }
     else if(calcMode == CM_AIM) {
       calcModeNormalGui();

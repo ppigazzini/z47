@@ -85,6 +85,7 @@ const ITM_LocR: u16 = 1514;
 const ITM_POPLR: u16 = 1553;
 const ITM_REM: u16 = 1554;
 const ITM_RTNP1: u16 = 1579;
+const ITM_RTNSTP: u16 = 2799;
 const ITM_IF: u16 = 2920;
 const ITM_ELSE: u16 = 2921;
 const ITM_ENDIF: u16 = 2922;
@@ -1563,7 +1564,7 @@ fn structWalkProgram(numbering: bool, stopAt: [*c]const u8) bool {
         // its closer is reached.
         // The counters run on: they never issue a number twice, so a routine's numbers are
         // its own without a step at the boundary.
-        if (op == ITM_LBL and (previousOp == ITM_RTN or previousOp == ITM_RTNP1)) {
+        if (op == ITM_LBL and (previousOp == ITM_RTN or previousOp == ITM_RTNSTP or previousOp == ITM_RTNP1)) {
             forSeen = false; // the next routine declares its own local registers from the start
             var open: u16 = 0;
             while (open < depth) : (open += 1) {

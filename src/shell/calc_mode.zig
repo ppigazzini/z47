@@ -4,10 +4,8 @@
 // enterAsmModeIfMenuIsACatalog, leaveAsmMode and calcModeNim. This is a faithful,
 // line-by-line port of the C.
 //
-// fnOff has fully distinct PC_BUILD and DMCP_BUILD bodies: on host it frees an
-// open matrix-editor matrix, saves the calc and quits GTK; on firmware it sets
-// the STAT_PGM_END bit of the fixed-address DMCP state word (sdb.calc_state). Both
-// are reproduced, gated on dmcp_build. The PC-only jm_show_comment telltale calls
+// fnOff sets the STAT_PGM_END bit of the calc_state word on every build, and the
+// main loop switches the calculator off from it. The PC-only jm_show_comment telltale calls
 // (calcModeNormal / calcModeAim / enterAsmMode / calcModeNim) are reproduced as
 // calls to the host-provided jm_show_comment symbol; on firmware that symbol does
 // not exist, so the calls are compiled out under !dmcp_build (matching the
@@ -143,8 +141,6 @@ const CATALOG_NUMBRS: i16 = 21;
 const CATALOG_FCNS_EIM: i16 = 22;
 const CATALOG_USRMENU: i16 = 23;
 
-const STAT_PGM_END: u32 = 1 << 9;
-
 // ---------------------------------------------------------------------------
 // Globals
 // ---------------------------------------------------------------------------
@@ -212,14 +208,6 @@ fn calcModeTamGui() void {
 // jm_show_comment is PC_BUILD-only (host). Referenced only under !dmcp_build.
 extern fn jm_show_comment(comment: [*c]u8) void;
 
-// PC-only matrix-free, saveCalc and gtk_main_quit — linkable on host, referenced
-// only under !dmcp_build.
-extern fn realMatrixFree(matrix: *real34Matrix_t) void;
-extern fn complexMatrixFree(matrix: *complex34Matrix_t) void;
-extern fn saveCalc() void;
-extern fn gtk_main_quit() void;
-extern var headlessMode: bool; // c47.c global; in --dumpMenus there is no GTK loop to quit
-
 extern var shiftF: bool_t;
 extern var shiftG: bool_t;
 
@@ -234,11 +222,6 @@ fn setRegisterAngularMode(reg: calcRegister_t, am: angularMode_t) void {
     setRegisterTag(reg, @bitCast(am));
 }
 
-// SET_ST(STAT_PGM_END): set a bit in the fixed-address sdb.calc_state word.
-fn setStatPgmEnd() void {
-    rom.sdb().calc_state |= STAT_PGM_END;
-}
-
 // ===========================================================================
 // fnOff
 // ===========================================================================
@@ -249,25 +232,7 @@ pub export fn fnOff(unusedParamButMandatory: u16) callconv(.c) void {
 
     frontier_timer.fnStopTimerApp();
 
-    if (comptime !dmcp_build) { // PC_BUILD
-        if (matrixIndex != INVALID_VARIABLE) {
-            if (getRegisterDataType(@bitCast(matrixIndex)) == dtReal34Matrix) {
-                if (openMatrixMIMPointer.realMatrix.matrixElements != null) {
-                    realMatrixFree(&openMatrixMIMPointer.realMatrix);
-                }
-            } else if (getRegisterDataType(@bitCast(matrixIndex)) == dtComplex34Matrix) {
-                if (openMatrixMIMPointer.complexMatrix.matrixElements != null) {
-                    complexMatrixFree(&openMatrixMIMPointer.complexMatrix);
-                }
-            }
-        }
-        saveCalc();
-        if (!headlessMode) {
-            gtk_main_quit();
-        }
-    } else { // DMCP_BUILD
-        setStatPgmEnd();
-    }
+    rom.SET_ST(rom.STAT_PGM_END);
 }
 
 // ===========================================================================

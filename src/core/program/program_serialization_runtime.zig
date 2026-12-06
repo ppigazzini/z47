@@ -171,16 +171,16 @@ pub fn tmpStringAppend(text: []const u8) void {
     io_owned.tmpStringAppend(text);
 }
 
-pub fn tmpStringIndent(indent: usize, scratch: []u8) void {
-    io_owned.tmpStringIndent(indent, scratch);
-}
-
 pub fn writeTmpString() void {
     io_owned.writeTmpString();
 }
 
-pub fn tmpStringToRTFInPlace(source: [*c]const u8) void {
-    io_owned.tmpStringToRTFInPlace(source);
+pub fn writeBytes(bytes: []const u8) void {
+    io_owned.writeBytes(bytes);
+}
+
+pub fn stringToRTF(source: [*:0]const u8, rtf: []u8) []const u8 {
+    return io_owned.stringToRTFInto(source, rtf);
 }
 
 pub fn decodeStepForExport(step: [*c]u8) void {
@@ -277,6 +277,13 @@ pub fn setDynamicMenuItemNone() void {
 
 pub fn goToLastProgram() void {
     io_owned.goToLastProgram();
+}
+
+const PGM_RUNNING: u8 = 1;
+
+/// True while a program runs, which keeps the step pointer where the run has it.
+pub fn programIsRunning() bool {
+    return io_owned.programRunStop == PGM_RUNNING;
 }
 
 /// checkOpCodeOfStep for a two-byte op: the 0x80 marker is part of the match.

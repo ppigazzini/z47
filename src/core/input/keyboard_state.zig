@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const abi = @import("abi");
 const builtin = @import("builtin");
-const keyboard_hit_test = @import("keyboard_hit_test.zig"); // std-only click hit-test
 const runtime = @import("keyboard_state_runtime.zig");
 const shared = @import("keyboard_state_shared.zig").implementation(runtime);
 
-// Force-compile the DMCP key ring-buffer owner into this object so that the module
-// and its per-model build option are validated on every lane (each module's own
-// comptime block handles the DMCP-lane exports).
+// The key ring buffer the main loop dispatches from, exported under the
+// keyboardTweak.h names on every lane.
+const ringbuffer = @import("keyboard_state_ringbuffer.zig");
 comptime {
-    _ = @import("keyboard_state_ringbuffer.zig");
-    _ = @import("keyboard_state_dmcp.zig");
+    @export(&ringbuffer.c_inKeyBuffer, .{ .name = "inKeyBuffer" });
+    @export(&ringbuffer.c_outKeyBuffer, .{ .name = "outKeyBuffer" });
+    @export(&ringbuffer.c_outKeyBufferDoubleClick, .{ .name = "outKeyBufferDoubleClick" });
+    @export(&ringbuffer.c_fullKeyBuffer, .{ .name = "fullKeyBuffer" });
+    @export(&ringbuffer.c_emptyKeyBuffer, .{ .name = "emptyKeyBuffer" });
+    @export(&ringbuffer.c_clearKeyBuffer, .{ .name = "clearKeyBuffer" });
+    @export(&ringbuffer.c_interruptKeyInBuffer, .{ .name = "interruptKeyInBuffer" });
+    @export(&ringbuffer.c_keyBuffer_pop, .{ .name = "keyBuffer_pop" });
 }
 
 const is_dmcp_build = builtin.target.os.tag == .freestanding;
 
-// processKeyAction is exported for ALL lanes. 714 of its 717 lines are
-// lane-independent and exercised by the host testSuite; its 3 DMCP-specific
-// branches are faithful ports of the upstream `#if defined(DMCP_BUILD)` snippets
-// (keyboard.c 2722-2729 key_pop/key_push/wait_for_key_release around
-// addItemToBuffer, and 2795-2799 lcd_refresh), which are pure key-queue / LCD
-// I/O backed by the runtime's lane-aware ROM wrappers. Verified by faithful-port
-// review + dmcp/dmcp5 link+fit (a calc-state diff harness would not cover these
-// I/O side effects).
+// processKeyAction is exported for ALL lanes. Its key-queue and LCD calls
+// (key_pop/key_push/wait_for_key_release around addItemToBuffer, lcd_refresh)
+// reach the HAL on every lane through the runtime's wrappers.
 pub export fn processKeyAction(item: i16) callconv(.c) void {
     shared.processKeyAction(item);
 }
@@ -41,14 +42,32 @@ pub export fn checkKeyShifts(data: [*c]const u8) callconv(.c) runtime.bool_t {
     return shared.checkKeyShifts(data);
 }
 
-// btnFnClicked: a function-key click runs the function directly. The host
-// exports it as btnFnClicked and the DMCP lanes through btnFnClickedDmcp (the
-// export block below). This is also the live caller that forces
-// executeFunction's compile-analysis.
-fn btnFnClickedHost(not_used: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    _ = not_used;
+// keyboard.c btnFnClicked: a function-key click runs the function directly.
+pub export fn btnFnClicked(unused: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
+    _ = unused;
     shared.executeFunction(data, 0);
 }
+
+// keyboard.c execAutoRepeat: on the auto-repeat timer, re-fire the held key
+// through btnClicked, preserving the f/g shift state and the screen-updating mode
+// across the click, then push the screen.
+pub export fn execAutoRepeat(key: u16) callconv(.c) void {
+    var char_key: [6]u8 = undefined;
+    const f = runtime.shiftF;
+    const g = runtime.shiftG;
+    const orig_screen_updating_mode = runtime.screenUpdatingMode;
+    abi.fmtBufZ(char_key[0..6], "{d:0>2}", .{@as(i32, key) - 1});
+
+    runtime.fnTimerStart(runtime.TO_AUTO_REPEAT, key, KEY_AUTOREPEAT_PERIOD);
+
+    btnClicked(null, &char_key);
+    runtime.screenUpdatingMode = orig_screen_updating_mode;
+    runtime.shiftF = f;
+    runtime.shiftG = g;
+    runtime.refreshLcd();
+    runtime.lcd_refresh_dma();
+}
+const KEY_AUTOREPEAT_PERIOD: u32 = 200; // defines.h
 
 // These handlers are all `#ifdef`-free in both the upstream C and
 // shared.* (identical across lanes, reaching only lane-independent calc / display
@@ -97,98 +116,9 @@ pub export fn fnKeyDotD(unused_but_mandatory_parameter: u16) callconv(.c) void {
     shared.keyDotD(unused_but_mandatory_parameter);
 }
 
-// Minimal GdkEventButton view matching the GTK ABI offsets on the host lane:
-// type@0, x@24, y@32, button@52.
-const GdkEventButton = extern struct {
-    type: c_int,
-    _pad0: [20]u8,
-    x: f64,
-    y: f64,
-    _pad1: [12]u8,
-    button: c_uint,
-};
-const GDK_DOUBLE_BUTTON_PRESS: c_int = 5;
-const GDK_TRIPLE_BUTTON_PRESS: c_int = 6;
-
-// keyboard.c `key[3]` (the mouse-coordinate dispatch state), now Zig-owned.
-var mouse_key: [3]u8 = .{ 0, 0, 0 };
-
-// keyboard.c convertXYToKey (1949-1978): map a click coordinate to a key string.
-fn convertXYToKey(x: c_int, y: c_int) void {
-    const key10_special = runtime.currentBezel == 2 and (runtime.tam.mode == runtime.TM_LABEL or runtime.tam.mode == runtime.TM_LBLONLY or (runtime.tam.mode == runtime.TM_SOLVE and ((runtime.tam.function != runtime.ITM_SOLVE and runtime.tam.function != runtime.ITM_F1DRV and runtime.tam.function != runtime.ITM_F2DRV) or runtime.calcMode != runtime.CM_PEM)) or (runtime.tam.mode == runtime.TM_KEY and runtime.tam.keyInputFinished));
-    const hit = keyboard_hit_test.convertXYToKey(&runtime.calcKeyboard, x, y, runtime.currentBezel, key10_special);
-    mouse_key[0] = hit.b0;
-    mouse_key[1] = hit.b1;
-    mouse_key[2] = 0;
-}
-
-// keyboard.c frmCalcMouseButtonPressed (1980-1994).
-fn frmCalcMouseButtonPressedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) callconv(.c) void {
-    _ = not_used;
-    _ = data;
-    if (mouse_key[0] == 0) {
-        const ev = event.?;
-        convertXYToKey(@trunc(ev.x), @trunc(ev.y));
-        if (mouse_key[0] == 0) {
-            return;
-        }
-        if (mouse_key[1] == 0) {
-            btnFnPressedHost(null, event, &mouse_key);
-        } else {
-            btnPressedHost(null, event, &mouse_key);
-        }
-    }
-}
-
-// keyboard.c frmCalcMouseButtonReleased (1996-2009).
-fn frmCalcMouseButtonReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) callconv(.c) void {
-    _ = not_used;
-    _ = data;
-    if (mouse_key[0] == 0) {
-        return;
-    }
-    if (mouse_key[1] == 0) {
-        btnFnReleasedHost(null, event, &mouse_key);
-    } else {
-        btnReleasedHost(null, event, &mouse_key);
-    }
-    mouse_key[0] = 0;
-}
-
-// btnPressed is running, and a refresh inside it pumps GTK, which can deliver the
-// release of the key it handles. That release runs after btnPressed has returned,
-// the order DMCP keeps. Host only: the firmware delivers no event mid-handler.
-var btnPressedDepth: i16 = 0;
-var btnPressedKey: [*c]const u8 = null; // the key the outermost btnPressed handles
-var btnReleasedDeferred: bool = false; // that key's release arrived meanwhile
-
-fn btnPressedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) callconv(.c) void {
-    if (btnPressedDepth == 0) {
-        btnPressedKey = data;
-    }
-    btnPressedDepth += 1;
-    btnPressedBody(not_used, event, data);
-    btnPressedDepth -= 1;
-    if (btnPressedDepth == 0 and btnReleasedDeferred) {
-        btnReleasedDeferred = false;
-        btnReleasedHost(not_used, event, data);
-    }
-}
-
-// strncmp(a, b, 2) == 0 over two key strings.
-fn sameKey(a: [*c]const u8, b: [*c]const u8) bool {
-    if (a[0] != b[0]) return false;
-    return a[0] == 0 or a[1] == b[1];
-}
-
-// keyboard.c btnPressed (1778-1943), lane-merged: the host body plus the DMCP
-// divergences gated by comptime is_dmcp_build (btnPressedDmcp calls it with the
-// DMCP signature, past the host-only guard above).
-fn btnPressedBody(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) void {
-    _ = not_used;
-    // event is the GdkEvent on the host lane only; the DMCP btnPressed body takes
-    // just the key string and has no double/triple-click or middle/right shift.
-    if (comptime is_dmcp_build) _ = &event;
+// keyboard.c btnPressed: a calculator key press. Every lane takes the key string
+// alone; a mouse click's shift comes in through the key buffer as a host event.
+pub export fn btnPressed(data: [*c]const u8) callconv(.c) void {
     const dat = data;
 
     // This press closes a SHOW or WHO screen, which clears temporaryInformation
@@ -210,30 +140,7 @@ fn btnPressedBody(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*
     runtime.asnKey[1] = dat[1];
     runtime.asnKey[2] = 0;
 
-    if (runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) {
-        if (comptime is_dmcp_build) {
-            runtime.lastKeyCode = @intCast(keyCode);
-        } else {
-            shared.setLastKeyCode(keyCode + 1);
-        }
-    } else {
-        runtime.lastKeyCode = 0;
-    }
-
-    if (comptime !is_dmcp_build) {
-        const ev = event.?;
-        if (ev.type == GDK_DOUBLE_BUTTON_PRESS or ev.type == GDK_TRIPLE_BUTTON_PRESS) {
-            return;
-        }
-        if (ev.button == 2) {
-            runtime.shiftF = true;
-            runtime.shiftG = false;
-        }
-        if (ev.button == 3) {
-            runtime.shiftF = false;
-            runtime.shiftG = true;
-        }
-    }
+    runtime.lastKeyCode = 0;
 
     const f = runtime.shiftF;
     const g = runtime.shiftG;
@@ -245,34 +152,9 @@ fn btnPressedBody(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*
     const item = shared.determineItem(dat);
     runtime.lastKeyItemDetermined = item;
 
-    // Host: a key during a running/paused program stops or interrupts it (early
-    // return). DMCP has no such block here; instead it restores the f/g shift on a
-    // PEM SST/BST (keyboard.c 1864-1869) and falls through.
-    if (comptime !is_dmcp_build) {
-        if (runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) {
-            if ((item == runtime.ITM_RS or item == runtime.ITM_EXIT1) and !runtime.getSystemFlag(runtime.FLAG_INTING) and !runtime.getSystemFlag(runtime.FLAG_SOLVING)) {
-                // The C writes `&= !(mask)` -- a logical not, so the right-hand
-                // side is 0 and every manual bit clears, not just the two named.
-                // That full reset is what puts the stack and menu back under
-                // automatic refresh when a program stops.
-                runtime.screenUpdatingMode = runtime.SCRUPD_AUTO;
-                runtime.programRunStop = runtime.PGM_WAITING;
-                runtime.showFunctionNameItem = 0;
-                // OPTION_IR_PRINTING: trace the STOP.
-                if (comptime runtime.ir_printing) {
-                    runtime.refreshStatusBar();
-                    runtime.printTrace(runtime.ITM_STOP, runtime.NOPARAM);
-                }
-            } else if (runtime.programRunStop == runtime.PGM_PAUSED) {
-                runtime.programRunStop = runtime.PGM_KEY_PRESSED_WHILE_PAUSED;
-            }
-            return;
-        }
-    } else {
-        if (runtime.calcMode == runtime.CM_PEM and (item == runtime.ITM_SST or item == runtime.ITM_BST)) {
-            runtime.shiftF = f;
-            runtime.shiftG = g;
-        }
+    if (runtime.calcMode == runtime.CM_PEM and (item == runtime.ITM_SST or item == runtime.ITM_BST)) {
+        runtime.shiftF = f;
+        runtime.shiftG = g;
     }
 
     var funcParam: [*c]const u8 = "";
@@ -322,9 +204,6 @@ fn btnPressedBody(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*
     }
 }
 
-// keyboard.c btnFnPressed (579-742) for the host lane (the large /* */ block in
-// the C is dead code).  A soft-function-key press; the actual buffering goes
-// through btnFnPressed_StateMachine to pick up long/double-press conditions.
 /// The underline bit for a function key: C's `1 << (FN_key_pressed - 38)`,
 /// evaluated in `int` and then narrowed to the `uint16_t` parameter of
 /// underline_softkey. A key number below 38 -- which FN_cancel leaves behind
@@ -339,27 +218,10 @@ fn softkeyUnderlineMask(key: i16) u16 {
     return @truncate(@as(u32, 1) << count);
 }
 
-fn btnFnPressedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) callconv(.c) void {
-    _ = not_used;
-    // event is the GdkEvent on the host lane only; the DMCP btnFnPressed body takes
-    // just the key string and has no double/triple-click or middle/right shift. The
-    // rest of the body is lane-identical (keyboard.c 593-744 has no other #ifdef).
-    if (comptime is_dmcp_build) _ = &event;
-    if (comptime !is_dmcp_build) {
-        const ev = event.?;
-        if (ev.type == GDK_DOUBLE_BUTTON_PRESS or ev.type == GDK_TRIPLE_BUTTON_PRESS) {
-            return;
-        }
-        if (ev.button == 2) {
-            runtime.shiftF = true;
-            runtime.shiftG = false;
-        }
-        if (ev.button == 3) {
-            runtime.shiftF = false;
-            runtime.shiftG = true;
-        }
-    }
-
+// keyboard.c btnFnPressed (the large /* */ block in the C is dead code). A
+// soft-function-key press; the actual buffering goes through
+// btnFnPressed_StateMachine to pick up long/double-press conditions.
+pub export fn btnFnPressed(data: [*c]const u8) callconv(.c) void {
     const dat = data;
     if (runtime.isShowMode() or runtime.currentMenu() == -runtime.MNU_SHOW) {
         runtime.closeShowMenu();
@@ -374,16 +236,7 @@ fn btnFnPressedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: 
     runtime.asnKey[0] = dat[0];
     runtime.asnKey[1] = 0;
 
-    if (runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) {
-        shared.setLastKeyCode((@as(i32, dat[0]) - '0') + 37);
-    } else {
-        runtime.lastKeyCode = 0;
-    }
-
-    if (runtime.programRunStop == runtime.PGM_PAUSED) {
-        runtime.programRunStop = runtime.PGM_KEY_PRESSED_WHILE_PAUSED;
-        return;
-    }
+    runtime.lastKeyCode = 0;
 
     // Timer menu fast path: activate the primary function on press.
     if (!runtime.shiftF and runtime.currentMenu() == -runtime.MNU_TIMERF) {
@@ -432,25 +285,13 @@ fn btnFnPressedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: 
     }
 }
 
-// keyboard.c btnFnReleased (811-917) for the host lane; `event` is unused.  The
-// soft-function-key release: TAM-key digit pairs, the assign-to-menu commit,
-// and otherwise the long/double-press state machine.
-fn btnFnReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) callconv(.c) void {
-    _ = not_used;
-    _ = event;
+// keyboard.c btnFnReleased: the soft-function-key release: TAM-key digit pairs,
+// the assign-to-menu commit, and otherwise the long/double-press state machine.
+pub export fn btnFnReleased(data: [*c]const u8) callconv(.c) void {
     const dat = data;
 
     if (runtime.catalog != 0) {
         runtime.resetAlphaSelectionBuffer();
-    }
-    if (runtime.programRunStop == runtime.PGM_KEY_PRESSED_WHILE_PAUSED) {
-        runtime.programRunStop = runtime.PGM_RESUMING;
-        runtime.screenUpdatingMode &= ~runtime.SCRUPD_ONE_TIME_FLAGS;
-        return;
-    }
-    // The host lane only: DMCP never reaches btnFnReleased during a run.
-    if (runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) {
-        return;
     }
 
     if (runtime.calcMode != runtime.CM_REGISTER_BROWSER and runtime.calcMode != runtime.CM_FLAG_BROWSER and runtime.calcMode != runtime.CM_ASN_BROWSER and runtime.calcMode != runtime.CM_FONT_BROWSER) {
@@ -530,19 +371,13 @@ fn btnFnReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data:
     runtime.fnTimerStop(runtime.TO_CL_LONG);
 }
 
-// Full keyboard.c btnReleased (2032-2306) for the host lane; `event` is unused.
-// The C `goto RELEASE_END` is modeled as a labeled block so the release tail
-// runs on every non-early-return exit.  DMCP keeps the C body.
-fn btnReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [*c]const u8) callconv(.c) void {
-    _ = not_used;
-    _ = event;
-    const dat = data;
+// keyboard.c btnReleased. The C `goto RELEASE_END` is modeled as a labeled block
+// so the release tail runs on every non-early-return exit.
+pub export fn btnReleased(data: [*c]const u8) callconv(.c) void {
     if (comptime !is_dmcp_build) {
-        if (btnPressedDepth > 0 and sameKey(dat, btnPressedKey)) {
-            btnReleasedDeferred = true;
-            return;
-        }
+        runtime.jm_show_calc_state("##### keyboard.c: btnReleased begin: showFunctionNameItem");
     }
+    const dat = data;
     const keyCode: c_int = (@as(c_int, dat[0]) - '0') * 10 + @as(c_int, dat[1]) - '0';
 
     if (runtime.isShowMode() and (runtime.lastItem == runtime.KEY_fg or runtime.lastItem == runtime.ITM_SHIFTf) and runtime.lastItem != runtime.SCREENDUMP) {
@@ -580,16 +415,6 @@ fn btnReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [
         runtime.Shft_timeouts = false;
         runtime.Shft_LongPress_f_g = false;
         runtime.JM_auto_longpress_enabled = 0;
-
-        if (runtime.programRunStop == runtime.PGM_KEY_PRESSED_WHILE_PAUSED) {
-            runtime.programRunStop = runtime.PGM_RESUMING;
-            runtime.screenUpdatingMode &= ~runtime.SCRUPD_ONE_TIME_FLAGS;
-            return;
-        }
-        // The host lane only: DMCP never reaches btnReleased during a run.
-        if (runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) {
-            return;
-        }
 
         if (runtime.calcMode == runtime.CM_ASN_BROWSER and runtime.lastItem == runtime.ITM_PERIOD) {
             runtime.fnAsnDisplayUSER = true;
@@ -672,14 +497,6 @@ fn btnReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [
                 runtime.showSoftmenu(item);
                 runtime.screenUpdatingMode &= ~runtime.SCRUPD_MANUAL_MENU;
             } else {
-                // PC_BUILD only: `key[3]` is the GTK mouse-drag latch, declared
-                // and cleared only in the host build.
-                if (comptime !is_dmcp_build) {
-                    if (item == runtime.ITM_RS or item == runtime.ITM_XEQ) {
-                        mouse_key[0] = 0;
-                    }
-                }
-
                 if (item != runtime.ITM_NOP and runtime.tam.alpha and !runtime.itemFuncIsAddItemToBuffer(item) and runtime.aimBuffer[0] == 0) {
                     if (item == runtime.ITM_EXIT1) {
                         if (runtime.currentMenu() == -runtime.MNU_TAMALPHA) {
@@ -787,94 +604,11 @@ fn btnReleasedHost(not_used: ?*anyopaque, event: ?*const GdkEventButton, data: [
     runtime.fnTimerStop(runtime.TO_CL_LONG);
 }
 
-// btnClicked / btnClickedP/R / btnFnClickedP/R synthesize a left-click GdkEvent
-// (type 0, button 1) and drive the now-Zig press/release handlers.  Host-only;
-// DMCP keeps the C btnClicked via btnClickedDmcp.
-fn btnClickedHost(not_used: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    var ev: GdkEventButton = undefined;
-    ev.button = 1;
-    ev.type = 0;
-    btnPressedHost(not_used, &ev, data);
-    btnReleasedHost(not_used, &ev, data);
-}
-
-fn btnClickedPHost(w: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    var ev: GdkEventButton = undefined;
-    ev.button = 1;
-    ev.type = 0;
-    btnPressedHost(w, &ev, data);
-}
-
-fn btnClickedRHost(w: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    var ev: GdkEventButton = undefined;
-    ev.button = 1; // btnReleased ignores event.type, so it is left undefined as in C
-    btnReleasedHost(w, &ev, data);
-}
-
-fn btnFnClickedPHost(not_used: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    var ev: GdkEventButton = undefined;
-    ev.button = 1;
-    ev.type = 0;
-    btnFnPressedHost(not_used, &ev, data);
-}
-
-fn btnFnClickedRHost(not_used: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    var ev: GdkEventButton = undefined;
-    ev.button = 1;
-    ev.type = 0;
-    btnFnReleasedHost(not_used, &ev, data);
-}
-
-fn btnPressedDmcp(data: [*c]const u8) callconv(.c) void {
-    btnPressedBody(null, null, data);
-}
-
-fn btnClickedDmcp(unused: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    runtime.btnClickedDmcpOverlay(unused, data);
-}
-
-// DMCP btn entry wrappers. The firmware bodies take a single `void *data` (the key
-// string) with no GdkEvent. btnReleased/btnFnReleased ignore the event and
-// btnFnClicked just runs the function, and their host bodies are already
-// lane-aware (or divergence-free), so they serve the DMCP lane directly.
-// btnPressed/btnFnPressed are likewise lane-merged: their host bodies carry the
-// DMCP-specific blocks under `comptime is_dmcp_build`, and btnPressedDmcp /
-// btnFnPressedDmcp wrap them for the single-`data` DMCP signature.
-fn btnReleasedDmcp(data: [*c]const u8) callconv(.c) void {
-    btnReleasedHost(null, null, data);
-}
-fn btnFnReleasedDmcp(data: [*c]const u8) callconv(.c) void {
-    btnFnReleasedHost(null, null, data);
-}
-fn btnFnClickedDmcp(unused: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
-    btnFnClickedHost(unused, data);
-}
-fn btnFnPressedDmcp(data: [*c]const u8) callconv(.c) void {
-    btnFnPressedHost(null, null, data);
-}
-
-comptime {
-    if (!is_dmcp_build) {
-        @export(&btnFnClickedHost, .{ .name = "btnFnClicked" });
-        @export(&btnPressedHost, .{ .name = "btnPressed" });
-        @export(&btnFnPressedHost, .{ .name = "btnFnPressed" });
-        @export(&btnReleasedHost, .{ .name = "btnReleased" });
-        @export(&btnFnReleasedHost, .{ .name = "btnFnReleased" });
-        @export(&btnClickedPHost, .{ .name = "btnClickedP" });
-        @export(&btnClickedRHost, .{ .name = "btnClickedR" });
-        @export(&btnFnClickedPHost, .{ .name = "btnFnClickedP" });
-        @export(&btnFnClickedRHost, .{ .name = "btnFnClickedR" });
-        @export(&frmCalcMouseButtonPressedHost, .{ .name = "frmCalcMouseButtonPressed" });
-        @export(&frmCalcMouseButtonReleasedHost, .{ .name = "frmCalcMouseButtonReleased" });
-        @export(&btnClickedHost, .{ .name = "btnClicked" });
-    } else {
-        @export(&btnPressedDmcp, .{ .name = "btnPressed" });
-        @export(&btnClickedDmcp, .{ .name = "btnClicked" });
-        @export(&btnReleasedDmcp, .{ .name = "btnReleased" });
-        @export(&btnFnReleasedDmcp, .{ .name = "btnFnReleased" });
-        @export(&btnFnClickedDmcp, .{ .name = "btnFnClicked" });
-        @export(&btnFnPressedDmcp, .{ .name = "btnFnPressed" });
-    }
+// keyboard.c btnClicked: a press and a release of the key.
+pub export fn btnClicked(unused: ?*anyopaque, data: [*c]const u8) callconv(.c) void {
+    _ = unused;
+    btnPressed(data);
+    btnReleased(data);
 }
 
 pub export fn caseReplacements(id: u8, lower_case_selected: runtime.bool_t, item: i16, item_out: *i16) runtime.bool_t {
@@ -911,12 +645,7 @@ pub export fn fnSHIFTg(unused_but_mandatory_parameter: u16) callconv(.c) void {
 pub export fn fnSHIFTfg(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
     // f+g chord = the same path as clicking key 27 (the f/g longpress combo).
-    const key27: [*:0]const u8 = "27";
-    if (is_dmcp_build) {
-        runtime.btnClickedDmcpOverlay(null, key27);
-    } else {
-        runtime.btnClickedHostOverlay(null, key27);
-    }
+    btnClicked(null, "27");
 }
 
 // keyboardTweak.c fnCla: clear the whole AIM/EIM entry buffer.

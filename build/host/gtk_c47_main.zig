@@ -74,16 +74,6 @@ const CONFIRMED: u16 = 9877;
 const ITM_RS: i16 = 1725;
 const ITM_RIBBON_R47: u16 = 2511;
 const ITM_RIBBON_C47: u16 = 2509;
-const SCREEN_REFRESH_PERIOD: c_uint = 100; // defines.h: 160 DMCP / 100 host, and c47-gtk.c is the host build
-const TO_FG_LONG: u8 = 0;
-const TO_CL_LONG: u8 = 1;
-const TO_FG_TIMR: u8 = 2;
-const TO_FN_LONG: u8 = 3;
-const TO_FN_EXEC: u8 = 4;
-const TO_3S_CTFF: u8 = 5;
-const TO_CL_DROP: u8 = 6;
-const TO_TIMER_APP: u8 = 8;
-const TO_ASM_ACTIVE: u8 = 9;
 const PGM_RUNNING: u8 = 1;
 const SCRUPD_AUTO: u8 = 0;
 
@@ -95,8 +85,9 @@ extern var programRunStop: u8;
 extern var screenUpdatingMode: u8;
 
 // --- external functions ----------------------------------------------------
-const TimerFn = ?*const fn (u16) callconv(.c) void;
-const GSourceFunc = ?*const fn (?*anyopaque) callconv(.c) c_int;
+const GSourceFunc = *const fn (?*anyopaque) callconv(.c) c_int;
+const GThreadFunc = *const fn (?*anyopaque) callconv(.c) ?*anyopaque;
+const G_SOURCE_REMOVE: c_int = 0;
 
 extern fn z47_startup_init_ui(argc: *c_int, argv: *[*][*:0]u8) void;
 extern fn z47_startup_enter_mainloop() void;
@@ -131,17 +122,14 @@ extern var snapKeepShift: bool;
 extern fn fnWriteCatSequence(fcnsPath: [*:0]const u8, menusPath: [*:0]const u8) void;
 extern fn refreshScreen(source: u16) void;
 extern fn installCoreHostHooks() void;
-extern fn refreshFn(timerType: u16) void;
-extern fn fnTimerReset() void;
-extern fn fnTimerConfig(nr: u8, func: TimerFn, param: u16) void;
 extern fn runFunction(func: i16) void;
-extern fn refreshLcd(data: ?*anyopaque) callconv(.c) c_int;
-extern fn refreshTimer(data: ?*anyopaque) callconv(.c) c_int;
-extern fn execFnTimeout(key: u16) void;
-extern fn shiftCutoff(param: u16) void;
-extern fn fnTimerDummy1(param: u16) void;
-extern fn execTimerApp(timerType: u16) void;
-extern fn gdk_threads_add_timeout(interval: c_uint, function: GSourceFunc, data: ?*anyopaque) c_uint;
+extern fn mainLoop() void;
+extern fn saveCalc() void;
+extern fn keyFromGui(fromGui: bool) void;
+extern fn guiStartCalcThread(threadMain: GThreadFunc, data: ?*anyopaque) void;
+extern fn guiJoinCalcThread() void;
+extern fn gtk_main_quit() void;
+extern fn g_idle_add(function: GSourceFunc, data: ?*anyopaque) c_uint;
 extern fn __gmp_set_memory_functions(
     alloc_fn: *const fn (usize) callconv(.c) ?*anyopaque,
     realloc_fn: *const fn (?*anyopaque, usize, usize) callconv(.c) ?*anyopaque,
@@ -288,6 +276,7 @@ fn printHelp(activated: [*:0]const u8) void {
     _ = printf("%s47 --hp35                : Setting profile: HP-35 tribute\n\n", cc);
     _ = printf("%s47 --deadkeys            : typewriter style dead keys\n", cc);
     _ = printf("%s47 --swapctrlcode        : ctrl fix for Swiss keyboards\n", cc);
+    _ = printf("%s47 --ff                  : PC shift key double-press reaches g, as the single f/g key does\n", cc);
     _ = printf("%s47 --testPgms            : load the test programs testPgms.bin if present; reset calculator with testPgms and create new backup.cfg when exit\n", cc);
     _ = printf("%s47 --testData            : load the test data in Reg 10 to Reg 38\n", cc);
     _ = printf("%s47 --help                : list all SIM switches\n", cc);
@@ -471,6 +460,10 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
             swapCtrlCode = true;
             _ = printf("Activated: %s\n", argv[arg]);
         }
+        if (argEql(argv[arg], "--ff")) {
+            forceFf = true;
+            _ = printf("Activated: %s\n", argv[arg]);
+        }
         if (argEql(argv[arg], "--writeexportall")) {
             _ = printf("Activated: %s\n", argv[arg]);
             writeExportAll = true;
@@ -642,19 +635,25 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
 
     refreshScreen(190);
 
-    _ = gdk_threads_add_timeout(SCREEN_REFRESH_PERIOD, &refreshLcd, null);
-    fnTimerReset();
-    fnTimerConfig(TO_FG_LONG, &refreshFn, TO_FG_LONG);
-    fnTimerConfig(TO_CL_LONG, &refreshFn, TO_CL_LONG);
-    fnTimerConfig(TO_FG_TIMR, &refreshFn, TO_FG_TIMR);
-    fnTimerConfig(TO_FN_LONG, &refreshFn, TO_FN_LONG);
-    fnTimerConfig(TO_FN_EXEC, &execFnTimeout, 0);
-    fnTimerConfig(TO_3S_CTFF, &shiftCutoff, TO_3S_CTFF);
-    fnTimerConfig(TO_CL_DROP, &fnTimerDummy1, TO_CL_DROP);
-    fnTimerConfig(TO_TIMER_APP, &execTimerApp, 0);
-    fnTimerConfig(TO_ASM_ACTIVE, &refreshFn, TO_ASM_ACTIVE);
-    _ = gdk_threads_add_timeout(5, &refreshTimer, null);
+    keyFromGui(true);
+    guiStartCalcThread(&calcThreadMain, null);
+    z47_startup_enter_mainloop();
+    guiJoinCalcThread();
 
+    readyToExit();
+    return 0;
+}
+
+fn quitGtk(unused: ?*anyopaque) callconv(.c) c_int {
+    _ = unused;
+    gtk_main_quit();
+    return G_SOURCE_REMOVE;
+}
+
+// The calculator thread of an interactive run: the main loop runs until the
+// calculator switches off, and the state is saved then.
+fn calcThreadMain(unused: ?*anyopaque) callconv(.c) ?*anyopaque {
+    _ = unused;
     if (getSystemFlag(FLAG_AUTXEQ)) {
         clearSystemFlag(FLAG_AUTXEQ);
         if (programRunStop != PGM_RUNNING) {
@@ -664,9 +663,12 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
         refreshScreen(191);
     }
 
-    z47_startup_enter_mainloop();
-    return 0;
+    mainLoop();
+    saveCalc();
+    _ = g_idle_add(&quitGtk, null);
+    return null;
 }
 
 extern var testDeadKeys: bool;
 extern var swapCtrlCode: bool;
+extern var forceFf: bool;

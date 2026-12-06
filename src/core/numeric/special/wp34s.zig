@@ -125,9 +125,6 @@ fn const_9000() *const real_t {
 fn const_995on1000() *const real_t {
     return consts.c5696();
 }
-fn const_1e_10000() *const real_t {
-    return consts.c5684();
-}
 fn const_1e_24() *const real_t {
     return consts.c4472();
 }
@@ -441,7 +438,7 @@ pub fn realSetZero(r: *real_t) void {
 pub const realIsNegative = math_real_predicates.realIsNegative;
 pub const realIsPositive = math_real_predicates.realIsPositive;
 pub const realIsZero = math_real_predicates.realIsZero;
-const realIsSpecial = math_real_predicates.realIsSpecial;
+pub const realIsSpecial = math_real_predicates.realIsSpecial;
 pub fn realIsInfinite(source: *const real_t) bool {
     return (source.bits & 0x40) != 0;
 }
@@ -2135,7 +2132,7 @@ fn igammaTemmeTail(a: *const real_t, x: *const real_t, res: *real_t, realContext
 }
 
 // ===========================================================================
-// gser / gcheckSmall / gcf / gserUpper (static) + WP34S_GammaP
+// gser / gcf / gserUpper (static) + WP34S_GammaP
 // ===========================================================================
 fn gser(a: *const real_t, x: *const real_t, gln: *const real_t, res: *real_t, realContext: *realContext_t) void {
     var ap: real_t = undefined;
@@ -2171,13 +2168,6 @@ fn gser(a: *const real_t, x: *const real_t, gln: *const real_t, res: *real_t, re
     return;
 }
 
-fn gcheckSmall(v: *real_t, realContext: *realContext_t) void {
-    _ = realContext;
-    if (math_comparison_reals.realCompareAbsLessThan(v, const_1e_10000())) {
-        realCopy(const_1e_10000(), v);
-    }
-}
-
 fn gcf(a: *const real_t, x: *const real_t, gln: *const real_t, res: *real_t, realContext: *realContext_t) void {
     var an: real_t = undefined;
     var b: real_t = undefined;
@@ -2191,7 +2181,6 @@ fn gcf(a: *const real_t, x: *const real_t, gln: *const real_t, res: *real_t, rea
 
     realAdd(x, const_1(), &t, realContext);
     realSubtract(&t, a, &b, realContext); // b = (x+1) - a
-    gcheckSmall(&b, realContext);
     realSetPlusInfinity(&c);
     realDivide(const_1(), &b, &d, realContext);
     realCopy(&d, &h);
@@ -2204,11 +2193,9 @@ fn gcf(a: *const real_t, x: *const real_t, gln: *const real_t, res: *real_t, rea
         realAdd(&b, const_2(), &b, realContext);
         realMultiply(&an, &d, &t, realContext);
         realAdd(&t, &b, &v, realContext);
-        gcheckSmall(&v, realContext);
         realDivide(const_1(), &v, &d, realContext);
         realDivide(&an, &c, &t, realContext);
         realAdd(&b, &t, &c, realContext);
-        gcheckSmall(&c, realContext);
         realMultiply(&d, &c, &t, realContext);
         realMultiply(&h, &t, &u, realContext);
         if (math_comparison_reals.realCompareEqual(&u, &h)) {
@@ -2515,28 +2502,16 @@ pub export fn WP34S_Erfc(x: *const real_t, res: *real_t, realContext: *realConte
 }
 
 // ===========================================================================
-// betaFractionCheckScale / betaFractionStep (static) + WP34S_BetaFraction
+// betaFractionStep (static) + WP34S_BetaFraction
 // ===========================================================================
-fn betaFractionCheckScale(value: *real_t) void {
-    if (math_comparison_reals.realCompareAbsLessThan(value, const_1e_10000())) {
-        const negative = realIsNegative(value);
-        realCopy(const_1e_10000(), value);
-        if (negative) {
-            realSetNegativeSign(value);
-        }
-    }
-}
-
 fn betaFractionStep(coefficient: *const real_t, d: *real_t, c: *real_t, realContext: *realContext_t) void {
     var term: real_t = undefined;
     var value: real_t = undefined;
 
     realFMA(coefficient, d, const_1(), &value, realContext);
-    betaFractionCheckScale(&value);
     realDivide(const_1(), &value, d, realContext);
     realDivide(coefficient, c, &term, realContext);
     realAdd(&term, const_1(), c, realContext);
-    betaFractionCheckScale(c);
 }
 
 /// Evaluates an incomplete-beta continued fraction by the modified Lentz method;
@@ -2565,7 +2540,6 @@ pub export fn WP34S_BetaFraction(a: *const real_t, b: *const real_t, x: *const r
     realDivide(x, &ap1, &term, realContext);
     realFMA(&term, &ab, const__1(), &term, realContext);
     realChangeSign(&term);
-    betaFractionCheckScale(&term);
     realDivide(const_1(), &term, &d, realContext);
     realCopy(&d, res);
     realSetZero(&m);
@@ -2613,94 +2587,8 @@ pub export fn WP34S_BetaFraction(a: *const real_t, b: *const real_t, x: *const r
 }
 
 // ===========================================================================
-// check_low / ib_step / betacf (static) + WP34S_betai
+// WP34S_betai
 // ===========================================================================
-fn check_low(d: *real_t) void {
-    var real_1e_32: real_t = undefined;
-
-    realSetOne(&real_1e_32);
-    real_1e_32.exponent -= 32;
-    if (math_comparison_reals.realCompareAbsLessThan(d, &real_1e_32)) {
-        realCopy(d, &real_1e_32);
-    }
-}
-
-fn ib_step(aa: *const real_t, d: *real_t, c: *real_t, realContext: *realContext_t) void {
-    var t: real_t = undefined;
-    var u: real_t = undefined;
-
-    realMultiply(aa, d, &t, realContext);
-    realAdd(&t, const_1(), &u, realContext); // d = 1+aa*d
-    check_low(&u);
-    realDivide(const_1(), &u, d, realContext);
-    realDivide(aa, c, &t, realContext);
-    realAdd(&t, const_1(), c, realContext); // c = 1+aa/c
-    check_low(c);
-}
-
-fn betacf(a: *const real_t, b: *const real_t, x: *const real_t, r: *real_t, realContext: *realContext_t) void {
-    var aa: real_t = undefined;
-    var c: real_t = undefined;
-    var d: real_t = undefined;
-    var apb: real_t = undefined;
-    var am1: real_t = undefined;
-    var ap1: real_t = undefined;
-    var m: real_t = undefined;
-    var m2: real_t = undefined;
-    var oldr: real_t = undefined;
-    var t: real_t = undefined;
-    var u: real_t = undefined;
-    var v: real_t = undefined;
-    var w: real_t = undefined;
-    var loop: i32 = 0;
-
-    realAdd(a, const_1(), &ap1, realContext); // ap1 = 1+a
-    realSubtract(a, const_1(), &am1, realContext); // am1 = a-1
-    realAdd(a, b, &apb, realContext); // apb = a+b
-    realSetOne(&c); // c = 1
-    realDivide(x, &ap1, &t, realContext);
-    realMultiply(&t, &apb, &u, realContext);
-    realSubtract(const_1(), &u, &t, realContext); // t = 1-apb*x/ap1
-    check_low(&t);
-    realDivide(const_1(), &t, &d, realContext); // d = 1/t
-    realCopy(&d, r); // res = d
-    realSetZero(&m);
-    var i: i32 = 0;
-    while (i < 500) : (i += 1) {
-        realCopy(r, &oldr);
-        realAdd(&m, const_1(), &m, realContext); // m = i+1
-        realMultiply(&m, const_2(), &m2, realContext);
-        realSubtract(b, &m, &t, realContext);
-        realMultiply(&t, &m, &u, realContext);
-        realMultiply(&u, x, &t, realContext); // t = m*(b-m)*x
-        realAdd(&am1, &m2, &u, realContext);
-        realAdd(a, &m2, &v, realContext);
-        realMultiply(&u, &v, &w, realContext); // w = (am1+m2)*(a+m2)
-        realDivide(&t, &w, &aa, realContext); // aa = t/w
-        ib_step(&aa, &d, &c, realContext);
-        realMultiply(r, &d, &t, realContext);
-        realMultiply(&t, &c, r, realContext); // r = r*d*c
-        realAdd(a, &m, &t, realContext);
-        realAdd(&apb, &m, &u, realContext);
-        realMultiply(&t, &u, &w, realContext);
-        realMultiply(&w, x, &t, realContext);
-        realMinus(&t, &w, realContext); // w = -(a+m)*(apb+m)*x
-        realAdd(a, &m2, &t, realContext);
-        realAdd(&ap1, &m2, &u, realContext);
-        realMultiply(&t, &u, &v, realContext); // v = (a+m2)*(ap1+m2)
-        realDivide(&w, &v, &aa, realContext); // aa = w/v
-        ib_step(&aa, &d, &c, realContext);
-        realMultiply(&d, &c, &v, realContext);
-        realMultiply(r, &v, r, realContext); // r *= d*c
-        if (math_comparison_reals.realCompareEqual(&oldr, r)) {
-            break;
-        }
-        if (monitorExit(&loop, "Iter: ")) {
-            break;
-        }
-    }
-}
-
 pub export fn WP34S_betai(b: *const real_t, a: *const real_t, x: *const real_t, res: *real_t, realContext: *realContext_t) callconv(.c) void {
     var t: real_t = undefined;
     var u: real_t = undefined;
@@ -2723,7 +2611,8 @@ pub export fn WP34S_betai(b: *const real_t, a: *const real_t, x: *const real_t, 
         realMultiply(a, &v, &t, realContext);
         realSubtract(&t, &u, &v, realContext); // v = lng(...)+a.ln(x)
         realSubtract(const_1(), x, &y, realContext); // y = 1-x
-        WP34S_Ln(&y, &u, realContext); // u = ln(1-x)
+        realMinus(x, &u, realContext);
+        WP34S_Ln1P(&u, &u, realContext); // u = ln(1-x)
         realMultiply(&u, b, &t, realContext);
         realAdd(&t, &v, &u, realContext); // u = lng(...)+a.ln(x)+b.ln(1-x)
         math_command_wrappers.realExp(&u, &w, realContext);
@@ -2737,7 +2626,10 @@ pub export fn WP34S_betai(b: *const real_t, a: *const real_t, x: *const real_t, 
         if (limit != 0) {
             realSetZero(res);
         } else {
-            betacf(a, b, x, &t, realContext);
+            if (!WP34S_BetaFraction(a, b, x, -37, 500, &t, realContext)) {
+                realSetNaN(res);
+                return;
+            }
             realDivide(&t, a, &u, realContext);
             realMultiply(&w, &u, res, realContext);
         }
@@ -2745,7 +2637,10 @@ pub export fn WP34S_betai(b: *const real_t, a: *const real_t, x: *const real_t, 
         if (limit != 0) {
             realSetOne(res);
         } else {
-            betacf(b, a, &y, &t, realContext);
+            if (!WP34S_BetaFraction(b, a, &y, -37, 500, &t, realContext)) {
+                realSetNaN(res);
+                return;
+            }
             realDivide(&t, b, &u, realContext);
             realMultiply(&w, &u, &t, realContext);
             realSubtract(const_1(), &t, res, realContext);

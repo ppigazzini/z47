@@ -1,0 +1,22 @@
+;*************************************************************
+;** Soft key labels figlabel() writes in more than 16 bytes **
+;** with their NUL: I+ with an I of 10000 (FARG=1), a       **
+;** showText of 14 letters (FARG=2), a label of 8 bytes     **
+;** with a value of -9999 (FARG=3), a label of 15 bytes     **
+;** with a negative value (FARG=4), and a label whose three **
+;** 100k compressConversionName() writes as 7 bytes each    **
+;** (FARG=5). X is the byte length of the label.            **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+Func: fnFigLabelCov
+In:  FARG=1
+Out: EC=0 RX=Real:"16"
+In:  FARG=2
+Out: EC=0 RX=Real:"28"
+In:  FARG=3
+Out: EC=0 RX=Real:"18"
+In:  FARG=4
+Out: EC=0 RX=Real:"17"
+In:  FARG=5
+Out: EC=0 RX=Real:"25"

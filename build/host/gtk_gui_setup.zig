@@ -66,11 +66,7 @@ extern var screen: ?*GtkWidget;
 extern var screenStride: i16;
 extern var screenData: [*]u32;
 
-extern fn z47_destroyCalc(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int;
-extern fn z47_keyPressed_wrapper(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int;
-extern fn z47_keyReleased_wrapper(widget: ?*anyopaque, event: ?*GdkEventKey, data: ?*anyopaque) c_int;
-extern fn z47_onConfigureEvent(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int;
-extern fn z47_onUIActivity(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) c_int;
+const events = @import("gtk_gui_events.zig");
 extern fn cairo_format_stride_for_width(format: c_int, width: c_int) c_int;
 // C's malloc, read as the RGB24 pixels screenData holds: its result is aligned
 // for any object.
@@ -147,14 +143,10 @@ pub fn configureWindowLayout() void {
     gtk_widget_set_name(frmCalc, "mainWindow");
     gtk_window_set_resizable(frmCalc, 0);
     gtk_window_set_title(frmCalc, if (isR47FAM()) "R47" else "C47");
-    _ = g_signal_connect_data(frmCalc, "destroy", &z47_destroyCalc, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "key_press_event", &z47_keyPressed_wrapper, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "key_release_event", &z47_keyReleased_wrapper, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "configure-event", &z47_onConfigureEvent, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "configure-event", &z47_onUIActivity, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "button-press-event", &z47_onUIActivity, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "focus-in-event", &z47_onUIActivity, null, null, 0);
-    _ = g_signal_connect_data(frmCalc, "focus-out-event", &z47_onUIActivity, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "delete-event", &events.deleteCalc, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "key_press_event", &events.keyPressed, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "key_release_event", &events.keyReleased, null, null, 0);
+    _ = g_signal_connect_data(frmCalc, "configure-event", &events.onConfigureEvent, null, null, 0);
 
     if (BIG_SCREEN_COEF > 1) {
         gtk_window_set_decorated(frmCalc, 0);

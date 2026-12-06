@@ -1300,13 +1300,18 @@ pub export fn drawBattery(voltage: u16) callconv(.c) void {
 }
 
 // ===========================================================================
-// showHideUsbLowBattery (DMCP-only)
+// showHideUsbLowBattery. The main loop calls it on every build; the status bar
+// only on firmware.
 // ===========================================================================
 fn showHideUsbLowBatteryImpl() callconv(.c) void {
     if (!getSystemFlag(FLAG_USB) and sbBatVoltage()) {
-        // The rate-limited reading, so the gauge adds no ADC conversion of its own and
-        // does not dip whenever the LCD or IR draws current.
-        drawBattery(@intCast(minI(updateVbatIntegrated(false), vbatVIntegrated)));
+        if (comptime dmcp_build) {
+            // The rate-limited reading, so the gauge adds no ADC conversion of its own and
+            // does not dip whenever the LCD or IR draws current.
+            drawBattery(@intCast(minI(updateVbatIntegrated(false), vbatVIntegrated)));
+        } else {
+            drawBattery(@bitCast(exponentLimit)); // RNG nnnn is the battery voltage in the simulator
+        }
         return;
     }
     const glyph: ?[*:0]const u8 = if (getSystemFlag(FLAG_USB)) STD_USB_SYMBOL else if (getSystemFlag(FLAG_LOWBAT)) STD_BATTERY else null;
@@ -1466,9 +1471,8 @@ fn showHideStackLiftImpl() callconv(.c) void {
 }
 
 comptime {
-    if (dmcp_build) {
-        @export(&showHideUsbLowBatteryImpl, .{ .name = "showHideUsbLowBattery", .linkage = .strong });
-    } else {
+    @export(&showHideUsbLowBatteryImpl, .{ .name = "showHideUsbLowBattery", .linkage = .strong });
+    if (!dmcp_build) {
         @export(&showHideStackLiftImpl, .{ .name = "showHideStackLift", .linkage = .strong });
     }
 }

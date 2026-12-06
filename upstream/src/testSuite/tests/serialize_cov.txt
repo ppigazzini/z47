@@ -44,6 +44,16 @@ Func: fnBackupDecimalCov
 In:  FARG=5
 Out: EC=0 RX=Real:"1"
 
+; an edit in the open matrix editor survives the save and the restore without a second allocation
+Func: fnBackupMimCov
+In:  FARG=0 RX=ReMa:"M1,2[0,1]"
+Out: EC=0 RX=Real:"1"
+
+; the name of the last state file and the three folders of the file chooser, filled to the end with no NUL, are restored with a NUL
+Func: fnBackupTextNulCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
+
 ; seed a little varied state, then round-trip it through backup.cfg
 Func: fnStore
 In:  FARG=0 RX=Real:"1234.5678"

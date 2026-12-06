@@ -40,8 +40,8 @@ import sys
 FORCE = re.compile(r'(?m)^\s*_\s*=\s*@import\("([^"]+\.zig)"\)\s*;')
 # Zig exports a symbol three ways and a detector that knows only one reports
 # confident nonsense: `pub export fn`, a bare `export fn` (file-scope, no pub), and
-# `@export(&decl, .{ .name = ... })`. keyboard_state_ringbuffer.zig uses the third
-# form exclusively -- seven times -- and a `pub export`-only regex called it dead.
+# `@export(&decl, .{ .name = ... })`. keyboard_state.zig exports the key ring
+# buffer in the third form, and a `pub export`-only regex calls such a file dead.
 EXPORT = re.compile(
     r"(?m)^\s*(?:pub\s+)?export\s+(?:fn|var|const)\s+\w+"
     r"|@export\s*\("

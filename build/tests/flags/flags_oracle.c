@@ -34,6 +34,7 @@
 #define didSystemFlagChange oracle_didSystemFlagChange
 #define setSystemFlagChanged oracle_setSystemFlagChanged
 #define setAllSystemFlagChanged oracle_setAllSystemFlagChanged
+#define restoreSystemFlags oracle_restoreSystemFlags
 #define forceSystemFlag oracle_forceSystemFlag
 #define getFlag oracle_getFlag
 #define fnGetSystemFlag oracle_fnGetSystemFlag

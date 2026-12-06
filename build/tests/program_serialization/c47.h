@@ -95,6 +95,7 @@ extern labelList_t *labelList;
 extern programList_t *programList;
 extern tamState_t tam;
 extern int16_t dynamicMenuItem;
+extern uint8_t programRunStop;
 extern uint8_t temporaryInformation;
 extern int16_t lastFunc;
 extern uint8_t calcMode;

@@ -1168,7 +1168,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     // and each newly claimed block undefined, so a read or write through a freed
     // block, or a decision taken on bytes nothing wrote, is reported at the
     // instruction; every run fails on any memcheck report. The runs share one
-    // working directory and its c47.sav, so they are chained, not parallel.
+    // working directory and its c47Test.sav, so they are chained, not parallel.
     // The corpora start valgrind once per file and load mode, and reading a
     // harness's DWARF at every start costs more than the run itself, so they run
     // copies stripped of debug sections; the symbol table stays, and a report
@@ -1211,9 +1211,9 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const progmem_test_step = b.step("state-progmem-test", "Run the program-memory pointer-math harness (NEW_HW + OLD_HW)");
     progmem_test_step.dependOn(&run_progmem_test.step);
 
-    // The DMCP key ring buffer is `#if DMCP_BUILD`-only, so the host testSuite
-    // never reaches it; its embedded tests are the only host check of the buffer
-    // mechanics.
+    // The key ring buffer the main loop dispatches from. The testSuite pushes no
+    // keys, so it never fills or wraps the buffer; its embedded tests are the
+    // only check of the buffer mechanics.
     const ringbuffer_test_module = b.createModule(.{
         .root_source_file = b.path("src/core/input/keyboard_state_ringbuffer.zig"),
         .target = context.host_target,
@@ -1222,7 +1222,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     keyboard_state.addBuildOptions(b, ringbuffer_test_module, .{});
     const ringbuffer_test = b.addTest(.{ .root_module = ringbuffer_test_module });
     const run_ringbuffer_test = b.addRunArtifact(ringbuffer_test);
-    const ringbuffer_test_step = b.step("keyboard_ringbuffer_test", "Run the DMCP key ring-buffer mechanics tests");
+    const ringbuffer_test_step = b.step("keyboard_ringbuffer_test", "Run the key ring-buffer mechanics tests");
     ringbuffer_test_step.dependOn(&run_ringbuffer_test.step);
 
     // The idiomatic-refactor colocated `test {}` blocks. These

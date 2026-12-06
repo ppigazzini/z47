@@ -635,10 +635,15 @@ fn decodeLiteral(literalAddress_arg: [*c]u8) void {
     literalAddress += 1;
     switch (kind) {
         BINARY_SHORT_INTEGER => {
-            _ = reallocateRegister(TEMP_REGISTER_1, dtShortInteger, 0, literalAddress[0]);
+            const base: u8 = literalAddress[0];
             literalAddress += 1;
+
+            _ = reallocateRegister(TEMP_REGISTER_1, dtShortInteger, 0, if (abi.config_bounds.isShortIntegerBase(base)) base else 10);
             _ = frontier_char_string.xcopy(getRegisterDataPointer(TEMP_REGISTER_1), literalAddress, toBytes(SHORT_INTEGER_SIZE_IN_BLOCKS));
             frontier_display.shortIntegerToDisplayString(TEMP_REGISTER_1, tmpString, @intFromBool(false), noBaseOverride, SCREEN_WIDTH);
+            if (!abi.config_bounds.isShortIntegerBase(base)) { // the digits are in base 10, and the ?? of a text literal without a base replaces the base 10 glyph
+                _ = frontier_char_string.xcopy(tmpString + @as(usize, @intCast(stringByteLength(tmpString))) - 2, &baseChars, 2);
+            }
         },
 
         BINARY_REAL34 => {
@@ -660,7 +665,7 @@ fn decodeLiteral(literalAddress_arg: [*c]u8) void {
             var dispStringPtr: [*c]u8 = tmpString;
             var sourceStringPtr: [*c]u8 = tmpStringLabelOrVariableName;
             var base: u8 = literalAddress[0];
-            if (base > 16) { // bases above 16 are invalid; baseChars[] only spans 0..16
+            if (!abi.config_bounds.isShortIntegerBase(base)) { // baseChars[] only spans 0..16, and 0 is no base for the entry that edits the literal
                 base = 0;
             }
             decodedIntegerBase = base;

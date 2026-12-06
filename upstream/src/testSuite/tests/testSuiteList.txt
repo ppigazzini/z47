@@ -509,6 +509,7 @@ tag_expfixed_cov
 serialize_state_cov
 pgm_solve_cov
 mvarmenu_cov
+figlabel_cov
 
 ; deriv_mvar_cov loads a program and creates the named variables x and p, so it
 ; belongs with pgm_solve_cov after programs.txt and before the resetting serialize_cov.
@@ -532,12 +533,24 @@ readp_cov
 ; serialize_cov resets the calculator.
 shortint_restore_cov
 load_ram_full
+load_locals_cov
+
+; the week rule days a state file supplies are bounded; saves and reloads the
+; state, so it runs with the other state tests and before serialize_cov.
+restore_week_cov
 
 serialize_cov
+
+; the base of a short integer a file supplies is bounded; saves and
+; reloads the state.
+restore_base_cov
 
 graphs_cov
 
 realtodouble_cov
+
+; SHOW of a short integer builds its digits inside tmpString.
+show_short_int_cov
 
 algdep_cov
 algfunc_gen
@@ -549,6 +562,17 @@ nested_cov
 ; a program stopped by an error keeps the stack at the error point; stages its own programs, so it runs after serialize_cov's reset.
 undo_on_error
 
+; the UTF-8 text of a string; saves and reloads the state.
+utf8_encode_cov
+
 config_cov
+
+; trunc follows config_cov, which leaves the pool reset. With a fragmented pool the
+; wrapped request of a matrix too large for a uint16_t fails by itself, and the case
+; passes whether the size is bounded or not.
+trunc
 stack_cov
 scaled_integer
+
+; the listing export of the longest literals: stages and clears its own programs.
+export_literal_cov

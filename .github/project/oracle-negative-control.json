@@ -134,8 +134,8 @@
       "step": "tone_parity",
       "what": "a tone plays the wrong frequency",
       "file": "src/shell/audio/tone.zig",
-      "find": "pub export const frequency: [10]u32 = .{ 164814, 220000, 246942, 277183, 293665, 329628, 369995, 415305, 440000, 554365 };",
-      "replace": "pub export const frequency: [10]u32 = .{ 164814, 220000, 246942, 277183, 293665, 329628, 369995, 415305, 441000, 554365 };",
+      "find": ".{ 164814, 220000, 246942, 277183, 293665, 329628, 369995, 415305, 440000, 554365 };",
+      "replace": ".{ 164814, 220000, 246942, 277183, 293665, 329628, 369995, 415305, 441000, 554365 };",
       "why": "The frequency table is what this lane compares."
     },
     {
@@ -259,7 +259,7 @@
       "step": "math_atan_oracle",
       "what": "atan skips its 1/x range reduction",
       "file": "src/core/numeric/trig/wp34s_atan.zig",
-      "find": "    const invert = math_comparison_reals.realCompareGreaterThan(@alignCast(a), @alignCast(const_1()));",
+      "find": "    const invert = math_comparison_reals.realCompareGreaterThan(a, const_1());",
       "replace": "    const invert = false;",
       "why": "Every case in this lane runs at ctxtReal39, and at the 9af328a87 pin that precision reduces against a tenth-spaced table rather than through the Taylor series -- so a mutant in the Taylor kernel is unreachable from here and this one moved to the table path's own reduction. Without it an argument above one lands outside the table and the lane's 2, 10 and 1E100 cases all move. NOTE: no lane in this tree drives the Taylor path or the 1071-digit implementations at all."
     },
@@ -286,7 +286,7 @@
       "step": "math_real_trig_primitives_oracle",
       "what": "asin accepts an argument above one instead of answering NaN",
       "file": "src/core/numeric/trig/wp34s_atan.zig",
-      "find": "    realCopyAbs(x, abx);\n    if (math_comparison_reals.realCompareGreaterThan(@alignCast(abx), @alignCast(const_1()))) {\n        realSetNaN(angle);\n        return false;\n    }\n    // angle = atan2(x, sqrt((1-|x|)*(1+|x|)))",
+      "find": "    realCopyAbs(x, abx);\n    if (math_comparison_reals.realCompareGreaterThan(abx, const_1())) {\n        realSetNaN(angle);\n        return false;\n    }\n    // angle = atan2(x, sqrt((1-|x|)*(1+|x|)))",
       "replace": "    realCopyAbs(x, abx);\n    // angle = atan2(x, sqrt((1-|x|)*(1+|x|)))",
       "why": "Kept because the reason is worth more than the entry. This lane drives Asin/Acos/SinhCosh/Tanh/ArcSinh/ArcTanh, not the circular Taylor kernel -- a mutant in that kernel SURVIVED because at 39 digits its branch is never taken. The killing mutant for this lane is the asin arithmetic below.",
       "expected_survivor": "EQUIVALENT, not a gap. The corpus does drive asin at 2 and -2, but the guard is only an early-out: without it, 1-x*x is negative, realSquareRoot answers NaN and the whole expression is NaN anyway. Both sides agree either way."

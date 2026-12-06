@@ -12,8 +12,19 @@
 // the pinned upstream headers.
 
 const std = @import("std");
+const builtin = @import("builtin");
 
 const primitives = @import("primitives.zig");
+
+/// defines.h C47_PATH_MAX: PATH_MAX where the target's libc headers define it,
+/// MAX_PATH otherwise, and 1024 when neither does. The PC_BUILD folder strings,
+/// the screen capture name and the HAL's _ioFileNameOverride are this wide, and
+/// the C the testSuite and the parity lanes compile fills them to this width.
+pub const C47_PATH_MAX: usize = switch (builtin.os.tag) {
+    .linux => 4096, // glibc's <linux/limits.h>
+    .windows => 260, // mingw's <limits.h>
+    else => 1024, // <sys/syslimits.h> on macOS, and the 1024 fallback
+};
 
 // Re-exported: 178 files reach these as `abi.types.X`, and moving a declaration
 // between files inside `abi/` is not a reason to touch any of them.
@@ -666,6 +677,10 @@ pub const fmtGBuf = float_format.fmtGBuf;
 // Shared std-only pure integer primitives (gcd, isqrt, mod-exp, ...). Reachable
 // as `abi.int_math.*` from any owner; unit-tested under `zig build test:unit`.
 pub const int_math = @import("int_math.zig");
+
+// The bounds config.c applies to a short-integer base or a week rule day that a
+// file, a register or a program step supplies. Reachable as `abi.config_bounds.*`.
+pub const config_bounds = @import("config_bounds.zig");
 
 // Shared std-only byte<->allocation-block arithmetic (round bytes up to whole
 // 4-byte blocks / multiply back). Reachable as `abi.block_math.*`; state memory

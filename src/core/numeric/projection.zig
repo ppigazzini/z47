@@ -251,7 +251,9 @@ pub fn arg() void {
 }
 
 fn magnitudeLongInteger() callconv(.c) void {
-    runtime.setRegisterLongIntegerSign(runtime.REGISTER_X, runtime.LI_POSITIVE);
+    if (runtime.getRegisterLongIntegerSign(runtime.REGISTER_X) == runtime.LI_NEGATIVE) {
+        runtime.setRegisterLongIntegerSign(runtime.REGISTER_X, runtime.LI_POSITIVE);
+    }
 }
 
 fn magnitudeShortInteger() callconv(.c) void {

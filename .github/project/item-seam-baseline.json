@@ -4662,16 +4662,16 @@
    "9876"
   ],
   "2046": [
-   "&itemToBeCoded",
-   "9876"
+   "if (option_xfn_1000) ext_fnKeysManagement else &itemToBeCoded",
+   "67"
   ],
   "2047": [
    "&itemToBeCoded",
    "9876"
   ],
   "2048": [
-   "&itemToBeCoded",
-   "9876"
+   "if (option_xfn_1000) ext_fnKeysManagement else &itemToBeCoded",
+   "69"
   ],
   "2049": [
    "&itemToBeCoded",
@@ -6910,7 +6910,7 @@
    "10015"
   ],
   "2552": [
-   "&itemToBeCoded",
+   "if (option_xfn_1000) ext_fnXShow else &itemToBeCoded",
    "9876"
   ],
   "2553": [
@@ -7038,8 +7038,8 @@
    "2580"
   ],
   "2581": [
-   "&itemToBeCoded",
-   "9876"
+   "if (option_xfn_1000) ext_fnXXfn else &itemToBeCoded",
+   "2581"
   ],
   "2582": [
    "if (option_xfn_1000) ext_fnXXfn else &itemToBeCoded",
@@ -7102,8 +7102,8 @@
    "4"
   ],
   "2596": [
-   "&itemToBeCoded",
-   "9876"
+   "if (option_xfn_1000) ext_fnXXfn else &itemToBeCoded",
+   "2596"
   ],
   "2597": [
    "if (option_eml) ext_fnEML else &itemToBeCoded",
@@ -7170,12 +7170,12 @@
    "127"
   ],
   "2610": [
-   "&itemToBeCoded",
+   "ext_fnGetXSignificantDigits",
    "9876"
   ],
   "2611": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnSetXSignificantDigits",
+   "10001"
   ],
   "2612": [
    "&itemToBeCoded",
@@ -8002,7 +8002,7 @@
    "9876"
   ],
   "2799": [
-   "&itemToBeCoded",
+   "ext_fn42Return",
    "9876"
   ],
   "28": [

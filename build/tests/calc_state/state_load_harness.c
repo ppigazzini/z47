@@ -31,8 +31,8 @@
 //         file that makes the parser loop forever shows up as exit 124.
 //
 // The restore path opens ioPathManualSave, which the testSuite HAL maps to
-// "c47.sav" relative to the working directory, so this harness COPIES the corpus
-// file there before loading. That clobbers c47.sav in the CWD -- the same file
+// "c47Test.sav" relative to the working directory, so this harness COPIES the corpus
+// file there before loading. That clobbers c47Test.sav in the CWD -- the same file
 // save_load_parity_harness.c writes, and the gate runs lanes sequentially.
 
 #include <c47.h>
@@ -66,7 +66,7 @@ extern int  z47_free_list_audit_free_space(void);
 extern uint32_t z47_calc_state_get_loaded_version(void);
 
 #define LM_ALL 0
-#define STATE_FILE "c47.sav"
+#define STATE_FILE "c47Test.sav"
 
 // defines.h is not visible here, so mirror the load modes the runner sweeps.
 // A mode outside the known set is passed through unchanged: feeding the restore

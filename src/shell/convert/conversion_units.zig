@@ -120,7 +120,7 @@ const OFF_const_20 = 12416;
 const conversionFactorOffsets = [_]?u32{
     1948, // 0 constFactorFt2Hectare = const_Ft2ToHa
     1964, // 1 constFactorFt2M2 = const_Ft2ToM2
-    15388, // 2 constFactorHectareKm2 = const_100
+    15376, // 2 constFactorHectareKm2 = const_100
     2444, // 3 constFactorAcreHa = const_AccreToHa
     2464, // 4 constFactorAcreusHa = const39_AccreusToHa
     3356, // 5 constFactorAtmPa = const_AtmToPa
@@ -198,15 +198,15 @@ const conversionFactorOffsets = [_]?u32{
     3644, // 77 constFactorFpftomph = const39_fpfToMph
     3680, // 78 constFactorFpstokph = const_fpsToKph
     3696, // 79 constFactorFpstomps = const_fpsToMps
-    15388, // 80 constFactorL100Tokml = const_100
+    15376, // 80 constFactorL100Tokml = const_100
     null, // 81 constFactorKmletok100K (no factor)
-    15388, // 82 constFactorK100Ktokmk = const_100
+    15376, // 82 constFactorK100Ktokmk = const_100
     null, // 83 constFactorL100Tomgus (no factor)
     null, // 84 constFactorMgeustok100M (no factor)
     2048, // 85 constFactorK100Ktok100M = const_MiToKm
     null, // 86 constFactorL100Tomguk (no factor)
     null, // 87 constFactorMgeuktok100M (no factor)
-    15388, // 88 constFactorK100Mtomik = const_100
+    15376, // 88 constFactorK100Mtomik = const_100
     3712, // 89 constFactorCupcFzus = const_CupcFzus
     3724, // 90 constFactorCupcMl = const_CupcMl
     3744, // 91 constFactorCupukFzuk = const_CupukFzuk

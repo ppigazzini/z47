@@ -8,6 +8,9 @@ const FILE_CANCEL: c_int = 2;
 
 const SAVE_DIR = "SAVFILES";
 const STATE_DIR = "STATE";
+const DATA_DIR = "DATA";
+const DATA_EXT = ".d47";
+const DATA_PATTERN = "*.d47";
 const PROGRAMS_DIR = "PROGRAMS";
 const ALL_PROGRAMS_SUBDIR = "ALLPGMS";
 const LIB_DIR = "LIBRARY";
@@ -18,13 +21,25 @@ const RTF_PATTERN = "*.rtf";
 const PROGRAM_EXT = ".p47";
 const RTF_EXT = ".rtf";
 const FILENAME_BUFFER_LENGTH: usize = 400;
-// defines.h C47_PATH_MAX, at the 1024 fallback z47 binds every path copy to; it
-// is what a remembered folder is stored in and what base_dir has to hold.
-const C47_PATH_MAX: usize = 1024;
-// c47.c's PC_BUILD-only chooser folders. lastFolderData belongs to the register
-// import/export paths, which this host does not implement.
+// defines.h C47_PATH_MAX: what a remembered folder is stored in, what base_dir
+// has to hold, and the size of the name ioFileOpen hands the choosers.
+const C47_PATH_MAX: usize = @import("abi").C47_PATH_MAX;
+// c47.c's PC_BUILD-only chooser folders, one per group of disk functions.
+extern var lastFolderData: [C47_PATH_MAX]u8;
 extern var lastFolderState: [C47_PATH_MAX]u8;
 extern var lastFolderPrograms: [C47_PATH_MAX]u8;
+
+// A running program names the file it loads in register X.
+const PGM_RUNNING: u8 = 1;
+const REGISTER_X: i16 = 100;
+const dtString: u32 = 5;
+extern var programRunStop: u8;
+extern var headlessMode: bool;
+extern fn getRegisterDataType(regist: i16) u32;
+extern fn getRegisterDataPointer(regist: i16) [*c]align(4) u8;
+
+// hal/gui.c: runs a call on the GTK thread and returns when it has finished.
+extern fn guiRunSync(func: *const fn (data: ?*anyopaque) callconv(.c) void, data: ?*anyopaque) void;
 
 const GTK_FILE_CHOOSER_ACTION_OPEN: c_int = 0;
 const GTK_FILE_CHOOSER_ACTION_SAVE: c_int = 1;
@@ -46,6 +61,8 @@ const IO_PATH_EXPORT_RTF_PROGRAM: c_int = 10;
 const IO_PATH_LOAD_PROGRAM: c_int = 11;
 const IO_PATH_SAVE_ALL_PROGRAMS: c_int = 12;
 const IO_PATH_EXPORT_RTF_ALL_PROGRAMS: c_int = 13;
+const IO_PATH_REG_IMPORT: c_int = 14;
+const IO_PATH_REG_EXPORT: c_int = 15;
 
 const IO_MODE_READ: c_int = 0;
 const IO_MODE_WRITE: c_int = 1;
@@ -132,14 +149,32 @@ pub export fn create_dir(dir: [*c]u8) callconv(.c) c_int {
     return createDir(dir);
 }
 
-fn populateProgramBaseDir(base_dir: [*c]u8, dir_name: [*c]const u8) c_int {
+// snprintf(base_dir, C47_PATH_MAX, "%s/" dir, current_dir): the current
+// directory and the group's folder, cut at what base_dir holds.
+fn populateProgramBaseDir(base_dir: *[C47_PATH_MAX]u8, comptime dir_name: []const u8) c_int {
     const current_dir = g_get_current_dir();
     if (current_dir == null) return FILE_ERROR;
     defer g_free(current_dir);
 
-    _ = strcpy(base_dir, current_dir);
-    _ = strcat(base_dir, "/");
-    _ = strcat(base_dir, dir_name);
+    _ = std.mem.printSentinel(base_dir, "{s}/" ++ dir_name, .{std.mem.sliceTo(current_dir, 0)}, 0) catch {
+        base_dir[C47_PATH_MAX - 1] = 0;
+    };
+    return FILE_OK;
+}
+
+// base_dir "/" X ext, the name of the file a running program loads, from the
+// string in register X. A name that does not fit the C47_PATH_MAX bytes of
+// ioFileOpen is refused before any byte of it is written.
+fn fileNameFromRegisterX(base_dir: [*c]const u8, comptime ext: []const u8, filename: [*c]u8) c_int {
+    if (getRegisterDataType(REGISTER_X) != dtString) {
+        return FILE_ERROR;
+    }
+    const dir = std.mem.sliceTo(base_dir, 0);
+    const name = std.mem.sliceTo(getRegisterDataPointer(REGISTER_X) + 4, 0); // REGISTER_STRING_DATA: past the strLgIntHeader_t
+    if (dir.len + 1 + name.len + ext.len >= C47_PATH_MAX) {
+        return FILE_ERROR;
+    }
+    _ = std.mem.printSentinel(filename[0..C47_PATH_MAX], "{s}/{s}" ++ ext, .{ dir, name }, 0) catch unreachable;
     return FILE_OK;
 }
 
@@ -189,7 +224,39 @@ fn backupFileName() [*c]const u8 {
     return if (opts.calcmodel == USER_C47) "backup.cfg" else "backupR47.cfg";
 }
 
+// The chooser is a GTK dialog, so it runs on the GTK thread, and the calculator
+// thread waits for the answer.
+const FileSelection = struct {
+    title: [*c]const u8,
+    base_dir: [*c]const u8,
+    ext: [*c]const u8,
+    disp_save: c_int,
+    overwrite_check: c_int,
+    data: ?[*]u8,
+    result: c_int,
+};
+var pendingSelection: FileSelection = undefined;
+
+fn runFileSelectionScreen(unused: ?*anyopaque) callconv(.c) void {
+    _ = unused;
+    const selection = &pendingSelection;
+    selection.result = fileSelectionScreenNow(selection.title, selection.base_dir, selection.ext, selection.disp_save, selection.overwrite_check, selection.data);
+}
+
 pub fn fileSelectionScreen(
+    title: [*c]const u8,
+    base_dir: [*c]const u8,
+    ext: [*c]const u8,
+    disp_save: c_int,
+    overwrite_check: c_int,
+    data: ?[*]u8,
+) c_int {
+    pendingSelection = .{ .title = title, .base_dir = base_dir, .ext = ext, .disp_save = disp_save, .overwrite_check = overwrite_check, .data = data, .result = FILE_ERROR };
+    guiRunSync(&runFileSelectionScreen, null);
+    return pendingSelection.result;
+}
+
+fn fileSelectionScreenNow(
     title: [*c]const u8,
     base_dir: [*c]const u8,
     ext: [*c]const u8,
@@ -237,13 +304,16 @@ pub fn fileSelectionScreen(
     }
     defer g_free(selected_filename);
 
+    const chosen = std.mem.sliceTo(selected_filename, 0);
+    const ext_suffix = std.mem.sliceTo(ext + 1, 0);
+    // the filename doesn't have the expected extension, or is too short to hold one
+    const add_extension = disp_save != 0 and !std.mem.endsWith(u8, chosen, ext_suffix);
+    if (chosen.len + @as(usize, if (add_extension) 4 else 0) >= C47_PATH_MAX) { // data is the C47_PATH_MAX bytes of ioFileOpen()
+        return FILE_ERROR;
+    }
     _ = strcpy(filename, selected_filename);
-    if (disp_save != 0) {
-        const chosen = std.mem.sliceTo(selected_filename, 0);
-        const ext_suffix = std.mem.sliceTo(ext + 1, 0);
-        if (!std.mem.endsWith(u8, chosen, ext_suffix)) {
-            _ = strcat(filename, ext + 1);
-        }
+    if (add_extension) {
+        _ = strcat(filename, ext + 1);
     }
 
     return FILE_OK;
@@ -281,6 +351,21 @@ pub fn ioFileNameFromFilePath(path: c_int, filename: [*c]u8) c_int {
         IO_PATH_REG_DUMP => {
             return FILE_OK;
         },
+        IO_PATH_REG_EXPORT, IO_PATH_REG_IMPORT => {
+            if (createDir(DATA_DIR) != 0) return FILE_ERROR;
+            if (populateProgramBaseDir(&base_dir, DATA_DIR) != FILE_OK) return FILE_ERROR;
+            if (lastFolderData[0] != 0) _ = strcpy(&base_dir, &lastFolderData);
+            var ret: c_int = 0;
+            if (path == IO_PATH_REG_EXPORT) {
+                ret = fileSelectionScreen("Export Register/Flag Data File", &base_dir, DATA_PATTERN, 1, 1, filename);
+            } else if (programRunStop == PGM_RUNNING) { // Get the program name to load from register X
+                ret = fileNameFromRegisterX(&base_dir, DATA_EXT, filename);
+            } else {
+                ret = fileSelectionScreen("Import Register/Flag Data File", &base_dir, DATA_PATTERN, 0, 0, filename);
+            }
+            if (ret == FILE_OK) rememberFolder(&lastFolderData, filename);
+            return ret;
+        },
         IO_PATH_SAVE_STATE_FILE => {
             if (createDir(STATE_DIR) != 0) return FILE_ERROR;
             if (populateProgramBaseDir(&base_dir, STATE_DIR) != FILE_OK) return FILE_ERROR;
@@ -300,27 +385,30 @@ pub fn ioFileNameFromFilePath(path: c_int, filename: [*c]u8) c_int {
         IO_PATH_SAVE_PROGRAM => {
             if (createDir(PROGRAMS_DIR) != 0) return FILE_ERROR;
             if (populateProgramBaseDir(&base_dir, PROGRAMS_DIR) != FILE_OK) return FILE_ERROR;
-            if (lastFolderPrograms[0] != 0) _ = strcpy(&base_dir, &lastFolderPrograms);
+            if (lastFolderPrograms[0] != 0 and programRunStop != PGM_RUNNING) _ = strcpy(&base_dir, &lastFolderPrograms);
             stringToASCII(tmpStringLabelOrVariableName, filename);
             const ret = fileSelectionScreen("Save Program File", &base_dir, PROGRAM_PATTERN, 1, 1, filename);
-            if (ret == FILE_OK) rememberFolder(&lastFolderPrograms, filename);
+            if (ret == FILE_OK and programRunStop != PGM_RUNNING) rememberFolder(&lastFolderPrograms, filename);
             return ret;
         },
         IO_PATH_EXPORT_RTF_PROGRAM => {
             if (createDir(PROGRAMS_DIR) != 0) return FILE_ERROR;
             if (populateProgramBaseDir(&base_dir, PROGRAMS_DIR) != FILE_OK) return FILE_ERROR;
-            if (lastFolderPrograms[0] != 0) _ = strcpy(&base_dir, &lastFolderPrograms);
+            if (lastFolderPrograms[0] != 0 and programRunStop != PGM_RUNNING) _ = strcpy(&base_dir, &lastFolderPrograms);
             stringToASCII(tmpStringLabelOrVariableName, filename);
             const ret = fileSelectionScreen("Export Program File RTF", &base_dir, RTF_PATTERN, 1, 1, filename);
-            if (ret == FILE_OK) rememberFolder(&lastFolderPrograms, filename);
+            if (ret == FILE_OK and programRunStop != PGM_RUNNING) rememberFolder(&lastFolderPrograms, filename);
             return ret;
         },
         IO_PATH_LOAD_PROGRAM => {
             if (createDir(PROGRAMS_DIR) != 0) return FILE_ERROR;
             if (populateProgramBaseDir(&base_dir, PROGRAMS_DIR) != FILE_OK) return FILE_ERROR;
-            if (lastFolderPrograms[0] != 0) _ = strcpy(&base_dir, &lastFolderPrograms);
-            const ret = fileSelectionScreen("Load Program File", &base_dir, PROGRAM_PATTERN, 0, 0, filename);
-            if (ret == FILE_OK) rememberFolder(&lastFolderPrograms, filename);
+            if (lastFolderPrograms[0] != 0 and programRunStop != PGM_RUNNING) _ = strcpy(&base_dir, &lastFolderPrograms);
+            const ret = if (programRunStop == PGM_RUNNING) // Get the program name to load from register X
+                fileNameFromRegisterX(&base_dir, PROGRAM_EXT, filename)
+            else
+                fileSelectionScreen("Load Program File", &base_dir, PROGRAM_PATTERN, 0, 0, filename);
+            if (ret == FILE_OK and programRunStop != PGM_RUNNING) rememberFolder(&lastFolderPrograms, filename);
             return ret;
         },
         IO_PATH_SAVE_ALL_PROGRAMS => {
@@ -352,7 +440,7 @@ pub fn ioFileNameFromFilePath(path: c_int, filename: [*c]u8) c_int {
 pub fn ioFileOpen(handle: *?*anyopaque, path: c_int, mode: c_int) c_int {
     if (handle.* != null) return FILE_ERROR;
 
-    var filename: [400]u8 = @splat(0);
+    var filename: [C47_PATH_MAX]u8 = @splat(0);
     _ = strcpy(&filename, "untitled");
     fileNameSelected[0] = 0;
 
@@ -409,7 +497,12 @@ pub fn ioEof(handle: ?*anyopaque) c_int {
     return 1;
 }
 
-pub fn showWarning(string: [*c]u8) void {
+// The warning showWarning hands the GTK thread, which guiRunSync waits for.
+var pendingWarning: [*c]u8 = null;
+
+fn showWarningDialog(unused: ?*anyopaque) callconv(.c) void {
+    _ = unused;
+    const string = pendingWarning;
     const dialog = gtk_message_dialog_new(
         frmCalc,
         GTK_DIALOG_DESTROY_WITH_PARENT,
@@ -421,4 +514,15 @@ pub fn showWarning(string: [*c]u8) void {
     gtk_window_set_title(dialog, "Warning");
     _ = gtk_dialog_run(dialog);
     gtk_widget_destroy(dialog);
+}
+
+pub fn showWarning(string: [*c]u8) void {
+    // No GUI: gtk_dialog_run has no window to run on, so the terminal is the only
+    // place a warning can go.
+    if (headlessMode) {
+        std.debug.print("Warning: {s}\n", .{std.mem.sliceTo(string, 0)});
+        return;
+    }
+    pendingWarning = string;
+    guiRunSync(&showWarningDialog, null);
 }

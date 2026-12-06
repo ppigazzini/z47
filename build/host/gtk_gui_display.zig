@@ -145,7 +145,7 @@ extern fn gtk_widget_set_size_request(widget: ?*anyopaque, width: c_int, height:
 
 /// gtkGui.c arrowKeyHoldTrack: hold the pressed arrow key at its pressed size
 /// until the release, so the mouse-up lands on it. Returns FALSE, so the key's
-/// btnPressed / btnReleased run after it.
+/// guiKeyPressed / guiKeyReleased run after it.
 pub fn arrowKeyHoldTrack(w: ?*anyopaque, e: *const GdkEventButton, data: ?*anyopaque) callconv(.c) c_int {
     _ = data;
     if (e.type == GDK_BUTTON_PRESS) {

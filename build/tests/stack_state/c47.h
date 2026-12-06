@@ -304,6 +304,7 @@ bool_t getSystemFlag(int32_t sf);
 void setSystemFlag(unsigned int sf);
 void clearSystemFlag(unsigned int sf);
 void flipSystemFlag(unsigned int sf);
+void restoreSystemFlags(uint64_t sf0, uint64_t sf1);
 
 void clearRegister(calcRegister_t reg);
 void *allocC47Blocks(size_t size_in_blocks);

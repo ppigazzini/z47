@@ -126,7 +126,7 @@ const MNU_Sf_TOOL: i16 = 3117;
 const maxlevel: c_int = 7;
 
 /// The progress line dbl_exp_int_new hands the half-second update:
-/// `sprintf(tmps, "Level: %i/%i Iter: ", (int16_t)k, (int16_t)maxlevel)`. The
+/// `snprintf(tmps, sizeof(tmps), "Level: %i/%i Iter: ", (int16_t)k, (int16_t)maxlevel)`. The
 /// int16_t casts truncate, and the longest result is 27 bytes, which the
 /// 64-byte buffer upstream gives it always holds.
 fn levelProgressLabel(buffer: *[64]u8, level: c_int) linksection(runtime.code_section) [:0]const u8 {

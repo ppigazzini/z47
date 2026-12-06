@@ -1,0 +1,28 @@
+;*************************************************************
+;** Coverage: matrix sizes that overflow the block count    **
+;** reallocateRegister takes. M.NEW and M.DIMgr must refuse **
+;** them rather than allocate the low bits.                 **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+; 200x200 is 40,000 real34 elements, 160,000 blocks against a uint16_t
+Func: fnNewMatrix
+In:  RY=Real:"200" RX=Real:"200" RZ=Real:"12"
+Out: EC=39 RX=Real:"200" RY=Real:"200" RZ=Real:"12"
+
+; the same request through the resize path, which sizes with the same arithmetic
+Func: fnSetMatrixDimensionsGr
+In:  FARG=0 R00=ReMa:"M2,2[1,2,3,4]" RY=Real:"200" RX=Real:"200"
+Out: EC=39 R00=ReMa:"M2,2[1,2,3,4]"
+
+; a complex matrix wraps at half the count: 91x91 is the smallest square past it,
+; and it wraps to 712 blocks, a request the pool can still meet
+Func: fnSetMatrixDimensionsGr
+In:  FARG=0 R00=CxMa:"M2,2[1i1,2i2,3i3,4i4]" RY=Real:"91" RX=Real:"91"
+Out: EC=39 R00=CxMa:"M2,2[1i1,2i2,3i3,4i4]"
+
+; --- a fixture, not an assertion: hand R00 back empty so the file leaves the
+; pool as it found it ---
+Func: fnNop
+In:  R00=Real:"0"
+Out: EC=0

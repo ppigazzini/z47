@@ -1,0 +1,35 @@
+@ Index:   XFN thousand-digit trig round-trip residual
+@ Author:  Jaco Mostert (C47/R47 work)
+@ Author:  Original author Mike Sebastian
+@ Website: Original https://www.rskey.org/~mwsebastian/miscprj/forensics.htm
+@ Created: 2026-11-27
+@ Version: 1
+@ Tested:  Round trip recovers the 9 degree input; X holds the residual, near zero.
+@ Input:   none; the program enters 9 itself
+@ Output:  X = residual of the round trip
+@
+@ Runs 9 degrees through the XFN thousand-digit chain
+@ XSIN XCOS XTAN XATAN XACOS XASIN, whose exact result is the 9 it
+@ started from, then subtracts the stored 9. X is left with the residual:
+@ what the thousand-digit round trip leaves beyond its result.
+@
+@ The residual is a finite-precision artefact past the 1000 mantissa
+@ digits, far below any user-visible precision; the recovered value is 9.
+@ It is a torture test for the XFN composite path, not a worked example.
+; Jaco Mostert  XFN forensics round trip
+LBL ‘FORENSI’
+  # 9 degrees through the XFN trig chain, less the stored 9
+  DEG
+  9
+  X→XFN
+  3STO G
+  XSIN
+  XCOS
+  XTAN
+  XATAN
+  XACOS
+  XASIN
+  3RCL G
+  XSUB
+  END
+.END.

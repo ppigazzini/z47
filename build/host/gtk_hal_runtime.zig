@@ -31,6 +31,11 @@ pub export fn fnBuzz(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
 }
 
+pub export fn _Buzz(frequency: u32, ms_delay: u32) callconv(.c) void {
+    _ = frequency;
+    _ = ms_delay;
+}
+
 pub export fn fnPlay(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
 }

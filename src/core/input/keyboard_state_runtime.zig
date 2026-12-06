@@ -211,28 +211,6 @@ pub fn keyDotDRetained(unused_but_mandatory_parameter: u16) void {
     z47_keyboard_state_fnKeyDotD(unused_but_mandatory_parameter);
 }
 
-pub fn btnClickedHostOverlay(not_used: ?*anyopaque, data: [*c]const u8) void {
-    // Resolves to the Zig host btnClicked export (keyboard_state.zig btnClickedHost),
-    // which itself runs btnPressed + btnReleased on a synthetic left-click event.
-    // The release tail is the last writer of screenUpdatingMode, as in C.
-    btnClicked(not_used, data);
-}
-extern fn btnClicked(not_used: ?*anyopaque, data: [*c]const u8) void;
-
-pub fn btnPressedDmcpOverlay(data: [*c]const u8) void {
-    btnPressed(data);
-}
-
-pub fn btnClickedDmcpOverlay(unused: ?*anyopaque, data: [*c]const u8) void {
-    _ = unused;
-    btnPressedDmcpOverlay(data);
-    btnReleased(data);
-}
-
-extern fn btnReleased(data: [*c]const u8) void;
-// Resolves to the Zig DMCP btnPressed export (keyboard_state.zig btnPressedDmcp).
-extern fn btnPressed(data: [*c]const u8) void;
-
 // --- fnKeyCC dependencies ---------------------------------------------------
 pub const REGISTER_X: i16 = 100;
 pub const REGISTER_Y: i16 = 101;
@@ -441,7 +419,7 @@ pub extern fn closeAim() void;
 pub extern fn fnBst(unused: u16) void;
 pub extern fn fnValid(unused: u16) void;
 pub extern fn fnSst(unused: u16) void;
-pub extern fn refreshLcd(unused_data: ?*anyopaque) c_int; // gboolean refreshLcd(gpointer) on PC_BUILD
+pub extern fn refreshLcd() void;
 pub extern fn fnPlotStat(unused: u16) void;
 pub extern fn fnUpTimerApp() void;
 pub extern fn fnDownTimerApp() void;
@@ -958,16 +936,6 @@ pub extern fn fnDigitKeyTimerApp(digit: u16) void;
 pub extern fn fnRegAddLapTimerApp(unused: u16) void;
 pub extern fn fnAddTimerApp(unused: u16) void;
 pub extern fn fnAddLapTimerApp(unused: u16) void;
-// frmCalcMouseButton* / convertXYToKey dependencies (keyboard.c 1948-2009).
-pub const ITM_SOLVE: i16 = 1608;
-pub const ITM_F1DRV: i16 = 2883;
-pub const ITM_F2DRV: i16 = 2884;
-// calcKeyboard_t centralized in abi (oracle-verified == C; the C GtkWidget*
-// keyImage members are modelled as opaque pointers).
-pub const calcKeyboard_t = abi.CalcKeyboard;
-pub extern var calcKeyboard: [43]calcKeyboard_t;
-pub extern var currentBezel: c_int;
-
 // btnFnReleased dependencies (keyboard.c 811-917).
 pub const ITM_3: i16 = 543;
 pub const ITM_4: i16 = 544;
@@ -989,7 +957,6 @@ pub extern fn btnFnPressed_StateMachine(unused: ?*anyopaque, data: [*c]const u8)
 
 // btnReleased dependencies (keyboard.c 2032-2306).
 pub const SCREENDUMP: i16 = 9875;
-pub const PGM_RESUMING: u8 = 5;
 pub const PGM_SINGLE_STEP: u8 = 6;
 pub const ERROR_UNDEF_SOURCE_VAR: u8 = 36;
 pub const ERROR_RESERVED_VARIABLE_NAME: u8 = 61;
@@ -1003,7 +970,6 @@ pub extern fn runProgram(single_step: bool_t, menu_label: u16) void;
 pub extern fn showingProbMenu() bool_t; // PROBMENU macro
 
 // btnPressed dependencies (keyboard.c 1778-1943).
-pub const PGM_KEY_PRESSED_WHILE_PAUSED: u8 = 4;
 pub const ITM_DENMAX2: i16 = 2551;
 pub const ITM_WSIZE: i16 = 1638;
 pub const ITM_SETFDIGS: i16 = 2154;
@@ -1335,38 +1301,10 @@ pub extern var lastshiftG: bool_t;
 pub extern fn resetShiftState() void;
 pub extern fn showAlphaModeonGui() void;
 
-// DMCP-only firmware key-buffer / refresh ops. Referenced only inside the
-// is_dmcp_build branches of host-exported (PC_BUILD-only) owners, so on the
-// dmcp lane the referencing code is dead-stripped before link — same pattern
-// as lcd_fill_rect above.
-// DMCP key-queue + LCD-refresh ROM function-table entries: lane-aware wrappers so
-// the firmware processKeyAction key-buffering path links and runs; host keeps the
-// real externs.
-const LcdRefreshFn = *const fn () callconv(.c) void;
-const c_lcd_refresh = if (!is_dmcp_build) @extern(LcdRefreshFn, .{ .name = "lcd_refresh" }) else {};
-pub fn lcd_refresh() void {
-    if (comptime is_dmcp_build) {
-        rom.lcd_refresh();
-    } else c_lcd_refresh();
-}
-const KeyPopFn = *const fn () callconv(.c) c_int;
-const c_key_pop = if (!is_dmcp_build) @extern(KeyPopFn, .{ .name = "key_pop" }) else {};
-pub fn key_pop() c_int {
-    if (comptime is_dmcp_build) {
-        return rom.key_pop();
-    } else return c_key_pop();
-}
-const KeyPushFn = *const fn (k1: c_int) callconv(.c) c_int;
-const c_key_push = if (!is_dmcp_build) @extern(KeyPushFn, .{ .name = "key_push" }) else {};
-pub fn key_push(k1: c_int) c_int {
-    if (comptime is_dmcp_build) {
-        return rom.key_push(k1);
-    } else return c_key_push(k1);
-}
-const WaitForKeyReleaseFn = *const fn (tout: c_int) callconv(.c) void;
-const c_wait_for_key_release = if (!is_dmcp_build) @extern(WaitForKeyReleaseFn, .{ .name = "wait_for_key_release" }) else {};
-pub fn wait_for_key_release(tout: c_int) void {
-    if (comptime is_dmcp_build) {
-        rom.wait_for_key_release(tout);
-    } else c_wait_for_key_release(tout);
-}
+// The key-queue and LCD push entries of hal/keys.h and hal/lcd.h, which bind the
+// ROM on firmware and the HAL on host.
+pub const lcd_refresh = rom.lcd_refresh;
+pub const lcd_refresh_dma = rom.lcd_refresh_dma;
+pub const key_pop = rom.key_pop;
+pub const key_push = rom.key_push;
+pub const wait_for_key_release = rom.wait_for_key_release;

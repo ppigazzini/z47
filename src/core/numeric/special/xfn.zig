@@ -2,10 +2,8 @@
 const std = @import("std");
 const abi = @import("abi");
 const consts = abi.constants;
-const const__1 = consts.const__1;
 const const_1 = consts.const_1;
 const const_2 = consts.const_2;
-const const_1on2 = consts.const_1on2;
 const const_10 = consts.const_10;
 const const_360 = consts.const_360;
 const const_400 = consts.const_400;
@@ -16,15 +14,16 @@ const const2139_2pi = consts.const2139_2pi;
 // (OPTION_XFN_1000). Exports the xfn.h surface: registerFMAOutputString, fnXXfn
 // and the fnXXfn_* trampolines (ToDEG/ToRAD/sin/cos/tan/pi/atan2/arc*/LN/LOG/
 // EXP/10X/POWER/SQRT/1ONX/ADD/SUB/MULT/DIV/MOD/MODANG/TO/DRG/SQR/YRTX/RDP/RSD/
-// CHS). The dispatcher doXfn, the FUNCTION_TABLE lookups, decomposeReal, the
+// CHS/ABS/toREAL), and the XSDIGS widths xfnTargetDigits and xfnWorkingDigits
+// that the wp34s 1071 digit engine reads. The dispatcher doXfn, the
+// FUNCTION_TABLE lookups, decomposeReal, the single-real result writer, the
 // three-register FMA readers and the 1071-digit Taylor wrappers stay private.
 // Covered by xfn.txt.
 //
 // Faithful line-by-line translation preserving the exact order of every real_t
 // operation (the testSuite checks results to the last ULP). The 1071-digit
 // REAL_T_PTR scratch values are BigReal unions of a real_t and storage for
-// their digits. The context digit count (maxContextDigits / maxAllowedDigits)
-// follows use1071, which xfn.c declares as a plain `const bool_t use1071 = true`. Every
+// their digits. Every
 // exported entry point in xfn.c's
 // `#if !defined(OPTION_XFN_1000)` stub block opens here with a comptime-false
 // early return, so with the option out the command answers nothing and the
@@ -43,6 +42,7 @@ const runtime = @import("../command_wrappers/runtime.zig");
 const math_rdp = @import("../rounding/rdp.zig");
 const math_rsd = @import("../rounding/rsd.zig");
 const math_wp34s = @import("wp34s.zig");
+const math_command_wrappers = @import("../command_wrappers.zig");
 const math_real_predicates = @import("../compare/real_predicates.zig");
 const real_t = runtime.real_t;
 const realContext_t = runtime.realContext_t;
@@ -78,6 +78,7 @@ const REGISTER_T: calcRegister_t = 103;
 const NOPARAM: u16 = 9876;
 const REAL34_SIZE_IN_BYTES: u16 = 16;
 const DEC_ROUND_HALF_UP: rounding_t = 2;
+const DECDPUN: i32 = 3; // decNumber.h
 
 const FLAG_ASLIFT: i32 = 0xc023;
 
@@ -109,9 +110,11 @@ const ITM_MOD_XFN: c_int = 2577;
 const ITM_MODANG_XFN: c_int = 2578;
 const ITM_TO_XFN: c_int = 2579;
 const ITM_CHS_XFN: c_int = 2580;
+const ITM_ABS_XFN: c_int = 2581;
 const ITM_DRG_XFN: c_int = 2582;
 const ITM_SQR_XFN: c_int = 2583;
 const ITM_XTHROOT_XFN: c_int = 2584;
+const ITM_toREAL_XFN: c_int = 2596;
 
 const XFN_NOTFOUND: c_int = 99;
 const FT_NILADIC: c_int = 100;
@@ -121,6 +124,7 @@ const FT_SINGLEX: c_int = 103;
 // xfn.h FT_EXTERNAL: the function type saveRestoreCalcState.c's restoreRegister
 // passes when it rebuilds an "RXFN" register from a state or data file.
 pub const FT_EXTERNAL: c_int = 104;
+const FT_MONADICOUT1: c_int = 105;
 const NOANG: c_int = 200;
 const FORCEANG: c_int = 201;
 
@@ -128,13 +132,24 @@ const FORCEANG: c_int = 201;
 // the shared errorMessage buffer of that size.
 const ERROR_MESSAGE_LENGTH = 512;
 
-// use1071 / context-digit policy. Unconditional at the source: X.FN is the
-// extended-precision engine, and a build that carries it carries it at full
-// width. A narrower context would compute at 75 digits and refuse exponents
-// past 68 rather than 1000.
-const use1071: bool = true;
-const maxAllowedDigits: i32 = if (use1071) 1000 else 68;
-const maxContextDigits: i32 = if (use1071) 1071 else 75;
+// A register triple holds at most maxAllowedDigits digits of mantissa, and the
+// engine's widest context is maxContextDigits.
+const maxAllowedDigits: i32 = 1000;
+const maxContextDigits: i32 = 1071;
+
+extern var xSignificantDigits: u16;
+
+/// The XSDIGS significant digits a result is clipped to; 0 means the default
+/// 1034, the same rule as the clip.
+pub export fn xfnTargetDigits() linksection(runtime.code_section) callconv(.c) i32 {
+    return if (xSignificantDigits == 0 or xSignificantDigits > 1034) 1034 else xSignificantDigits;
+}
+
+/// The XSDIGS target plus the guard digits, so the default 1034 computes at
+/// 1071.
+pub export fn xfnWorkingDigits() linksection(runtime.code_section) callconv(.c) i32 {
+    return xfnTargetDigits() + (maxContextDigits - 1034);
+}
 
 const displayCalcErrorMessage = runtime.displayCalcErrorMessage;
 const moreInfoOnError = runtime.moreInfoOnError;
@@ -193,8 +208,9 @@ extern fn decNumberSubtract(res: *real_t, op1: *const real_t, op2: *const real_t
 extern fn decNumberMultiply(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberDivide(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberPower(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
-extern fn decNumberExp(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberLn(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
+extern fn decNumberLog10(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
+extern fn decNumberSquareRoot(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberToIntegralExact(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberFromString(res: *real_t, source: [*:0]const u8, ctxt: *realContext_t) *real_t;
 extern fn decNumberToString(source: *const real_t, destination: [*]u8) [*]u8;
@@ -248,8 +264,25 @@ fn realSetZero(r: *real_t) void {
 fn realLn(operand: *const real_t, res: *real_t, ctxt: *realContext_t) void {
     _ = decNumberLn(res, operand, ctxt);
 }
+fn realLog10Dec(operand: *const real_t, res: *real_t, ctxt: *realContext_t) void {
+    _ = decNumberLog10(res, operand, ctxt);
+}
+fn realSquareRoot(operand: *const real_t, res: *real_t, ctxt: *realContext_t) void {
+    _ = decNumberSquareRoot(res, operand, ctxt);
+}
+fn realReduce(operand: *const real_t, res: *real_t, ctxt: *realContext_t) void {
+    _ = decNumberReduce(res, operand, ctxt);
+}
+fn realChangeSign(operand: *real_t) void {
+    operand.bits ^= 0x80;
+}
+fn realSetPositiveSign(operand: *real_t) void {
+    operand.bits &= 0x7F;
+}
+// exp.c's realExp: past the 2E6 magnitude limit the result is the limit value,
+// infinity or zero, rather than decNumberExp's.
 fn realExp(operand: *const real_t, res: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberExp(res, operand, ctxt);
+    math_command_wrappers.realExp(operand, res, ctxt);
 }
 fn realToString(source: *const real_t, destination: [*]u8) void {
     _ = decNumberToString(source, destination);
@@ -310,7 +343,6 @@ extern fn convertLongIntegerToReal(source: *mpz_struct, destination: *real_t, ct
 extern fn __gmpz_init(op: *mpz_struct) void;
 extern fn __gmpz_clear(op: *mpz_struct) void;
 extern fn __gmpz_set_ui(rop: *mpz_struct, op: c_ulong) void;
-extern fn __gmpz_set_str(rop: *mpz_struct, str: [*:0]const u8, base: c_int) c_int;
 extern fn __gmpz_get_str(str: ?[*]u8, base: c_int, op: *const mpz_struct) [*]u8;
 fn longIntegerInit(op: *mpz_struct) void {
     __gmpz_init(op);
@@ -320,9 +352,6 @@ fn longIntegerFree(op: *mpz_struct) void {
 }
 fn uInt32ToLongInteger(source: u32, destination: *mpz_struct) void {
     __gmpz_set_ui(destination, source);
-}
-fn stringToLongInteger(source: [*:0]const u8, radix: c_int, destination: *mpz_struct) c_int {
-    return __gmpz_set_str(destination, source, radix);
 }
 fn longIntegerToString(source: *const mpz_struct, radix: c_int, destination: [*]u8) void {
     _ = __gmpz_get_str(destination, radix, source);
@@ -391,13 +420,13 @@ fn C47_WP34S_Atan2_1071(y: *const real_t, x: *const real_t, atan: *real_t, realC
 // ===========================================================================
 fn decomposeReal(x: *const real_t, integerPart: *mpz_struct, fractionalPart: *real_t, c: *realContext_t) linksection(runtime.code_section) void {
     // pre-check on original x
+    if (realIsSpecial(x) or realIsZero(x)) {
+        return decomposeRealUnity(x, integerPart, fractionalPart);
+    }
     var digits: i32 = realGetDigits(x);
     digits = if (digits < c.digits) digits else c.digits;
     if (digits <= 34) {
-        // returnUnity
-        uInt32ToLongInteger(1, integerPart);
-        realCopy(x, fractionalPart);
-        return;
+        return decomposeRealUnity(x, integerPart, fractionalPart);
     }
 
     // normalize using realPlus() and re-check if it fits
@@ -405,10 +434,8 @@ fn decomposeReal(x: *const real_t, integerPart: *mpz_struct, fractionalPart: *re
     const mantissa = mantissa_b.ptr();
     realPlus(x, mantissa, c);
     var actualDigits: i32 = realGetDigits(mantissa);
-    if (actualDigits <= 34) {
-        uInt32ToLongInteger(1, integerPart);
-        realCopy(x, fractionalPart);
-        return;
+    if (actualDigits <= 34 or realIsZero(mantissa)) {
+        return decomposeRealUnity(x, integerPart, fractionalPart);
     }
 
     // adjust mantissa to form integer 'mantissa'
@@ -422,32 +449,49 @@ fn decomposeReal(x: *const real_t, integerPart: *mpz_struct, fractionalPart: *re
     cc.round = DEC_ROUND_HALF_UP;
     cc.status = 0; // decNumberToIntegralExact folds the incoming status into its result, and an error flag turns it into NaN
     _ = decNumberToIntegralExact(mantissa, mantissa, &cc);
-    mantissa.bits &= 0x7F; // realSetPositiveSign
-    realToString(mantissa, tmpString);
-
-    const len: i32 = @intCast(strlen(tmpString));
-    var i: i32 = len - 1;
-    while (i >= 0 and tmpString[@intCast(i)] == '0') : (i -= 1) {
-        if (i == actualExponent and i <= 34) {
-            break;
-        }
-        tmpString[@intCast(i)] = 0;
-    }
-    if (strlen(tmpString) == 0) {
-        _ = strcpy(tmpString, "0");
+    realSetPositiveSign(mantissa);
+    if (realIsZero(mantissa)) {
+        return decomposeRealUnity(x, integerPart, fractionalPart);
     }
 
-    _ = stringToLongInteger(tmpString, 10, integerPart);
+    const fullIntLen: i32 = realGetDigits(mantissa) + mantissa.exponent;
+    realReduce(mantissa, mantissa, &cc);
+    const redDigits: i32 = realGetDigits(mantissa);
+    // The coefficient units run past real_t's declared lsu array, into the
+    // BigReal storage behind it.
+    const lsu: [*]const u16 = &mantissa.lsu;
+    const topUnit: i32 = @divTrunc(mantissa.digits + DECDPUN - 1, DECDPUN) - 1;
+    uInt32ToLongInteger(lsu[@intCast(topUnit)], integerPart);
+    var uIdx: i32 = topUnit - 1;
+    while (uIdx >= 0) : (uIdx -= 1) {
+        runtime.__gmpz_mul_ui(integerPart, integerPart, 1000);
+        runtime.__gmpz_add_ui(integerPart, integerPart, lsu[@intCast(uIdx)]);
+    }
+
+    if (actualExponent >= 0 and actualExponent <= 34 and fullIntLen > actualExponent and redDigits < actualExponent + 1) {
+        const padZeros: u32 = @intCast(actualExponent + 1 - redDigits);
+        var tenPad: mpz_struct = undefined;
+        longIntegerInit(&tenPad);
+        runtime.__gmpz_ui_pow_ui(&tenPad, 10, padZeros);
+        runtime.__gmpz_mul(integerPart, integerPart, &tenPad);
+        longIntegerFree(&tenPad);
+    }
+
     if (longIntegerIsZero(integerPart)) {
-        uInt32ToLongInteger(1, integerPart);
-        realCopy(x, fractionalPart);
-        return;
+        return decomposeRealUnity(x, integerPart, fractionalPart);
     }
     var integerAsReal_b: BigReal(1071) = undefined;
     const integerAsReal = integerAsReal_b.ptr();
     convertLongIntegerToReal(integerPart, integerAsReal, c);
     realDivide(x, integerAsReal, fractionalPart, c);
     return;
+}
+
+// decomposeReal's returnUnity: the value fits a real34, so the integer part is 1
+// and the multiplier is the value itself.
+fn decomposeRealUnity(x: *const real_t, integerPart: *mpz_struct, fractionalPart: *real_t) linksection(runtime.code_section) void {
+    uInt32ToLongInteger(1, integerPart);
+    realCopy(x, fractionalPart);
 }
 
 // ===========================================================================
@@ -482,6 +526,8 @@ const FUNCTION_TABLE = [_]FunctionLookup{
     .{ .function_id = ITM_RDP_XFN, .function_type = FT_MONADIC, .function_angle = NOANG },
     .{ .function_id = ITM_RSD_XFN, .function_type = FT_MONADIC, .function_angle = NOANG },
     .{ .function_id = ITM_CHS_XFN, .function_type = FT_MONADIC, .function_angle = NOANG },
+    .{ .function_id = ITM_ABS_XFN, .function_type = FT_MONADIC, .function_angle = NOANG },
+    .{ .function_id = ITM_toREAL_XFN, .function_type = FT_MONADICOUT1, .function_angle = NOANG },
     .{ .function_id = ITM_atan2_XFN, .function_type = FT_DYADIC, .function_angle = NOANG },
     .{ .function_id = ITM_ADD_XFN, .function_type = FT_DYADIC, .function_angle = NOANG },
     .{ .function_id = ITM_SUB_XFN, .function_type = FT_DYADIC, .function_angle = NOANG },
@@ -769,6 +815,19 @@ fn real34SetZero(destination: *real34_t) void {
 const registerReal34Data = abi.registerReal34;
 
 // ===========================================================================
+// fnXShow
+// ===========================================================================
+const MNU_XXFCNS: i16 = 3143; // items.h
+extern fn showSoftmenu(id: i16) void;
+extern fn fnC47Show(fnShow_param: u16) void;
+pub export fn fnXShow(unusedButMandatoryParameter: u16) linksection(runtime.code_section) callconv(.c) void {
+    _ = unusedButMandatoryParameter;
+    if (comptime !runtime.option_xfn_1000) return;
+    showSoftmenu(-MNU_XXFCNS);
+    fnC47Show(NOPARAM);
+}
+
+// ===========================================================================
 // fnXXfn
 // ===========================================================================
 pub export fn fnXXfn(function: u16) linksection(runtime.code_section) callconv(.c) void {
@@ -930,6 +989,14 @@ pub export fn fnXXfn_CHS(registerNo: u16) linksection(runtime.code_section) call
     if (comptime !runtime.option_xfn_1000) return;
     fnXfnIndirect(@intCast(registerNo), @intCast(ITM_CHS_XFN), 0);
 }
+pub export fn fnXXfn_ABS(registerNo: u16) linksection(runtime.code_section) callconv(.c) void {
+    if (comptime !runtime.option_xfn_1000) return;
+    fnXfnIndirect(@intCast(registerNo), @intCast(ITM_ABS_XFN), 0);
+}
+pub export fn fnXXfn_toREAL(registerNo: u16) linksection(runtime.code_section) callconv(.c) void {
+    if (comptime !runtime.option_xfn_1000) return;
+    fnXfnIndirect(@intCast(registerNo), @intCast(ITM_toREAL_XFN), 0);
+}
 
 // ===========================================================================
 // doXfn (static dispatcher)
@@ -954,7 +1021,9 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
     realSetZero(paramX);
 
     var c: realContext_t = runtime.ctxtReal75;
-    c.digits = maxContextDigits;
+    c.digits = xfnWorkingDigits(); // the XSDIGS working width, so exp, log and the other decNumber ops stop at XSDIGS plus the guard
+    var cWide: realContext_t = runtime.ctxtReal75;
+    cWide.digits = maxContextDigits; // routes trig and arctrig to the XFN 1071 engine; their precision comes from xfnWorkingDigits inside it
 
     var angleMode: angularMode_t = currentAngularMode;
     var tmpAngle: angularMode_t = undefined;
@@ -965,7 +1034,7 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
         if (!getSingleParameter(registerNo, paramX, &angleMode, &c)) {
             return;
         }
-    } else if (functionType == FT_MONADIC or functionType == FT_DYADIC) {
+    } else if (functionType == FT_MONADIC or functionType == FT_DYADIC or functionType == FT_MONADICOUT1) {
         if (!getCombinedParameter(1, registerNo, paramX, paramTemp, &angleMode, &c)) {
             return;
         }
@@ -1039,32 +1108,30 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
                 realSetZero(aa);
                 realSetZero(bb);
                 if (function == ITM_sin_XFN) {
-                    C47Cvt2RadSinCosTan1071(paramX, angleMode, paramX, null, null, &c);
+                    C47Cvt2RadSinCosTan1071(paramX, angleMode, paramX, null, null, &cWide);
                 } else if (function == ITM_cos_XFN) {
-                    C47Cvt2RadSinCosTan1071(paramX, angleMode, null, paramX, null, &c);
+                    C47Cvt2RadSinCosTan1071(paramX, angleMode, null, paramX, null, &cWide);
                 } else if (function == ITM_tan_XFN) {
-                    C47Cvt2RadSinCosTan1071(paramX, angleMode, aa, bb, paramX, &c);
+                    C47Cvt2RadSinCosTan1071(paramX, angleMode, aa, bb, paramX, &cWide);
                 }
             },
             ITM_arcsin_XFN => {
-                C47_WP34S_Asin1071(paramX, paramX, &c);
+                C47_WP34S_Asin1071(paramX, paramX, &cWide);
                 convertAngleFromTo(paramX, amRadian, currentAngularMode, &c);
             },
             ITM_arccos_XFN => {
-                C47_WP34S_Acos1071(paramX, paramX, &c);
+                C47_WP34S_Acos1071(paramX, paramX, &cWide);
                 convertAngleFromTo(paramX, amRadian, currentAngularMode, &c);
             },
             ITM_arctan_XFN => {
-                C47_WP34S_Atan1071(paramX, paramX, &c);
+                C47_WP34S_Atan1071(paramX, paramX, &cWide);
                 convertAngleFromTo(paramX, amRadian, currentAngularMode, &c);
             },
             ITM_LN_XFN => {
                 realLn(paramX, paramX, &c);
             },
             ITM_LOG_XFN => {
-                realLn(paramX, paramX, &c);
-                realLn(const_10(), paramTemp, &c);
-                realDivide(paramX, paramTemp, paramX, &c);
+                realLog10Dec(paramX, paramX, &c);
             },
             ITM_EXP_XFN => {
                 realExp(paramX, paramX, &c);
@@ -1073,10 +1140,10 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
                 realPower(const_10(), paramX, paramX, &c);
             },
             ITM_SQRT_XFN => {
-                realPower(paramX, const_1on2(), paramX, &c);
+                realSquareRoot(paramX, paramX, &c);
             },
             ITM_SQR_XFN => {
-                realPower(paramX, const_2(), paramX, &c);
+                realMultiply(paramX, paramX, paramX, &c);
             },
             ITM_1ONX_XFN => {
                 realDivide(const_1(), paramX, paramX, &c);
@@ -1095,10 +1162,17 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
                 math_rsd.roundToSignificantDigits(paramX, paramX, functionParam, &c);
             },
             ITM_CHS_XFN => {
-                realMultiply(const__1(), paramX, paramX, &c);
+                if (!realIsNaN(paramX)) {
+                    realChangeSign(paramX);
+                }
+            },
+            ITM_ABS_XFN => {
+                if (!realIsNaN(paramX)) {
+                    realSetPositiveSign(paramX);
+                }
             },
             // SINGLE REG
-            ITM_TO_XFN => {
+            ITM_toREAL_XFN, ITM_TO_XFN => {
                 // paramX input ->> output
             },
             // DYADIC
@@ -1125,7 +1199,7 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
                 math_wp34s.WP34S_BigMod(paramY, paramX, paramX, &c);
             },
             ITM_atan2_XFN => {
-                C47_WP34S_Atan2_1071(paramY, paramX, paramX, &c);
+                C47_WP34S_Atan2_1071(paramY, paramX, paramX, &cWide);
                 convertAngleFromTo(paramX, amRadian, currentAngularMode, &c);
             },
             else => {
@@ -1159,13 +1233,18 @@ fn doXfn(registerNo: calcRegister_t, function: c_int, functionType: c_int, funct
     }
 
     // Step 0: Prep the stack
-    if ((functionType == FT_MONADIC or functionType == FT_DYADIC) and registerNo == REGISTER_X and lastErrorCode == 0) {
+    if ((functionType == FT_MONADIC or functionType == FT_DYADIC or functionType == FT_MONADICOUT1) and registerNo == REGISTER_X and lastErrorCode == 0) {
         fnDrop3();
     } else if (functionType == FT_SINGLEX) {
         fnDrop(NOPARAM);
     }
 
-    processResultantLongReal(@bitCast(registerNo), function, functionType, paramX, paramY, paramTemp, &angleMode, &tmpAngle);
+    // output processing
+    if (functionType == FT_MONADICOUT1) {
+        processResultantReal(@bitCast(registerNo), function, functionType, paramX, paramY, paramTemp, &angleMode, &tmpAngle);
+    } else {
+        processResultantLongReal(@bitCast(registerNo), function, functionType, paramX, paramY, paramTemp, &angleMode, &tmpAngle);
+    }
 
     return;
 }
@@ -1205,10 +1284,10 @@ pub export fn processResultantLongReal(
     var c: realContext_t = runtime.ctxtReal75;
     c.digits = maxContextDigits;
 
-    // Clip to 1034 digits
+    // Clip to XSDIGS significant digits (up to 1034 digits)
     var cc: realContext_t = runtime.ctxtReal75;
-    cc.digits = maxAllowedDigits + 34;
-    cc.round = DEC_ROUND_HALF_UP;
+    cc.digits = if (xSignificantDigits == 0 or xSignificantDigits > 1034) 1034 else xSignificantDigits; // XSDIGS significant digits, 0 means the default 1034
+    cc.round = DEC_ROUND_HALF_UP; // the result is clipped to XSDIGS digits, fixed half up
     realPlus(paramX, paramX, &cc);
 
     // Step 1: Send a 0 addition term to the stack output
@@ -1254,6 +1333,44 @@ pub export fn processResultantLongReal(
         fnDropT(NOPARAM);
         fnDropT(NOPARAM);
         fnDropT(NOPARAM);
+    }
+}
+
+/// The single-real result writer for FT_MONADICOUT1: the value, rounded once to
+/// 34 digits by the display rounding mode, is pushed to X as a real34, and on
+/// success the two registers above it are dropped.
+fn processResultantReal(
+    registerNo: u16,
+    function: c_int,
+    functionType: c_int,
+    paramX: *real_t,
+    paramY: *real_t,
+    paramTemp: *real_t,
+    angleMode: *angularMode_t,
+    tmpAngle: *angularMode_t,
+) linksection(runtime.code_section) void {
+    _ = registerNo;
+    _ = function;
+    _ = functionType;
+    _ = paramY;
+    _ = paramTemp;
+    _ = tmpAngle;
+
+    var c: realContext_t = runtime.ctxtReal34;
+    c.round = runtime.roundingModeTable[runtime.displayRoundingMode]; // the SHOW string is X x Y + Z rounded once to 34 digits by DRM
+
+    realPlus(paramX, paramX, &c);
+
+    setSystemFlagAslift();
+    liftStack();
+    _ = reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+    convertRealToResultRegister(paramX, REGISTER_X, angleMode.*);
+    adjustResult(REGISTER_X, false, false, REGISTER_X, -1, -1);
+
+    // drop the two registers above X on success
+    if (lastErrorCode == 0) {
+        runtime.fnDropY(NOPARAM);
+        runtime.fnDropY(NOPARAM);
     }
 }
 

@@ -66,6 +66,15 @@ ALLOWED_FILES = {
 # NOT used -- a line number rots on the next edit. Keyed by path plus the exact call
 # text, so the reason survives a move and dies with the call.
 ALLOWED_SITES: dict[tuple[str, str], str] = {
+    # xfn.c decomposeReal pads the integer it builds from the coefficient units with
+    # a raw mpz_mul, as c43 does: the coefficient has at most 1000 digits and the pad
+    # is 10^(at most 35), so the product cannot reach the checked operators' limit.
+    (
+        "src/core/numeric/special/xfn.zig",
+        "runtime.__gmpz_mul(integerPart, integerPart, &tenPad);",
+    ): (
+        "xfn.c decomposeReal: raw mpz_mul of a coefficient of at most 1000 digits by 10^(at most 35)"
+    ),
     # c43's exact scaled long-integer arithmetic (registerValueConversions.c and the
     # callers the same range added) multiplies, adds and subtracts through the
     # longIntegerMultiplyUnbounded/AddUnbounded/SubtractUnbounded macros, which are

@@ -148,10 +148,6 @@ fn addRuntimeObject(
         .optimize = optimize,
     });
     module.addImport("abi", abi_module);
-    // The DMCP ROM function table the integer-check commands refresh the LCD
-    // through.
-    const dmcp_rom_module = build_common.addDmcpRomModule(b, target, optimize, options.board);
-    module.addImport("dmcp_rom", dmcp_rom_module);
     addBuildOptions(b, module, options);
 
     return b.addObject(.{
@@ -160,11 +156,11 @@ fn addRuntimeObject(
     });
 }
 
-/// Register `math_command_wrappers_build_options` on a module rooted anywhere in
-/// the mathematics owner tree. Every option the tree reads is added here
-/// unconditionally, so a focused oracle that compiles a subset of the owners is
-/// given the same option set as the product object and an owner never has to
-/// cope with an option being absent.
+/// Register `math_command_wrappers_build_options` and the `dmcp_rom` import on a
+/// module rooted anywhere in the mathematics owner tree. Every option the tree
+/// reads is added here unconditionally, so a focused oracle that compiles a
+/// subset of the owners is given the same option set as the product object and
+/// an owner never has to cope with an option being absent.
 pub fn addBuildOptions(
     b: *std.Build,
     module: *std.Build.Module,
@@ -223,6 +219,10 @@ pub fn addBuildOptions(
     build_options.addOption(bool, "option_eigen", options.option_eigen);
     build_options.addOption(bool, "option_vector", options.option_vector);
     module.addOptions("math_command_wrappers_build_options", build_options);
+    // The DMCP ROM function table the integer-check commands refresh the LCD
+    // through: a ROM entry on the firmware, the HAL's lcd_refresh on the host.
+    // Registered with the options so a focused oracle has it as the product does.
+    module.addImport("dmcp_rom", build_common.addDmcpRomModule(b, module.resolved_target.?, module.optimize.?, options.board));
 }
 
 pub fn addRuntimeObjects(

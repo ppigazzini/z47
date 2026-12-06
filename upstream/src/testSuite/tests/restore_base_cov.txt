@@ -1,0 +1,36 @@
+;*************************************************************
+;** The base of a short integer a file supplies. A number   **
+;** of a base outside 2 to 16 is refused with the error: a  **
+;** register keeps its value, or is cleared in backup.cfg,  **
+;** a literal leaves X as it is and stops the program, and  **
+;** the listing shows no base for it. The base of the       **
+;** integer entry is 0. A base inside it is unchanged.      **
+;** X is 1 when every base is as expected. Each case resets **
+;** the calculator.                                         **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+; a register in a state file
+Func: fnRestoreIntBaseCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
+
+; a register in a data file
+Func: fnRestoreIntBaseCov
+In:  FARG=1
+Out: EC=0 RX=Real:"1"
+
+; a binary and a text literal of a program, executed and listed
+Func: fnRestoreIntBaseCov
+In:  FARG=2
+Out: EC=0 RX=Real:"1"
+
+; the integer entry, in a state file and in a config register
+Func: fnRestoreIntBaseCov
+In:  FARG=3
+Out: EC=0 RX=Real:"1"
+
+; a register and the integer entry in backup.cfg
+Func: fnRestoreIntBaseCov
+In:  FARG=4
+Out: EC=0 RX=Real:"1"

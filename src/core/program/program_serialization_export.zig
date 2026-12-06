@@ -137,24 +137,10 @@ fn findIndents(new_line: *bool, indent: *i8, add_next_line_indent: *i8) i16 {
     return jj;
 }
 
-fn appendClamped(buffer: []u8, length: *usize, text: []const u8) void {
-    if (length.* + 1 >= buffer.len) {
-        return;
-    }
-    const n = @min(text.len, buffer.len - 1 - length.*);
-    @memcpy(buffer[length.*..][0..n], text[0..n]);
-    length.* += n;
-    buffer[length.*] = 0;
-}
-
 /// Writes the whole listing of the currently selected program to the open file.
 /// A modified copy of the PEM display walk, so the two step-by-step listings
 /// stay recognisably the same shape.
 pub fn programExportListing() void {
-    // The error-message buffer is unusable during a disk write, so the staged
-    // line lives in a local of its own.
-    var ascii_string: [448]u8 = undefined;
-    var line_number_text: [30]u8 = undefined;
     const number_of_steps = runtime.numberOfSteps();
 
     runtime.firstDisplayedLocalStepNumber = 0;
@@ -225,26 +211,32 @@ pub fn programExportListing() void {
             }
         }
 
-        if (indent > 0) {
-            runtime.tmpStringIndent(@intCast(indent), ascii_string[0..]);
-        }
+        var tmpp: [30]u8 = undefined;
 
-        ascii_string[0] = 0;
-        var ascii_length: usize = 0;
-
+        // Add extra blank line before LBL
         if (new_line) {
-            appendClamped(ascii_string[0..], &ascii_length, "\\par\n");
+            runtime.writeBytes("\\par\n");
         }
 
+        // Line Number and base indent
         const displayed = @as(i32, runtime.firstDisplayedLocalStepNumber) + @as(i32, line);
-        const numbered = std.mem.print(&line_number_text, "{d:0>4}:  ", .{displayed}) catch line_number_text[0..0];
-        appendClamped(ascii_string[0..], &ascii_length, numbered);
+        runtime.writeBytes(std.mem.print(&tmpp, "{d:0>4}:  ", .{displayed}) catch tmpp[0..0]);
+        while (indent > 0) : (indent -= 1) {
+            runtime.writeBytes(" ");
+        }
 
-        appendClamped(ascii_string[0..], &ascii_length, runtime.tmpStringContent());
-        appendClamped(ascii_string[0..], &ascii_length, "\\par\n");
+        // Add instruction, unprintable characters converted. One glyph at a time, as no buffer contains the RTF of a line: a superscript letter is 20 bytes
+        const instruction = runtime.tmpStringContent();
+        var glyph: usize = 0;
+        while (glyph < instruction.len) {
+            const two_bytes = (instruction[glyph] & 0x80) != 0;
+            const one_glyph = [2:0]u8{ instruction[glyph], if (two_bytes and glyph + 1 < instruction.len) instruction[glyph + 1] else 0 };
+            runtime.writeBytes(runtime.stringToRTF(&one_glyph, &tmpp));
+            glyph += if (two_bytes) 2 else 1;
+        }
 
-        runtime.tmpStringToRTFInPlace(&ascii_string);
-        runtime.writeTmpString();
+        // Add end line
+        runtime.writeBytes("\\par\n");
 
         if (runtime.isAtEndOfProgram(step)) {
             runtime.programListEnd = true;

@@ -258,6 +258,14 @@ Out: EC=0 RX=Real:"0"
 In:  FARG=2 R00=Real:"0" RX=Real:"NaN"
 Out: EC=0 RX=Real:"0"
 
+; The absolute helpers with two negative operands, with opposite signs, and with opposite infinities.
+In:  FARG=36 R00=Real:"-2" RX=Real:"-3"
+Out: EC=0 RX=Real:"1"
+In:  FARG=36 R00=Real:"-3" RX=Real:"2"
+Out: EC=0 RX=Real:"0"
+In:  FARG=39 R00=Real:"inf" RX=Real:"-inf"
+Out: EC=0 RX=Real:"1"
+
 In:  FARG=0 AM=DEG R00=Real:"200":GRAD RX=Real:"180":DEG
 Out: EC=0 RX=Real:"1"
 In:  FARG=2 AM=DEG R00=Real:"3":DEG RX=Real:"3":GRAD

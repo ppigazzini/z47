@@ -91,8 +91,9 @@ extern fn fnClearFlag(flag: u16) void;
 extern fn printf(fmt: [*:0]const u8, ...) c_int;
 const refreshScreen = abi.host.requestRefresh; // routed through the host-callback boundary
 
-// power_check_screen / sys_timer_* are DMCP function-table entries, not link
-// symbols; dmcp_rom holds them, and its powerCheckScreen answers on host too.
+// power_check_screen / sys_timer_* are DMCP function-table entries on firmware;
+// dmcp_rom holds them and binds the host's own sys_timer_* symbols, and its
+// powerCheckScreen answers on host too.
 const rom = @import("dmcp_rom");
 const calc_state = @import("calc_state.zig"); // intra-object Zig-to-Zig
 extern fn fnTimerStart(nr: u8, param: u16, time: u32) void;
@@ -215,11 +216,9 @@ pub fn fixupR47ShiftKeys() void {
 }
 
 pub fn restartPostLoadTimers() void {
-    if (is_dmcp_build) {
-        rom.sys_timer_disable(TIMER_IDX_REFRESH_SLEEP);
-        rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, 1000);
-        fnTimerStart(@intCast(TO_KB_ACTV), TO_KB_ACTV, TO_KB_ACTV_ZERO);
-    }
+    rom.sys_timer_disable(TIMER_IDX_REFRESH_SLEEP);
+    rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, 1000);
+    fnTimerStart(@intCast(TO_KB_ACTV), TO_KB_ACTV, TO_KB_ACTV_ZERO);
 }
 
 pub fn stampLastStateFileOpened() void {

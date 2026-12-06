@@ -90,10 +90,10 @@ pub fn const_400() *const Real {
     return at(12716);
 }
 pub fn const1071_pi() *const Real {
-    return at(17908);
+    return at(17896);
 }
 pub fn const2139_2pi() *const Real {
-    return at(18632);
+    return at(18620);
 }
 pub fn const__4() *const Real {
     return at(4692);
@@ -117,10 +117,10 @@ pub fn const39_root2on2() *const Real {
     return at(5480);
 }
 pub fn const75_2pi() *const Real {
-    return at(15496);
+    return at(15484);
 }
 pub fn const_1e_32() *const Real {
-    return at(13084);
+    return at(13072);
 }
 pub fn const_1e_37() *const Real {
     return at(4776);
@@ -150,7 +150,7 @@ pub fn const_360000() *const Real {
     return at(12896);
 }
 pub fn const_100() *const Real {
-    return at(15388);
+    return at(15376);
 }
 pub fn const_3() *const Real {
     return at(12272);
@@ -174,25 +174,25 @@ pub fn const_24() *const Real {
     return at(12428);
 }
 pub fn const_90() *const Real {
-    return at(15400);
+    return at(15388);
 }
 // Angular-mode quadrant bounds (wp34s.c reduceAngleToRange) and the tanh
 // saturation threshold (WP34S_Tanh, where |x| > 47 already equals 1 to 39
 // digits).
 pub fn const_200() *const Real {
-    return at(15304);
+    return at(15292);
 }
 pub fn const_50() *const Real {
-    return at(15472);
+    return at(15460);
 }
 pub fn const_45() *const Real {
-    return at(15484);
+    return at(15472);
 }
 pub fn const_47() *const Real {
     return at(12584);
 }
 pub fn const75_piOn2() *const Real {
-    return at(15328);
+    return at(15316);
 }
 pub fn const39_gammaEM() *const Real {
     return at(1256);
@@ -249,148 +249,148 @@ pub fn const_7() *const Real {
     return at(12356);
 }
 pub fn const_1e_6143() *const Real {
-    return at(13216);
+    return at(13204);
 }
 pub fn const_86400() *const Real {
     return at(12884);
 }
 pub fn const34_43200() *const Real34 {
-    return at34(29372);
+    return at34(29360);
 }
 pub fn const34_86400() *const Real34 {
-    return at34(29404);
+    return at34(29392);
 }
 pub fn const34_2() *const Real34 {
-    return at34(28924);
+    return at34(28912);
 }
 pub fn const34_28() *const Real34 {
-    return at34(29084);
+    return at34(29072);
 }
 pub fn const34_400() *const Real34 {
-    return at34(29212);
+    return at34(29200);
 }
 pub fn const34__4712() *const Real34 {
-    return at34(28812);
+    return at34(28800);
 }
 pub fn const34_1() *const Real34 {
-    return at34(28908);
+    return at34(28896);
 }
 pub fn const34_31() *const Real34 {
-    return at34(29100);
+    return at34(29088);
 }
 pub fn const34_12() *const Real34 {
-    return at34(29036);
+    return at34(29024);
 }
 pub fn const34_14() *const Real34 {
-    return at34(29052);
+    return at34(29040);
 }
 pub fn const34_4800() *const Real34 {
-    return at34(29308);
+    return at34(29296);
 }
 pub fn const34_1461() *const Real34 {
-    return at34(29260);
+    return at34(29248);
 }
 pub fn const34_4() *const Real34 {
-    return at34(28956);
+    return at34(28944);
 }
 pub fn const34_367() *const Real34 {
-    return at34(29196);
+    return at34(29184);
 }
 pub fn const34_4900() *const Real34 {
-    return at34(29324);
+    return at34(29312);
 }
 pub fn const34_100() *const Real34 {
-    return at34(29148);
+    return at34(29136);
 }
 pub fn const34_3() *const Real34 {
-    return at34(28940);
+    return at34(28928);
 }
 pub fn const34_9() *const Real34 {
-    return at34(29004);
+    return at34(28992);
 }
 pub fn const34_7() *const Real34 {
-    return at34(28988);
+    return at34(28976);
 }
 pub fn const34_5001() *const Real34 {
-    return at34(29340);
+    return at34(29328);
 }
 pub fn const34_275() *const Real34 {
-    return at34(29180);
+    return at34(29168);
 }
 pub fn const34_1729777() *const Real34 {
-    return at34(29468);
+    return at34(29456);
 }
 pub fn const34_1401() *const Real34 {
-    return at34(29244);
+    return at34(29232);
 }
 pub fn const34_274277() *const Real34 {
-    return at34(29436);
+    return at34(29424);
 }
 pub fn const34_146097() *const Real34 {
-    return at34(29420);
+    return at34(29408);
 }
 pub fn const34_38() *const Real34 {
-    return at34(29116);
+    return at34(29104);
 }
 pub fn const34_153() *const Real34 {
-    return at34(29164);
+    return at34(29152);
 }
 pub fn const34_5() *const Real34 {
-    return at34(28972);
+    return at34(28960);
 }
 pub fn const34_4716() *const Real34 {
-    return at34(29292);
+    return at34(29280);
 }
 pub fn const34_1on2() *const Real34 {
-    return at34(28892);
+    return at34(28880);
 }
 pub fn const34_24() *const Real34 {
-    return at34(29068);
+    return at34(29056);
 }
 pub fn const34_3600() *const Real34 {
-    return at34(29276);
+    return at34(29264);
 }
 pub fn const34_60() *const Real34 {
-    return at34(29132);
+    return at34(29120);
 }
 pub fn const34_maxDate() *const Real34 {
-    return at34(29500);
+    return at34(29488);
 }
 pub fn const34_maxTime() *const Real34 {
-    return at34(29516);
+    return at34(29504);
 }
 pub fn const34_1e6() *const Real34 {
-    return at34(29452);
+    return at34(29440);
 }
 pub fn const34_1on10() *const Real34 {
-    return at34(28876);
+    return at34(28864);
 }
 pub fn const34_32075() *const Real34 {
-    return at34(29356);
+    return at34(29344);
 }
 pub fn const34_65535() *const Real34 {
-    return at34(29388);
+    return at34(29376);
 }
 pub fn const_2p32() *const Real {
     return at(12924);
 }
 pub fn const34_2p32() *const Real34 {
-    return at34(29484);
+    return at34(29472);
 }
 pub fn const12321_2pi() *const Real {
-    return at(20068);
+    return at(20056);
 }
 pub fn const_2p64() *const Real {
     return at(13036);
 }
 pub fn const34_1e_4() *const Real34 {
-    return at34(28860);
+    return at34(28848);
 }
 pub fn const_2p63() *const Real {
     return at(13012);
 }
 pub fn const34_0() *const Real34 {
-    return at34(28796);
+    return at34(28784);
 }
 pub fn const_3on2() *const Real {
     return at(12128);
@@ -402,10 +402,10 @@ pub fn const39_ln2() *const Real {
     return at(5216);
 }
 pub fn q16200() *const Real34 {
-    return at34(28796);
+    return at34(28784);
 }
 pub fn q16312() *const Real34 {
-    return at34(28908);
+    return at34(28896);
 }
 pub fn c1848() *const Real {
     return at(1848);
@@ -417,28 +417,28 @@ pub fn c1696() *const Real {
     return at(1696);
 }
 pub fn q16264() *const Real34 {
-    return at34(28860);
+    return at34(28848);
 }
 pub fn q16280() *const Real34 {
-    return at34(28876);
+    return at34(28864);
 }
 pub fn q16296() *const Real34 {
-    return at34(28892);
+    return at34(28880);
 }
 pub fn q16328() *const Real34 {
-    return at34(28924);
+    return at34(28912);
 }
 pub fn q16344() *const Real34 {
-    return at34(28940);
+    return at34(28928);
 }
 pub fn q16392() *const Real34 {
-    return at34(28988);
+    return at34(28976);
 }
 pub fn q16408() *const Real34 {
-    return at34(29004);
+    return at34(28992);
 }
 pub fn q16472() *const Real34 {
-    return at34(29068);
+    return at34(29056);
 }
 pub fn c1708() *const Real {
     return at(1708);
@@ -459,13 +459,13 @@ pub fn c4856() *const Real {
     return at(12116);
 }
 pub fn c7532() *const Real {
-    return at(15388);
+    return at(15376);
 }
 pub fn c812() *const Real {
     return at(812);
 }
 pub fn q16568() *const Real34 {
-    return at34(29164);
+    return at34(29152);
 }
 pub fn c4928() *const Real {
     return at(12188);
@@ -474,7 +474,7 @@ pub fn c4484() *const Real {
     return at(4824);
 }
 pub fn c5708() *const Real {
-    return at(13084);
+    return at(13072);
 }
 pub fn c5568() *const Real {
     return at(12944);
@@ -495,22 +495,22 @@ pub fn c5180() *const Real {
     return at(12452);
 }
 pub fn c7628() *const Real {
-    return at(15484);
+    return at(15472);
 }
 pub fn c5236() *const Real {
     return at(12584);
 }
 pub fn c7616() *const Real {
-    return at(15472);
+    return at(15460);
 }
 pub fn c7544() *const Real {
-    return at(15400);
+    return at(15388);
 }
 pub fn c7460() *const Real {
-    return at(15316);
+    return at(15304);
 }
 pub fn c7448() *const Real {
-    return at(15304);
+    return at(15292);
 }
 pub fn c5344() *const Real {
     return at(12692);
@@ -525,9 +525,6 @@ pub fn c5460() *const Real {
     return at(12808);
 }
 pub fn c5696() *const Real {
-    return at(13072);
-}
-pub fn c5684() *const Real {
     return at(13060);
 }
 pub fn c4472() *const Real {
@@ -567,28 +564,28 @@ pub fn c176() *const Real {
     return at(176);
 }
 pub fn c7388() *const Real {
-    return at(15244);
+    return at(15232);
 }
 pub fn c7472() *const Real {
-    return at(15328);
+    return at(15316);
 }
 pub fn c7556() *const Real {
-    return at(15412);
+    return at(15400);
 }
 pub fn c7700() *const Real {
-    return at(15616);
+    return at(15604);
 }
 pub fn c9932() *const Real {
-    return at(17908);
+    return at(17896);
 }
 pub fn c9208() *const Real {
-    return at(17184);
+    return at(17172);
 }
 pub fn c8484() *const Real {
-    return at(16460);
+    return at(16448);
 }
 pub fn c7760() *const Real {
-    return at(15736);
+    return at(15724);
 }
 /// The incomplete gamma coefficient tables const39_igammaC0_00 .. const39_igammaC7_12:
 /// eight tables of 31, 29, 27, 25, 23, 17, 15 and 13 entries, back to back in the
@@ -602,7 +599,7 @@ pub fn igammaC39(table: u32, k: u32) *const Real {
     return cstR(5636 + (igamma_table_start[table] + k) * 36); // const39_igammaC0_00
 }
 pub fn const75_pi() *const Real {
-    return at(15244);
+    return at(15232);
 }
 pub fn const51_1on3() *const Real {
     return at(5124);
@@ -617,13 +614,13 @@ pub fn const51_zeta2() *const Real {
     return at(5296);
 }
 pub fn const75_ln10() *const Real {
-    return at(15556);
+    return at(15544);
 }
 pub fn const75_ln2() *const Real {
     return at(5384);
 }
 pub fn const75_piOn4() *const Real {
-    return at(15412);
+    return at(15400);
 }
 pub fn const_1000() *const Real {
     return at(12728);
@@ -632,10 +629,7 @@ pub fn const_10000() *const Real {
     return at(12860);
 }
 pub fn const_180() *const Real {
-    return at(15316);
-}
-pub fn const_1e_10000() *const Real {
-    return at(13060);
+    return at(15304);
 }
 pub fn const_1e_12() *const Real {
     return at(4836);
@@ -668,7 +662,7 @@ pub fn const_plusInfinity() *const Real {
     return at(1696);
 }
 pub fn const75_egamma() *const Real {
-    return at(15676);
+    return at(15664);
 }
 pub fn const39_root2() *const Real {
     return at(5444);
@@ -689,21 +683,21 @@ pub fn const_10p9__1() *const Real {
     return at(12976);
 }
 pub fn const75_3piOn4() *const Real {
-    return at(15616);
+    return at(15604);
 }
 pub fn const_1e32() *const Real {
     return at(12944);
 }
 pub fn const75_gammaC00() *const Real {
-    return at(13444);
+    return at(13432);
 }
 /// The first of the 29 Lanczos coefficients const75_gammaC01..29, laid out back
 /// to back at REAL_SIZE_IN_BYTES(75) = 60 bytes each; index with gammaC75(k).
 pub fn const75_gammaC01() *const Real {
-    return at(13504);
+    return at(13492);
 }
 pub fn gammaC75(k: u32) *const Real {
-    return cstR(13504 + k * 60); // const75_gammaC01
+    return cstR(13492 + k * 60); // const75_gammaC01
 }
 pub fn c5308() *const Real {
     return at(12656);
@@ -721,7 +715,7 @@ pub fn c5448() *const Real {
     return at(12796);
 }
 pub fn c5828() *const Real {
-    return at(13204);
+    return at(13192);
 }
 pub fn c2628() *const Real {
     return at(2636);
@@ -733,10 +727,10 @@ pub fn c2648() *const Real {
     return at(2656);
 }
 pub fn q16552() *const Real34 {
-    return at34(29148);
+    return at34(29136);
 }
 pub fn q16632() *const Real34 {
-    return at34(29228);
+    return at34(29216);
 }
 
 // --- atan table path (mathematics/wp34s.c WP34S_Atan_table_compute) ---
@@ -759,44 +753,44 @@ pub fn const_1on5() *const Real {
     return at(5052);
 }
 pub fn const39_atan1on10() *const Real {
-    return at(28292);
+    return at(28280);
 }
 pub fn const39_atan2on10() *const Real {
-    return at(28328);
+    return at(28316);
 }
 pub fn const39_atan3on10() *const Real {
-    return at(28364);
+    return at(28352);
 }
 pub fn const39_atan4on10() *const Real {
-    return at(28400);
+    return at(28388);
 }
 pub fn const39_atan5on10() *const Real {
-    return at(28436);
+    return at(28424);
 }
 pub fn const39_atan6on10() *const Real {
-    return at(28472);
+    return at(28460);
 }
 pub fn const39_atan7on10() *const Real {
-    return at(28508);
+    return at(28496);
 }
 pub fn const39_atan8on10() *const Real {
-    return at(28544);
+    return at(28532);
 }
 pub fn const39_atan9on10() *const Real {
-    return at(28580);
+    return at(28568);
 }
 pub fn const39_atanP08() *const Real {
-    return at(28616);
+    return at(28604);
 }
 pub fn const39_atanP09() *const Real {
-    return at(28652);
+    return at(28640);
 }
 pub fn const39_atanP10() *const Real {
-    return at(28688);
+    return at(28676);
 }
 pub fn const39_atanP11() *const Real {
-    return at(28724);
+    return at(28712);
 }
 pub fn const39_atanP12() *const Real {
-    return at(28760);
+    return at(28748);
 }

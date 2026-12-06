@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// DMCP internal key ring buffer — Zig owner for the `#if defined(DMCP_BUILD)`
-// ring buffer in src/c47/c47Extensions/keyboardTweak.c (1073-1403), ported here
-// (plus keyBuffer_pop and the btn entry handlers).
+// The internal key ring buffer — Zig owner for the ring buffer in
+// src/c47/c47Extensions/keyboardTweak.c, ported here with keyBuffer_pop. The
+// main loop dispatches from it on every build.
 //
 // The compiled buffer is the SIMPLE variant: the upstream BUFFER_CLICK_DETECTION
 // and BUFFER_KEY_COUNT options are `#define`d then immediately `#undef`d
@@ -10,14 +10,11 @@
 // paths are all compiled out. Verified against the actual DMCP preprocessor.
 // kb_buffer_t therefore reduces to { data[8], read, write } with BUFFER_SIZE 8.
 //
-// keyBuffer_pop drains the ROM's key_pop into the buffer, through the R47
-// convertKeyCode remap on R47 builds. The pure buffer mechanics below carry the
+// keyBuffer_pop drains the HAL's keyPopForMainLoop into the buffer, through the
+// R47 convertKeyCode remap on R47 builds. The pure buffer mechanics below carry the
 // whole risk surface (index wrap, full/empty edges, duplicate suppression) and are
 // covered by the embedded tests (`zig build keyboard_ringbuffer_test`).
 const std = @import("std");
-const builtin = @import("builtin");
-
-const is_dmcp_build = builtin.target.os.tag == .freestanding;
 
 // CALCMODEL == USER_R47 for the firmware build this object is linked into. Only
 // keyBuffer_pop's convertKeyCode remap depends on it: the upstream
@@ -27,14 +24,16 @@ const is_dmcp_build = builtin.target.os.tag == .freestanding;
 const build_options = @import("keyboard_state_build_options");
 pub const built_for_r47: bool = build_options.is_r47;
 
-// key_pop is a DMCP ROM function-table entry; keyBuffer_pop drains it on firmware
-// only. convertKeyCode is the (Zig-owned, frontier-exported) DM42 key remap,
-// applied before buffering on R47 builds.
+// keyPopForMainLoop is key_pop on firmware and the HAL's on host, where a host
+// event comes through whole. convertKeyCode is the DM42 key remap on firmware and
+// the identity on host, applied before buffering on R47 builds.
 const rom = @import("dmcp_rom");
 fn romKeyPop() c_int {
-    return rom.key_pop();
+    return rom.keyPopForMainLoop();
 }
-extern fn convertKeyCode(key: c_int) c_int;
+fn convertKeyCode(key: c_int) callconv(.c) c_int {
+    return rom.convertKeyCode(key);
+}
 
 // keyboardTweak.h: BUFFER_SIZE 8 (must be 2^n), BUFFER_MASK = BUFFER_SIZE - 1,
 // BUFFER_FAIL = 0, BUFFER_SUCCESS = 1.
@@ -110,44 +109,39 @@ pub const KeyBuffer = struct {
     }
 };
 
-// The single firmware instance (keyboardTweak.c: `kb_buffer_t buffer = {{}, 0, 0}`).
+// The single instance (keyboardTweak.c: `kb_buffer_t buffer = {{}, 0, 0}`).
 var buffer: KeyBuffer = .{};
 
 // C-ABI wrappers matching the keyboardTweak.h prototypes exactly (bool_t = bool;
 // the BUFFER_CLICK_DETECTION-off outKeyBuffer takes a single uint8_t*, and
-// outKeyBufferDoubleClick is the `#else` stub returning 255). @export'd onto the
-// DMCP lanes below.
-fn c_inKeyBuffer(byte: u8) callconv(.c) u8 {
+// outKeyBufferDoubleClick is the `#else` stub returning 255).
+pub fn c_inKeyBuffer(byte: u8) callconv(.c) u8 {
     return buffer.push(byte);
 }
-fn c_outKeyBuffer(p_byte: [*c]u8) callconv(.c) u8 {
+pub fn c_outKeyBuffer(p_byte: [*c]u8) callconv(.c) u8 {
     var k: u8 = undefined;
     const result = buffer.pop(&k);
     if (result == BUFFER_SUCCESS) p_byte[0] = k;
     return result;
 }
-fn c_outKeyBufferDoubleClick() callconv(.c) u8 {
+pub fn c_outKeyBufferDoubleClick() callconv(.c) u8 {
     return 255; // BUFFER_CLICK_DETECTION off -> the `#else` stub
 }
-fn c_fullKeyBuffer() callconv(.c) bool {
+pub fn c_fullKeyBuffer() callconv(.c) bool {
     return buffer.full();
 }
-fn c_emptyKeyBuffer() callconv(.c) bool {
+pub fn c_emptyKeyBuffer() callconv(.c) bool {
     return buffer.empty();
 }
-fn c_clearKeyBuffer() callconv(.c) void {
+pub fn c_clearKeyBuffer() callconv(.c) void {
     buffer.clear();
 }
-fn c_interruptKeyInBuffer() callconv(.c) bool {
+pub fn c_interruptKeyInBuffer() callconv(.c) bool {
     return buffer.hasInterruptKey();
 }
 // The keyBuffer_pop drain loop, factored out of c_keyBuffer_pop so it can be
-// EXECUTED and asserted on host: the firmware path (romKeyPop via the DMCP ROM
-// table) is otherwise never run anywhere. popFn and convertFn are comptime
-// parameters, so each instantiation inlines them directly -- the firmware
-// instantiation (romKeyPop + the R47 convertKeyCode) is byte-identical to the
-// previous inline loop, while the tests below instantiate it over a scripted
-// key source. Drains popFn into buf until it returns < 0 OR buf is full,
+// executed and asserted over a scripted key source. popFn and convertFn are
+// comptime parameters, so each instantiation inlines them directly. Drains popFn into buf until it returns < 0 OR buf is full,
 // applying convertFn (the R47 key remap) first when non-null, and dropping a
 // key equal to the previous one (the KeyBuffer.push duplicate suppression).
 fn drainKeys(
@@ -167,29 +161,16 @@ fn drainKeys(
     }
 }
 
-fn c_keyBuffer_pop() callconv(.c) void {
+pub fn c_keyBuffer_pop() callconv(.c) void {
     drainKeys(&buffer, romKeyPop, if (built_for_r47) convertKeyCode else null);
 }
 
-// Export the upstream symbol names on the DMCP lanes only (the buffer is
-// `#if defined(DMCP_BUILD)`; the host sim has no key ring buffer).
-comptime {
-    if (is_dmcp_build) {
-        @export(&c_inKeyBuffer, .{ .name = "inKeyBuffer" });
-        @export(&c_outKeyBuffer, .{ .name = "outKeyBuffer" });
-        @export(&c_outKeyBufferDoubleClick, .{ .name = "outKeyBufferDoubleClick" });
-        @export(&c_fullKeyBuffer, .{ .name = "fullKeyBuffer" });
-        @export(&c_emptyKeyBuffer, .{ .name = "emptyKeyBuffer" });
-        @export(&c_clearKeyBuffer, .{ .name = "clearKeyBuffer" });
-        @export(&c_interruptKeyInBuffer, .{ .name = "interruptKeyInBuffer" });
-        @export(&c_keyBuffer_pop, .{ .name = "keyBuffer_pop" });
-    }
-}
+// keyboard_state.zig exports the C-ABI wrappers under the upstream names, so this
+// module's own test lane, which links no HAL, never references keyBuffer_pop.
 
 // ---------------------------------------------------------------------------
 // Tests — exercise the index wrap, full/empty edges and duplicate suppression
-// that a firmware off-by-one would silently corrupt (the host testSuite cannot
-// reach this `#if DMCP_BUILD` code).
+// that an off-by-one would silently corrupt.
 // ---------------------------------------------------------------------------
 test "empty buffer: empty()=true, pop()=FAIL, full()=false" {
     var b: KeyBuffer = .{};
@@ -340,9 +321,9 @@ test "drainKeys: stops at buffer-full (capacity 7), leaving excess keys in ROM" 
     try std.testing.expect(b.empty());
 }
 
-test "module-level C wrappers operate on the shared firmware instance" {
-    // keyBuffer_pop is excluded here: it reaches the ROM key_pop and is firmware
-    // only. The buffer-manipulation wrappers carry the host-testable mechanics.
+test "module-level C wrappers operate on the shared instance" {
+    // keyBuffer_pop is excluded here: it reaches the HAL's key buffer. The
+    // buffer-manipulation wrappers carry the testable mechanics.
     c_clearKeyBuffer();
     try std.testing.expect(c_emptyKeyBuffer());
     try std.testing.expectEqual(BUFFER_SUCCESS, c_inKeyBuffer(77));

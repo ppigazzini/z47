@@ -7,7 +7,7 @@
 // save/restore bodies VERIFIABLE:
 //
 //   1. Build a deterministic calculator state (fnReset + a few mutations).
-//   2. doSave(manualSave)  -> writes c47.sav (deterministic text sections).
+//   2. doSave(manualSave)  -> writes c47Test.sav (deterministic text sections).
 //   3. Read those bytes  -> "save1".
 //   4. Golden byte-compare: save1 must equal the committed snapshot (catches any
 //      unintended change to SAVE output).
@@ -40,7 +40,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SAVE_FILE "c47.sav"
+#define SAVE_FILE "c47Test.sav"
 // The deterministic fixture state and the small file helpers now live in
 // calc_state_fixture.h so `calc_state_parity` -- the c43 differential -- serializes
 // the SAME calculator this lane does. Extracted verbatim: the
@@ -52,7 +52,7 @@
 // entrypoints). The Zig host io_flow path is currently a stub on host, and the
 // backup.cfg path (saveCalc) is a raw RAM dump with non-deterministic pointers
 // — neither is byte-comparable. doSave(manualSave)/doLoad(...,manualLoad) write
-// the deterministic c47.sav text format via save_sections / restoreOneSection,
+// the deterministic c47Test.sav text format via save_sections / restoreOneSection,
 // which are the porting targets. A Zig port repoints doSaveImpl/doLoadImpl
 // below at the production entry and the golden confirms byte-identity.
 // SAVE now runs the Zig production path: the canonical fnSave is the Zig export
@@ -142,7 +142,7 @@ int main(int argc, char *argv[]) {
 
   // --- Check B: round-trip (restore correctness) ---
   fnReset(CONFIRMED);     // wipe live state
-  doLoadImpl();           // restore from c47.sav (== save1)
+  doLoadImpl();           // restore from c47Test.sav (== save1)
   doSaveImpl();           // re-serialize
   long n2 = readWholeFile(SAVE_FILE, save2, MAX_SAVE);
   if(n2 < 0) {
@@ -168,14 +168,14 @@ int main(int argc, char *argv[]) {
   // saveCalc/restoreCalc use the raw RAM-dump backup format (backup.cfg), whose
   // bytes are non-deterministic (live pointers), so they cannot be byte-compared
   // directly. Instead, verify they PRESERVE STATE by re-using the deterministic
-  // c47.sav text as the oracle: dump -> wipe -> restore -> re-serialize and
+  // c47Test.sav text as the oracle: dump -> wipe -> restore -> re-serialize and
   // compare against save1. This holds saveCalc/restoreCalc to the standard
   // Checks A/B hold doSave/doLoad to.
   // State at this point == save1's (restored by Check B).
   saveCalcImpl();          // raw dump -> backup.cfg
   fnReset(CONFIRMED);      // wipe live state
   restoreCalcImpl();       // raw restore from backup.cfg
-  doSaveImpl();            // re-serialize to c47.sav
+  doSaveImpl();            // re-serialize to c47Test.sav
   long n3 = readWholeFile(SAVE_FILE, save2, MAX_SAVE);
   if(n3 < 0) {
     printf("FAIL: could not read %s after backup restore\n", SAVE_FILE);
@@ -197,7 +197,7 @@ int main(int argc, char *argv[]) {
   }
 
   // --- Check C2: backup.cfg keeps every tamState_t field saveRestoreBackup.c names ---
-  // c47.sav carries no TAM state, so Check C cannot see a TAM field backup.cfg
+  // c47Test.sav carries no TAM state, so Check C cannot see a TAM field backup.cfg
   // skips or reads from the wrong offset. Distinct values go in, the dump -> wipe
   // -> restore cycle runs, and each named field must come back.
   {
@@ -252,12 +252,12 @@ int main(int argc, char *argv[]) {
   // "RX" names, compact complex "(re+im i)", short-int '#base'), and the load
   // path fnLoadRegisters -> doLoadDataFile -> restoreOneSection -> restoreRegister
   // (stringToRegisterNumber + the inverse parsers). The host HAL maps
-  // ioPathRegExport/ioPathRegImport to "c47.regs".
+  // ioPathRegExport/ioPathRegImport to "c47regsTest.txt".
   //
   // The data file is a *human-readable export*: Time/Date are stored as display
   // forms (THMS/DYMD) and complex registers are coerced to the live polar mode
   // when FLAG_POLAR is set -- both faithful to the C, both lossy vs the exact
-  // c47.sav form. So we verify the round-trip on a clean slate (fnReset clears
+  // c47Test.sav form. So we verify the round-trip on a clean slate (fnReset clears
   // FLAG_POLAR) over the LOSSLESSLY-representable scalar types: a real, a short
   // integer, a long integer, a string, and an (unset-polar) complex. Save ->
   // perturb every lettered register -> load -> re-save the data file, and require
@@ -286,17 +286,17 @@ int main(int argc, char *argv[]) {
   }
 
   static unsigned char regs1[MAX_SAVE], regs2[MAX_SAVE];
-  fnSaveLetteredRegisters(NOPARAM);                 // -> c47.regs (dataFileMode forms)
-  long nr1 = readWholeFile("c47.regs", regs1, MAX_SAVE);
+  fnSaveLetteredRegisters(NOPARAM);                 // -> c47regsTest.txt (dataFileMode forms)
+  long nr1 = readWholeFile("c47regsTest.txt", regs1, MAX_SAVE);
   for(int r = REGISTER_X; r <= REGISTER_W; ++r) {   // perturb every lettered register
     reallocateRegister(r, dtReal34, 0, amNone);
     int32ToReal34(-99999, REGISTER_REAL34_DATA(r));
   }
-  fnLoadRegisters(NOPARAM);                          // <- c47.regs
+  fnLoadRegisters(NOPARAM);                          // <- c47regsTest.txt
   fnSaveLetteredRegisters(NOPARAM);                 // re-export
-  long nr2 = readWholeFile("c47.regs", regs2, MAX_SAVE);
+  long nr2 = readWholeFile("c47regsTest.txt", regs2, MAX_SAVE);
   if(nr1 < 0 || nr2 < 0) {
-    printf("FAIL: could not read c47.regs data file\n");
+    printf("FAIL: could not read c47regsTest.txt data file\n");
     return 1;
   }
   if(nr1 != nr2 || memcmp(regs1, regs2, (size_t)nr1) != 0) {
