@@ -93,6 +93,10 @@ OWNERS = {
         r"^[ \t]*(?P<off>\d+), // \d+ constFactor\w* = (?P<name>const\w+)",
     ],
     "src/core/numeric/command_wrappers/helpers.zig": [r"const offset_(?P<name>\w+) = (?P<off>\d+)"],
+    # The base of a table the abi indexes at run time (the Lanczos and incomplete
+    # gamma coefficients), named by the comment on its line: the runtime cstR()
+    # takes the offset as an argument, so ABI_FN cannot see it.
+    "src/abi/constants.zig": [r"return cstR\((?P<off>\d+) \+ .*; // (?P<name>const\w+)$"],
     "src/core/numeric/special/wp34s.zig": [r"const OFF_(?P<name>\w+): u32 = (?P<off>\d+)"],
 }
 
