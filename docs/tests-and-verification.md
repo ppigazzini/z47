@@ -3,7 +3,7 @@
 This page maps the maintainer verification surfaces, the contracts they lock, and
 the smallest rerun lane that should move with each kind of change.
 
-Read [10-build-and-source-layout.md](10-build-and-source-layout.md) first. This
+Read [build-and-source-layout.md](build-and-source-layout.md) first. This
 page assumes the build entrypoints and ownership split are already clear.
 
 Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
@@ -93,7 +93,7 @@ cheap; pass its `expect_version` with it.
 Step `[10b/11]` links the C47 DM42 package variants 1-3 (`zig build
 dmcp_pkgs_all`). It does not link `dmcp` (package 4), `dmcpr47`, `dmcp5` or
 `dmcp5r47`; `linux-firmware-artifacts` does. The RAM budget each link asserts
-is on [40-firmware-and-distribution.md](40-firmware-and-distribution.md#flash-budget-and-qspi-xip):
+is on [firmware-and-distribution.md](firmware-and-distribution.md#flash-budget-and-qspi-xip):
 static data added to a firmware-linked owner can fail one variant's link alone.
 That happened when the
 headroom was four bytes: one `@setRuntimeSafety(true)` added to
@@ -101,7 +101,7 @@ headroom was four bytes: one `@setRuntimeSafety(true)` added to
 `pgm_load_fuzz`, `simulator_smoke` **and `dmcp` and `dmcp5`** were all green.
 
 What the gate does NOT cover is printed by its closing banner, and
-[60-ci-and-release-workflow.md](60-ci-and-release-workflow.md#local-reproduction-map)
+[ci-and-release-workflow.md](ci-and-release-workflow.md#local-reproduction-map)
 maps each of those surfaces to the CI job that runs it. A green run is those
 Linux lanes, not the whole CI verdict.
 
@@ -141,11 +141,11 @@ printed `0 TESTS FAILED` before any crash.
 A green run is not proof a path executed. When the change routes a call through
 an installable host hook, or adds a corpus file, or depends on a display-side
 side effect, read the false-pass catalogue in
-[75-debugging.md](75-debugging.md) before calling the lane evidence.
+[debugging.md](debugging.md) before calling the lane evidence.
 
 The corpus itself is shared with upstream, so its authoring rules are upstream's:
 the companion c47-r47-ci doc set, `docs/04-testing.md`, owns them. See
-[90-official-references.md](90-official-references.md).
+[official-references.md](official-references.md).
 
 ## Contract Inventory
 
@@ -239,7 +239,7 @@ Concretely, when writing or touching an oracle:
   `-I` outranks that.
 - Do not hand-copy c43 constants into the harness header, or into a Zig harness
   file, either; that is the same defect one level down, and
-  [check-harness-constant-copies.py](../.github/project/check-harness-constant-copies.py)
+  [check-harness-constant-copies.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-harness-constant-copies.py)
   now measures it, and `EXTRA_INFO_ON_CALC_ERROR` should be upstream's own value so
   c43's diagnostic branches COMPILE rather than being configured away.
   For a UNIT harness, prefer upstream's own `c47.h` outright:
@@ -293,7 +293,7 @@ which paths a wrapper takes; `math_wrappers_full_core_parity` tells you what it
 computes, because there both sides run on real decNumber and the real register
 file. Each run prints its own case total. Neither substitutes for the other,
 which is why the first is not deleted. In the vocabulary of
-[90-official-references.md](90-official-references.md), that environment is a
+[official-references.md](official-references.md), that environment is a
 **Fake** and its snapshot of call counters (`grep -c '_calls;' build/tests/math_wrappers/math_wrappers_test_runtime.h`) is a **Spy** — so a green run
 there says the wrappers *called* the same functions with the same arguments, and
 says nothing about whether they computed the right number.
@@ -313,19 +313,19 @@ The same flag gave the harness build a matrix header with **no `mtag` field**, s
 no matrix angular-mode behaviour was reachable from the only lane that tests
 matrices.
 
-[check-owner-build-conditionals.py](../.github/project/check-owner-build-conditionals.py)
+[check-owner-build-conditionals.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-owner-build-conditionals.py)
 ratchets these. Its most useful clause is that an option which is neither
 allowed nor banned is **a decision nobody has made** — that is what surfaced
 `free_regions_are_inline_array` and `use_array_backed_global_registers`, the same
 seam under names that do not start with `use_fake_`.
 
 Feathers calls this a preprocessing seam; see
-[90-official-references.md](90-official-references.md).
+[official-references.md](official-references.md).
 
 ### The rule: a parity lane that is in no gate is not a lane
 
 Adding a lane is half the work; the half that keeps it alive is putting it in
-[run-host-parity-battery.sh](../.github/project/run-host-parity-battery.sh).
+[run-host-parity-battery.sh](https://github.com/ppigazzini/z47/blob/main/.github/project/run-host-parity-battery.sh).
 An unrun lane is worse than a missing one — it reads as coverage while proving
 nothing, which is the same failure mode as a hand-written oracle one level up.
 
@@ -342,7 +342,7 @@ the dispatch and predicate helpers, the command-wrapper runtime. Nothing records
 which owners these are. The join in
 `.github/project/upstream-correspondence.tsv` starts from upstream's C files, so
 such an owner simply appears in no row, and
-[check-upstream-correspondence.py](../.github/project/check-upstream-correspondence.py)
+[check-upstream-correspondence.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-upstream-correspondence.py)
 checks only that every C file has an owner. A 1:1 diff says nothing about that
 code, and neither do the per-owner parity oracles, because there is no c43
 function to compile as the reference. It is held
@@ -390,7 +390,7 @@ the stub burden is zero. `charstring_diff` is the precedent for the shape.
 This is not a local invention. The external basis — and the table that classifies
 every check kind in the tree, so a *new* check can be classified in one reading
 instead of argued about — is in
-[90-official-references.md](90-official-references.md) under *Test Oracle And
+[official-references.md](official-references.md) under *Test Oracle And
 Differential-Testing References*. The short version: a `*_parity` lane is
 **differential testing** (McKeeman 1998) against a **derived oracle** (Barr et
 al. 2015), a hand-written oracle loses all of its power to **correlated failure**
@@ -423,10 +423,10 @@ detector, never a parity reference.
   no malformed-input lane), which drive the
   malformed-input corpora through the real load paths under UBSan -- not
   AddressSanitizer, despite the lane names; see
-  [75-debugging.md](75-debugging.md). The per-owner cov tests only round-trip
+  [debugging.md](debugging.md). The per-owner cov tests only round-trip
   VALID files, so this lane is what covers truncated, oversized, and garbage
   input. See the memory-safety posture in
-  [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+  [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 - generated-artifact change: `zig build generated`, then
   `git diff --exit-code` on the tracked generated artifacts
 - host simulator / GTK change: `zig build sim`; if it touches LCD paint, pointer,
@@ -442,7 +442,7 @@ detector, never a parity reference.
 
 `PATH="$PWD/.venv/bin:$PATH" bash .github/project/run-local-gate.sh` is the
 maintained Linux sweep. Its closing banner names what only CI runs, and
-[60-ci-and-release-workflow.md](60-ci-and-release-workflow.md#local-reproduction-map)
+[ci-and-release-workflow.md](ci-and-release-workflow.md#local-reproduction-map)
 maps each of those surfaces to its job.
 
 ## Generated Artifact Diff Contract
@@ -467,7 +467,7 @@ pin and is held there by `check-imported-tree-pin.py`.
 ## Verification Change Rules
 
 - When a lane is green and the behaviour is still wrong, switch tools rather
-  than rerunning: [75-debugging.md](75-debugging.md) owns the differential
+  than rerunning: [debugging.md](debugging.md) owns the differential
   procedure and the detector-to-bug-class map.
 - Keep the smallest rerun lane explicit in docs and reviews.
 - Update this page whenever a public target name, focused lane, guard script, or

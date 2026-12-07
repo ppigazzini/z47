@@ -105,7 +105,8 @@ PATTERNS = [
     # arithmetic routed through @intFromPtr does not.
     ("ptr_from_int_sites", re.compile(r"@ptrFromInt\("), "site"),
     # Forced inlining: only a comptime parameter or a comptime-known result needs
-    # it (docs/50, Rules For New Code); elsewhere the optimizer decides.
+    # it (docs/zig-c-boundaries-and-rewrite-policy.md, Rules For New Code);
+    # elsewhere the optimizer decides.
     ("inline_fn_sites", re.compile(r"\binline fn\b"), "site"),
     ("callconv_c_sites", re.compile(r"callconv\(\.c\)"), "site"),
     # Zig-to-Zig `extern fn` redeclarations are transliteration debt: an owner
@@ -197,9 +198,10 @@ def scan(repo_root: Path) -> dict:
         if any(row.values()):
             per_owner[rel] = row
 
-    # The pointer-cast rule (docs/50, Pointer Casts) binds the product Zig under
-    # build/ too -- the GTK host shell and the firmware runtime objects -- so its
-    # casts are held at their own ceilings. build/tests/ is harness code.
+    # The pointer-cast rule (docs/zig-c-boundaries-and-rewrite-policy.md,
+    # Pointer Casts) binds the product Zig under build/ too -- the GTK host shell
+    # and the firmware runtime objects -- so its casts are held at their own
+    # ceilings. build/tests/ is harness code.
     build_casts = {f"build_{label}": 0 for label in BUILD_CAST_LABELS}
     for path in sorted((repo_root / "build").rglob("*.zig")):
         if path.relative_to(repo_root).as_posix().startswith("build/tests/"):

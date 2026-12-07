@@ -18,7 +18,7 @@ Last verified: 2026-10-23, Zig `0.17.0` stable.
   files). Both do compile the three C data files z47's generators emit
   (`rasterFontsData.c`, `constantPointers.c`, `constantPointers2.c`), which that
   scan does not see; see
-  [30-host-and-generated-surfaces.md](30-host-and-generated-surfaces.md).
+  [host-and-generated-surfaces.md](host-and-generated-surfaces.md).
 - The upstream C tree (`upstream/src/`, `upstream/dep/`) is retained as a
   read-only audit input and the verification reference (the shared testSuite plus
   per-owner parity oracles). z47 never edits a tracked file in it; the generator
@@ -64,7 +64,7 @@ kept as audit and parity reference.
   ABI-layout oracle listed there), reached only through `addTranslator` in
   `build/common.zig`
   (see
-  [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md))
+  [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md))
 
 ## Imported Upstream Baseline
 
@@ -90,14 +90,14 @@ and docs inputs under `upstream/src/`, `upstream/dep/`, `upstream/res/`,
 `.gitignore` are root files z47 reconciles with upstream's by hand on a resync:
 git reads `.gitmodules` only at the root, and the other two must cover the whole
 repository, not only `upstream/`. Advancing the pin is the upstream resync flow;
-see [80-maintainer-workflow.md](80-maintainer-workflow.md) and the committed
+see [maintainer-workflow.md](maintainer-workflow.md) and the committed
 `.github/project/upstream-resync-runbook.md`.
 
 The imported tree answers *what the port must do*, but it is source, not prose.
 For the reasoning behind the C -- the item table, the HAL, the memory model, the
 control flow from a key press to a screen -- read the companion c47-r47-ci doc
 set, which documents upstream C47 itself. z47's pages do not restate it; see the
-page map in [90-official-references.md](90-official-references.md).
+page map in [official-references.md](official-references.md).
 
 ## Ownership Table
 
@@ -116,13 +116,13 @@ page map in [90-official-references.md](90-official-references.md).
 | Surface | Current state |
 | --- | --- |
 | calculator core (`upstream/src/c47/**` logic) | fully ported to Zig under `src/`; the upstream C is retained as the parity oracle, and its headers (`defines.h`, `items.h`, `realType.h`, ...) still feed the translate-c generator roots |
-| generator-emitted C (`rasterFontsData.c`, `constantPointers.c`, `constantPointers2.c`) | emitted by z47's generators and compiled into both the simulator and the firmware; see [30-host-and-generated-surfaces.md](30-host-and-generated-surfaces.md) |
+| generator-emitted C (`rasterFontsData.c`, `constantPointers.c`, `constantPointers2.c`) | emitted by z47's generators and compiled into both the simulator and the firmware; see [host-and-generated-surfaces.md](host-and-generated-surfaces.md) |
 | GTK host layer (`upstream/src/c47-gtk`) | ported to Zig under `build/host/gtk_*.zig`; the ported C files are filtered out of the build (`filterGtkSources`) |
 | DMCP/DMCP5 firmware HAL (`upstream/src/c47-dmcp*`) | audio, file-I/O, print-IR, and console HAL ported to Zig under `build/firmware_*_runtime.zig`; firmware core is the Zig owners |
 | testSuite HAL (`upstream/src/testSuite/hal/*.c`) | ported to Zig (`build/tests/testsuite_hal.zig`) and linked instead of the C HAL |
 | `upstream/dep/decNumberICU` | retained vendored C, compiled by Zig for the host and the generators, and by `arm-none-eabi-gcc` for the firmware |
 | GTK 3, GMP, FreeType 2, optional PulseAudio | retained external C libraries linked from Zig (host) |
-| SwissMicros DMCP/DMCP5 SDKs and GMP | retained external C compiled and linked by `arm-none-eabi-gcc` (firmware); GMP is cross-built from source by `addArmGmpBuild` in `build/firmware.zig`, with upstream's `upstream/subprojects/packagefiles/gmp-6.2.1/` overlay laid over the staged source (see [40-firmware-and-distribution.md](40-firmware-and-distribution.md)) |
+| SwissMicros DMCP/DMCP5 SDKs and GMP | retained external C compiled and linked by `arm-none-eabi-gcc` (firmware); GMP is cross-built from source by `addArmGmpBuild` in `build/firmware.zig`, with upstream's `upstream/subprojects/packagefiles/gmp-6.2.1/` overlay laid over the staged source (see [firmware-and-distribution.md](firmware-and-distribution.md)) |
 | first-party C remaining in the tree | the parity/oracle/fake-runtime/test `.c` files under `build/tests/**`, used only for verification, plus the translate-c generator root headers in `build/tools/translate_c/`. None of it is under `src/`, which is pure Zig. `report-c-dependency-status.py` prints the current count |
 
 ## Runtime And Build Boundary Rules
@@ -139,11 +139,11 @@ page map in [90-official-references.md](90-official-references.md).
 
 ## What To Read Next
 
-- [10-build-and-source-layout.md](10-build-and-source-layout.md) for the canonical
+- [build-and-source-layout.md](build-and-source-layout.md) for the canonical
   build entrypoints, layout, and local flow.
-- [20-zig-build-graph.md](20-zig-build-graph.md) for the Zig build-domain split.
-- [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md)
+- [zig-build-graph.md](zig-build-graph.md) for the Zig build-domain split.
+- [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md)
   before changing any `translate-c` root, `extern`, generated seam, or retained C
   surface.
-- [70-tests-and-verification.md](70-tests-and-verification.md) before choosing a
+- [tests-and-verification.md](tests-and-verification.md) before choosing a
   rerun lane.

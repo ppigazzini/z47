@@ -6,7 +6,7 @@ entrypoints. The firmware runs the ported Zig calculator core and a Zig HAL,
 while still linking retained C: the SwissMicros DMCP/DMCP5 SDKs, the vendored
 `../upstream/dep/decNumberICU`, and a cross-built GMP.
 
-Read [20-zig-build-graph.md](20-zig-build-graph.md) first. This page assumes the
+Read [zig-build-graph.md](zig-build-graph.md) first. This page assumes the
 build-domain split is already clear.
 
 Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
@@ -17,7 +17,7 @@ program uses, what one nested engine level costs, and why a simulator run cannot
 answer a DM42 question -- is upstream's subject, not the port's. The companion
 c47-r47-ci doc set owns it in `docs/06-memory.md`; this page owns the build,
 flash-budget and packaging side. See
-[90-official-references.md](90-official-references.md).
+[official-references.md](official-references.md).
 
 ## Firmware Surface At A Glance
 
@@ -145,7 +145,7 @@ build commands):
 - native `cc` or `gcc` for the cross-GMP bootstrap
 - `curl` or `wget`, to download the GMP 6.2.1 tarball
 - the host generator toolchain of
-  [30-host-and-generated-surfaces.md](30-host-and-generated-surfaces.md#retained-host-dependency-contract):
+  [host-and-generated-surfaces.md](host-and-generated-surfaces.md#retained-host-dependency-contract):
   the firmware link takes the generated raster-font, constant-pointer and
   softmenu-catalog outputs, so a firmware step builds the host generators and
   needs `pkg-config` with GTK 3, GMP and FreeType 2 development files
@@ -252,7 +252,7 @@ The local `zig build dist_*` steps emit these zip names under `zig-out/dist/`.
 - What the CI lanes build, stage and publish -- the `-Doptimize=fast` host
   artifacts, the Windows runtime staging, the notice metadata and the Linux
   firmware artifact's contents -- is owned by
-  [60-ci-and-release-workflow.md](60-ci-and-release-workflow.md#artifacts-and-release-proof).
+  [ci-and-release-workflow.md](ci-and-release-workflow.md#artifacts-and-release-proof).
 
 ## DMCP Package Control
 
@@ -315,7 +315,7 @@ An owner reads the option from the build-options module it imports. An owner mus
 `old_hw`, from the target OS tag, or from a package-name proxy: none of those is
 the same predicate as the macro, so the owner and the build then disagree about
 what the firmware contains. Which conditionals an owner may carry is ratcheted by
-[check-owner-build-conditionals.py](../.github/project/check-owner-build-conditionals.py).
+[check-owner-build-conditionals.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-owner-build-conditionals.py).
 
 ## Change Rules
 
@@ -328,8 +328,8 @@ what the firmware contains. Which conditionals an owner may carry is ratcheted b
 - Do not claim firmware parity without producing the actual firmware artifacts.
 - Keep host-package behavior aligned with the workflow lanes that publish those
   artifacts.
-- Update [60-ci-and-release-workflow.md](60-ci-and-release-workflow.md) and
-  [70-tests-and-verification.md](70-tests-and-verification.md) when package
+- Update [ci-and-release-workflow.md](ci-and-release-workflow.md) and
+  [tests-and-verification.md](tests-and-verification.md) when package
   names, artifact contents, or required verification lanes change. See
-  [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md)
+  [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md)
   before changing any retained-C boundary in the firmware link.

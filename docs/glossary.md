@@ -22,11 +22,11 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 
 | subject | owner |
 | --- | --- |
-| the calculator's own terms | the companion c47-r47-ci doc set, `docs/09-glossary.md` (see [90-official-references.md](90-official-references.md)) |
-| where a Zig owner lives | [10-build-and-source-layout.md](10-build-and-source-layout.md) |
-| what a verification lane does | [70-tests-and-verification.md](70-tests-and-verification.md) |
-| what a detector can and cannot see | [75-debugging.md](75-debugging.md) |
-| the seam-and-core rules themselves | [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md) |
+| the calculator's own terms | the companion c47-r47-ci doc set, `docs/09-glossary.md` (see [official-references.md](official-references.md)) |
+| where a Zig owner lives | [build-and-source-layout.md](build-and-source-layout.md) |
+| what a verification lane does | [tests-and-verification.md](tests-and-verification.md) |
+| what a detector can and cannot see | [debugging.md](debugging.md) |
+| the seam-and-core rules themselves | [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md) |
 
 No entry here carries a count. Counts belong on the page that can show how it
 derived them, with the command beside the number.
@@ -64,7 +64,7 @@ owns the definition, the script wins.
 | **the ABI layer** | `src/abi/`: the `extern struct` layouts, `callconv(.c)` signatures and constant-blob offsets that upstream's ABI dictates, plus what owners share through it -- the host-hook table, the panic namespace, pure value helpers defined once, and registers.c's queries declared once in `abi/registers.zig`. The layouts and offsets are maintained by hand and proven by `zig build abi-layout-parity` and `check-constant-offsets.py`; the item table, proven by `audit-item-table-parity.py`, lives in `src/shell/display/items/items.zig` |
 | **the seam** | the idiom ratchet's term for a generated file: one under a `src/*/generated/` path that carries `// SEAM-GENERATED`, regenerated from upstream C and never hand-edited. The ratchet counts seam files separately and does not grade them |
 | **core and shell** | the two zones under `src/`. `core/` is the headless calculator; `shell/` is the interactive surface (display, menus, keyboard, plotting). `check-core-shell-severance.py` guards the direction of travel: core may not `@import` a shell source file, ever, and its `extern` edges into shell may not rise above the frozen ceiling the script prints |
-| **host hook** | one installable callback in `src/abi/host.zig` through which the headless core signals the shell (redraw, abort poll, progress line, bug screen) without linking it. Each slot is one strong C-ABI export in `src/abi/host_state.zig`, compiled into one object per executable; the host entry points install the real implementations at startup, a headless link keeps the neutral default, and the firmware binds the shell at link time with no slot. See [75-debugging.md](75-debugging.md) for why an uninstalled hook is a false-pass hazard |
+| **host hook** | one installable callback in `src/abi/host.zig` through which the headless core signals the shell (redraw, abort poll, progress line, bug screen) without linking it. Each slot is one strong C-ABI export in `src/abi/host_state.zig`, compiled into one object per executable; the host entry points install the real implementations at startup, a headless link keeps the neutral default, and the firmware binds the shell at link time with no slot. See [debugging.md](debugging.md) for why an uninstalled hook is a false-pass hazard |
 | **the frontier** | `src/frontier.zig`, the frontier object's module root: it force-imports owners so they land in the build even when nothing references them by name, and it still holds owner code of its own (the correspondence manifest lists the C files it co-owns) |
 | **oracle**, **parity lane** | a focused test that compiles the retained upstream C for one owner and asserts the Zig produces the same result, or for a few lanes compares against golden values: `zig build <lane>`, one of the steps `check-parity-lanes-gated.py` matches by suffix (`_parity`, `_oracle`, `_diff`, `_suite`, `_test`, `-parity`, `-test`). This is what lets the C leave the product while the lanes keep checking it |
 | **the corpus** | the upstream behavioural regression files under `upstream/src/testSuite/tests/`, including upstream's own `*_cov.txt` coverage files, replayed by `zig build test`. Shared with upstream, so a corpus file is a statement about the calculator, not about the port |
@@ -75,9 +75,9 @@ owns the definition, the script wins.
 | **the pin** | the upstream commit z47 is ported against, in `.github/project/upstream-pin.env`. Every parity claim is a claim *at the pin* and nowhere else |
 | **the ledger** | `.github/project/upstream-port-ledger.tsv`, one row per upstream commit range recording what was ported and what was deliberately not |
 | **resync**, **pin advance** | importing a newer upstream commit and re-porting what changed, per `.github/project/upstream-resync-runbook.md` |
-| **retained C** | upstream C still compiled somewhere. Three disjoint kinds, and conflating them misreads the port's status: **product** (no hand-written first-party C in the sim and firmware; the generator-emitted `rasterFontsData.c` and `constantPointers*.c` are compiled into both, see [30-host-and-generated-surfaces.md](30-host-and-generated-surfaces.md)), **oracle** (compiled only by parity lanes), and **third-party** (decNumberICU, GMP, GTK, the SDKs) |
+| **retained C** | upstream C still compiled somewhere. Three disjoint kinds, and conflating them misreads the port's status: **product** (no hand-written first-party C in the sim and firmware; the generator-emitted `rasterFontsData.c` and `constantPointers*.c` are compiled into both, see [host-and-generated-surfaces.md](host-and-generated-surfaces.md)), **oracle** (compiled only by parity lanes), and **third-party** (decNumberICU, GMP, GTK, the SDKs) |
 | **the imported tree** | everything under `upstream/` -- its own `src/`, `dep/`, `docs/`, `res/`, `LIBRARY/` and build files: read-only audit input, never edited to make a z47 change pass. It is ONE tracked root, and `check-imported-tree-pin.py` holds it byte-identical to the pin; `imported-tree-divergences.txt` is the reviewed exception list, and `source-ownership.txt` is the authority on which root is which. Do not read a bare `src/` or `docs/` anywhere in this set as the imported tree -- those names are z47's |
-| **the differential** | running the same corpus against upstream's C build and z47's build and diffing an instrumented trace. The technique [75-debugging.md](75-debugging.md) is built around |
+| **the differential** | running the same corpus against upstream's C build and z47's build and diffing an instrumented trace. The technique [debugging.md](debugging.md) is built around |
 | **drawer** | a dumping-ground file named for how it was produced rather than what it owns (`*_bulk`, `misc`, ...); `check-filename-hygiene.sh` (gate step 1b) bans them, and `check-file-cohesion.sh` grades the opposite failure (dead files and the micro-file ratchet) |
 
 ## Words That Mean Two Things

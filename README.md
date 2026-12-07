@@ -73,6 +73,7 @@ advances.
 | `src/` | the ported calculator — Zig owners |
 | `build/` | the Zig build control plane, harnesses, generators, packaging |
 | `docs/` | developer documentation |
+| `mkdocs.yml` | the developer docs site's config |
 | `upstream/` | the imported C47 tree, pinned to one upstream commit |
 | `build.zig` | the only supported build entrypoint |
 
@@ -125,28 +126,41 @@ The fetch is needed once per clone, and it must be a full fetch: a shallow graft
 breaks the merge-base gates. The gate also links DMCP packages 1-3, so it needs
 the firmware prerequisites above. It runs the Linux governance, host-parity and
 firmware-link lanes;
-[70-tests-and-verification.md](docs/70-tests-and-verification.md) lists the
+[the tests and verification page](docs/tests-and-verification.md) lists the
 steps, and its closing banner lists what only CI runs.
 
 ## Documentation
 
-**Start at [docs/README.md](docs/README.md)** — it is the maintained index and
-gives a reading order. Direct entry points if you already know what you want:
+The developer docs are the pages under `docs/`, published as a site at
+**[ppigazzini.github.io/z47](https://ppigazzini.github.io/z47/)**. They are
+maintainer docs for changing this repository, not user docs for the calculator.
+Start at [the docs index](docs/README.md), which is also the site's home page and
+gives the reading order.
+
+For a coding agent or a language model, the site also serves two files per
+[llmstxt.org](https://llmstxt.org):
+[`llms.txt`](https://ppigazzini.github.io/z47/llms.txt), a manifest of the pages
+in reading order, and
+[`llms-full.txt`](https://ppigazzini.github.io/z47/llms-full.txt), their whole
+text. `mkdocs.yml` configures the site, and
+`uv run --only-group docs zensical build --strict` builds it into `site/`.
+
+If you already know what you want:
 
 | you want to | read |
 | --- | --- |
-| understand the project and its upstream relationship | [00-project-and-upstream.md](docs/00-project-and-upstream.md) |
-| find your way around the tree and the build | [10-build-and-source-layout.md](docs/10-build-and-source-layout.md) |
-| know what a build target does | [20-zig-build-graph.md](docs/20-zig-build-graph.md) |
-| work on the host, GTK, or generated surfaces | [30-host-and-generated-surfaces.md](docs/30-host-and-generated-surfaces.md) |
-| build firmware or a distribution package | [40-firmware-and-distribution.md](docs/40-firmware-and-distribution.md) |
-| know where the Zig/C boundary is allowed to sit | [50-zig-c-boundaries-and-rewrite-policy.md](docs/50-zig-c-boundaries-and-rewrite-policy.md) |
-| understand the CI jobs and the release flow | [60-ci-and-release-workflow.md](docs/60-ci-and-release-workflow.md) |
-| know the smallest lane to re-run for a change | [70-tests-and-verification.md](docs/70-tests-and-verification.md) |
-| chase a divergence the lanes did not catch | [75-debugging.md](docs/75-debugging.md) |
-| work on a resync or a milestone | [80-maintainer-workflow.md](docs/80-maintainer-workflow.md) |
-| find upstream and toolchain references | [90-official-references.md](docs/90-official-references.md) |
-| decode the calculator's vocabulary | [95-glossary.md](docs/95-glossary.md) |
+| understand the project and its upstream relationship | [Project and upstream](docs/project-and-upstream.md) |
+| find your way around the tree and the build | [Build and source layout](docs/build-and-source-layout.md) |
+| know what a build target does | [Zig build graph](docs/zig-build-graph.md) |
+| work on the host, GTK, or generated surfaces | [Host and generated surfaces](docs/host-and-generated-surfaces.md) |
+| build firmware or a distribution package | [Firmware and distribution](docs/firmware-and-distribution.md) |
+| know where the Zig/C boundary is allowed to sit | [Zig/C boundaries and rewrite policy](docs/zig-c-boundaries-and-rewrite-policy.md) |
+| understand the CI jobs and the release flow | [CI and release workflow](docs/ci-and-release-workflow.md) |
+| know the smallest lane to re-run for a change | [Tests and verification](docs/tests-and-verification.md) |
+| chase a divergence the lanes did not catch | [Debugging](docs/debugging.md) |
+| work on a resync or a milestone | [Maintainer workflow](docs/maintainer-workflow.md) |
+| find upstream and toolchain references | [Official references](docs/official-references.md) |
+| decode the calculator's vocabulary | [Glossary](docs/glossary.md) |
 
 Contributor workflow, branch policy and the verification rules for each kind of
 change are in [CONTRIBUTING.md](CONTRIBUTING.md).

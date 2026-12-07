@@ -14,8 +14,8 @@ different program from the one that ships, and the difference is data layout.
 
 Feathers calls this a PREPROCESSING SEAM (Working Effectively with Legacy Code,
 ch. 4) and warns about exactly this: it lets the code under test differ from the
-code that runs. z47's own `docs/90` has cited Feathers since the oracle work
-began -- for a different chapter.
+code that runs. z47's own `docs/official-references.md` cites Feathers for a
+different chapter.
 
 THE RULE, AND WHY IT IS NOT "NO CONDITIONALS". z47 is a 1:1 port of a C program
 that is full of `#if`, and mirroring those is the job. A build-option conditional

@@ -3,7 +3,7 @@
 
 Each pure-data glyph table in the upstream printing path is a generated ABI seam
 (see the seam-and-core rule in
-docs/50-zig-c-boundaries-and-rewrite-policy.md): the contract-mandated
+docs/zig-c-boundaries-and-rewrite-policy.md): the contract-mandated
 `extern struct` layout and `.qspi_data` linksection are derived from upstream C,
 so an upstream pin advance is a regenerate, not a hand edit. This one generator
 covers every such table; add a spec to FONTS to onboard another.

@@ -4,7 +4,7 @@ This page explains the GitHub Actions lane split for z47: the governance guards
 and platform jobs each workflow runs, which artifacts and release proofs it
 publishes, and how to reproduce the same Linux verdict locally.
 
-Read [10-build-and-source-layout.md](10-build-and-source-layout.md) first. This
+Read [build-and-source-layout.md](build-and-source-layout.md) first. This
 page assumes the build entrypoints and output paths are already clear.
 
 Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
@@ -12,7 +12,7 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 
 ## CI At A Glance
 
-Five tracked workflow files live under `../.github/workflows/`:
+Six tracked workflow files live under `../.github/workflows/`:
 
 | Workflow file | Trigger | Purpose |
 | --- | --- | --- |
@@ -20,11 +20,13 @@ Five tracked workflow files live under `../.github/workflows/`:
 | `upstream-drift.yml` (display name `upstream-drift`) | daily schedule `0 5 * * *`, plus manual dispatch | report whether the pinned upstream commit still matches upstream HEAD (warn-only), plus the enforcing coverage-ratchet and Zig/C boundary jobs; never edits the pin |
 | `c-dependency-zero.yml` (display name `c-dependency-zero`) | manual dispatch only | on-demand proof that the product build carries zero first-party calculator C |
 | `actions-lock.yml` (display name `actions-lock`) | push and pull request touching `.github/**`, weekly schedule `23 6 * * 1`, plus manual dispatch | verify `actions.lock`: every action and every action it uses is locked to the recorded commit, and each commit still resolves upstream |
+| `pages.yml` (display name `pages`) | push to `main` or `github_ci` and pull request to `main` touching `docs/**`, `mkdocs.yml`, `pyproject.toml`, `README.md`, `check-docs-site.py` or the workflow itself, plus manual dispatch | build the developer docs site with `zensical build --strict` and hold its nav and `llms.txt` to the docs index; on `main`, deploy it to GitHub Pages |
 | `zizmor.yml` (display name `zizmor`) | push and pull request touching `.github/**`, weekly schedule `41 6 * * 1`, plus manual dispatch | audit every workflow with zizmor 1.32.0 at its default severity and confidence, online audits included (template injection, persisted credentials, permissions, unpinned or advisory-listed actions); a finding is fixed or suppressed on its line with `# zizmor: ignore[<audit>]` and a reason |
 
 `upstream-oracle.yml` cancels a superseded run on any branch but `main`, where
 every run completes so each pushed commit gets its own verdict;
-`upstream-drift.yml` cancels superseded runs per branch and repository, and
+`upstream-drift.yml` cancels superseded runs per branch and repository,
+`pages.yml` cancels a superseded run on any branch but `main`, and
 `c-dependency-zero.yml` has no concurrency group. The main matrix runs with
 `permissions: contents: read` only.
 
@@ -174,7 +176,7 @@ failure with `||`. So no lane can fall behind `zig build --help` unseen.
 The job then re-runs the softmenu audit with `--require-generated`, the harness
 dead-code check and the object-graph gate; runs the sanitizer lanes `both_asan`,
 `test_asan`, `pgm_load_fuzz` and `state_load_fuzz` (UBSan and Zig safety checks,
-no AddressSanitizer -- see [75-debugging.md](75-debugging.md)), then
+no AddressSanitizer -- see [debugging.md](debugging.md)), then
 `memcheck_suite`, which re-runs both load corpora and the save/load round-trip
 under Valgrind's memcheck
 (the local gate runs the two fuzz lanes but not this one, nor the two UBSan
@@ -273,7 +275,7 @@ instead.
 
 The published desktop host artifacts stage simulator binaries built with
 `-Doptimize=fast`, on the baseline CPU model
-[40-firmware-and-distribution.md](40-firmware-and-distribution.md#host-specific-packaging-notes)
+[firmware-and-distribution.md](firmware-and-distribution.md#host-specific-packaging-notes)
 describes. Linux packaging stages build metadata,
 source provenance, and a runtime notice inventory; Windows packaging additionally
 records staged GTK runtime directories, tools, launcher files, and DLL notices.
@@ -291,7 +293,7 @@ It runs most of the governance-check scripts CI runs as separate guard jobs, the
 the `run-host-parity-battery.sh` battery (byte-identical to the
 `linux-host-parity` build/test step), then post-battery checks, the DMCP package
 1-3 links (`dmcp_pkgs_all`) and the tracked generated-artifact diff;
-[70-tests-and-verification.md](70-tests-and-verification.md) lists the steps in
+[tests-and-verification.md](tests-and-verification.md) lists the steps in
 order. It fails fast on the first red. One of those post-battery checks, the
 oracle negative control, runs in no CI job, so a green CI run has not checked
 it.
@@ -299,7 +301,7 @@ it.
 It needs the project virtualenv on `PATH`: several steps import PyYAML, and a
 `python3` without it fails them. It does not run the UBSan lanes `both_asan`
 and `test_asan`, the coverage floor, the Linux package and its launch, the docs
-lane, the `dmcp`, `dmcpr47`, `dmcp5` and `dmcp5r47` links or any firmware
+lane, the developer docs site build, the `dmcp`, `dmcpr47`, `dmcp5` and `dmcp5r47` links or any firmware
 packaging, the font-seam, C-type-alias, extern-var-width and
 workflow-vocabulary checks, or the macOS and Windows lanes; its closing banner
 lists them, and only CI runs them. It also skips the toolchain checksum check
@@ -327,11 +329,12 @@ For a narrower rerun that matches a single workflow slice:
 | workflow imported-root contract | `bash .github/project/workflow-imported-root-paths.sh check-workflow` |
 | workflow script locality | `bash .github/project/check-ci-no-local-dev-scripts.sh && python3 .github/project/check-ci-build-prerequisites.py --repo-root .` |
 | Linux docs | `zig build docs` |
+| developer docs site | `uv run --only-group docs python3 .github/project/check-docs-site.py --repo-root . && uv run --only-group docs zensical build --strict` |
 | Linux firmware | `zig build dmcp && zig build dmcpr47 && zig build dmcp5 && zig build dmcp5r47` |
 | Linux firmware publication | `zig build dist_dmcp && zig build dist_dmcp_pkg1 && zig build dist_dmcp_pkg2 && zig build dist_dmcp_pkg3 && zig build dist_dmcpr47 && zig build dist_dmcp5 && zig build dist_dmcp5r47` |
 | host package | Linux: `zig build -Doptimize=fast dist_linux`. macOS and Windows: `zig build -Doptimize=fast both`, then the workflow's staging step; `dist_macos` and `dist_windows` build a bare archive on the matching host, not the package CI publishes |
 
-See [70-tests-and-verification.md](70-tests-and-verification.md) for the
+See [tests-and-verification.md](tests-and-verification.md) for the
 per-owner parity lanes and the smallest rerun lane per change class.
 
 ## Upstream Drift Workflow
@@ -356,6 +359,22 @@ config -- and self-tests `verify-product-c-link-isolation.py`. The full
 compiler commands `zig build --verbose` prints, which a cached build does not,
 so it needs a cold `--cache-dir` and fails rather than passing when it sees
 none.
+
+## Pages Workflow
+
+`../.github/workflows/pages.yml` builds the pages under `docs/` into the site at
+<https://ppigazzini.github.io/z47/>. Its `build` job runs
+`check-docs-site.py --self-test` and then the check itself, which holds the nav
+and the `llms.txt` section of `../mkdocs.yml` to the docs index's reading
+order, then `uv run --only-group docs zensical build --strict`, which fails a
+link or an anchor that leads nowhere and a page the nav leaves out. On `main`,
+and only there, it uploads `site/` as the Pages artifact and the `deploy` job
+publishes it through `actions/deploy-pages`, with `pages: write` and
+`id-token: write` granted to that job alone. The published site carries
+`llms.txt` and `llms-full.txt` at its root. The deploy needs the repository's
+Pages source set to "GitHub Actions"; [the maintainer workflow
+page](maintainer-workflow.md#docs-site-flow) owns the rules for the pages
+themselves.
 
 ## CI Change Rules
 

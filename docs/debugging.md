@@ -1,7 +1,7 @@
 # Debugging z47
 
 This page is about finding a defect the gate did not catch. Read
-[70-tests-and-verification.md](70-tests-and-verification.md) first: it owns the
+[tests-and-verification.md](tests-and-verification.md) first: it owns the
 lanes and what each one locks. This page owns what to reach for when a lane is
 green and the calculator is still wrong, and what each detector is blind to.
 
@@ -17,11 +17,11 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 
 | subject | owner |
 | --- | --- |
-| the lanes, the gate, and which to rerun | [70-tests-and-verification.md](70-tests-and-verification.md) |
-| the memory-safety posture and boundary rules | [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md) |
+| the lanes, the gate, and which to rerun | [tests-and-verification.md](tests-and-verification.md) |
+| the memory-safety posture and boundary rules | [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md) |
 | upstream's own detectors (pool canary, leak scans, Valgrind, Frama-C, coverage floors) | the companion c47-r47-ci doc set, `docs/05-debugging.md` |
 | upstream memory limits per platform | the companion set, `docs/06-memory.md` |
-| a term you do not recognise | [95-glossary.md](95-glossary.md) |
+| a term you do not recognise | [glossary.md](glossary.md) |
 
 ## Detector To Bug Class
 
@@ -35,7 +35,7 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 | a write into FREE pool space inside `ram` | the pool-poison audit in `zig build state_load_fuzz` (`../src/shell/pool_poison.zig`, host only), once the load returns; `zig build memcheck_suite` and `zig build test_memcheck` at the faulting instruction, for a read as well as a write, because the pool marks its free blocks no-access for memcheck | every other lane |
 | **one C47 block overrunning a live neighbour inside `ram`** | `zig build test_memcheck` and `zig build memcheck_suite`, at the faulting instruction: under valgrind every allocation carries a no-access guard block (`../src/shell/free_list.zig`). Only on the paths those lanes drive, and not for a block that has lived through a save or a load, whose guard the backup's whole-pool image opens | ASan, which sees `ram` as one allocation; Zig's checks, which never see `[*c]` pointer arithmetic; the pool-poison audit, which sees only free space; every lane that does not run under valgrind |
 | malformed `.p47` program file | `zig build pgm_load_fuzz`, now genuinely UBSan-instrumented | the corpus, which only round-trips valid files |
-| malformed `.sav` state file (`.d47` data-file import has no malformed-input lane) | `zig build state_load_fuzz` -- a generated corpus through the real `doLoad` at four load modes, checked under UBSan for crash/hang/safety-panic. **Read the caveat in [70](70-tests-and-verification.md): only the files the generator pins with `expect_version` have an expected outcome, so for the rest a green run means "did not crash", not "was rejected correctly"** | `saveload_roundtrip` (round-trip plus golden snapshot), which loads valid files only; and the silent wrong-accept, for any file with no pinned expectation |
+| malformed `.sav` state file (`.d47` data-file import has no malformed-input lane) | `zig build state_load_fuzz` -- a generated corpus through the real `doLoad` at four load modes, checked under UBSan for crash/hang/safety-panic. **Read the caveat in [the tests page](tests-and-verification.md): only the files the generator pins with `expect_version` have an expected outcome, so for the rest a green run means "did not crash", not "was rejected correctly"** | `saveload_roundtrip` (round-trip plus golden snapshot), which loads valid files only; and the silent wrong-accept, for any file with no pinned expectation |
 | ABI drift after a pin advance (struct layout, constant blob, item table) | `check-constant-offsets.py`, `audit-constant-parity.py`, `audit-item-table-parity.py`, `abi-layout-parity`; for an item row whose function or parameter changed, `check-item-seam-drift.py` | the corpus, which passes until the drift is reached; and the item-table audit, which checks the table against the C and passes while the row's owner is stale |
 | the same constant given two values in two owners | a cross-owner consistency scan: extract the value from each owner and diff | every runtime lane, until one path is exercised |
 | the same helper fixed in one owner and not its twin | `report-twin-divergence.py`: a ranked report over the `src/core/persist/` and `src/core/program/` twins, and `--check` (gate step 4d) holding the members of one upstream `#define` family at zero disagreement; for the Zig copies of one upstream header macro, the comparison section 2a of `../.github/project/upstream-resync-runbook.md` describes | every parity lane, which compares each owner against upstream and never two owners against each other |
@@ -193,7 +193,7 @@ free region exactly is served unguarded, so filling the pool to its last block
 behaves as it does upstream. A block that lives through a save or a load is
 unguarded until it is freed, because the backup reads and writes the pool as one
 image and marks all of it addressable. See gap 3 in
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 
 ## The C-vs-Zig Differential
 

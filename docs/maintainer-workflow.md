@@ -16,7 +16,7 @@ run from the repo root.
 ## Where The Port Stands
 
 The calculator core is fully ported to Zig.
-[00-project-and-upstream.md](00-project-and-upstream.md) owns the port-status
+[project-and-upstream.md](project-and-upstream.md) owns the port-status
 split, including the C the imported tree still supplies: the vendored decNumber
 compiled into every product, the generators the build runs, and the parity
 references.
@@ -31,6 +31,7 @@ upstream resync, not further core porting. This page assumes that framing.
 | `../CONTRIBUTING.md` | contributor workflow contract | branch policy, focused verification, or doc-promotion rules changed |
 | `../README.md` | root entry point and short Zig build quick start | the main Zig entrypoint or doc routing changed |
 | `../AGENTS.md` (loaded through `../CLAUDE.md`) | agent entry point: setup, the gate, and the trap table that routes into `docs/` | the gate, the setup, or the page that owns a listed trap changed |
+| `../mkdocs.yml` | the docs site: its nav and its `llms.txt` section, both in the reading order of [the docs index](README.md) | a page was added, removed, renamed, or retitled, or its description in the index changed |
 
 ## Doc Promotion Workflow
 
@@ -46,7 +47,32 @@ Use one promotion workflow when a non-trivial change lands.
 3. Promote the stable contract changes into every affected `docs/` page and
    tracked root maintainer doc (`CONTRIBUTING.md`, `README.md`) in one pass.
 4. Re-run the smallest relevant validation lane after the final doc edit (see
-   [70-tests-and-verification.md](70-tests-and-verification.md)).
+   [tests-and-verification.md](tests-and-verification.md)).
+
+## Docs Site Flow
+
+The pages are also a site, <https://ppigazzini.github.io/z47/>, which zensical
+builds from `../mkdocs.yml` and `../.github/workflows/pages.yml` publishes from
+`main`, with `llms.txt`, a manifest of the pages, and `llms-full.txt`, their
+whole text, beside them. The index is the site's home page.
+
+- A page's file name is its subject, with no ordinal, so a page added between
+  two others renames none. Prose names a page by its subject, "the tests page",
+  or links it with link text that says what the reader finds there.
+- The reading order is written once, in the index's "Read In Order" list. The
+  nav and the `llms.txt` section repeat it page for page, and each `llms.txt`
+  line repeats the index's description of its page.
+  `../.github/project/check-docs-site.py` holds all three, and the root README
+  to its links to the site and both llms files, so a page added or renamed
+  edits the index and `../mkdocs.yml` in one commit.
+- A page links a file outside `docs/` by its GitHub URL
+  (`https://github.com/ppigazzini/z47/blob/main/<path>`) or names its path in a
+  code span: the site cannot follow a relative link out of `docs/`.
+- Build it before committing a page change:
+  `uv run --only-group docs zensical build --strict`. `--strict` fails a link
+  or an anchor that leads nowhere and a page the nav leaves out; the `pages`
+  workflow runs the same build, and the check, on every push and pull request
+  that touches the site's inputs.
 
 ## Working Rules
 
@@ -68,7 +94,7 @@ Use one promotion workflow when a non-trivial change lands.
   `../CONTRIBUTING.md`'s focused-verification rules say; the local gate and CI
   run only the plain `check`.
 - Keep tracked root maintainer docs short and route detailed material into the
-  numbered `docs/` pages.
+  `docs/` pages.
 - Update the affected docs in the same change that updates the underlying build,
   workflow, or packaging contract.
 
@@ -126,9 +152,9 @@ the Zig port on top of it is the committed runbook
 finalize step and the merge condition; follow it, and do not restate its steps
 here. How a changed file is re-synced depends on whether its owner is hot or
 cold, which
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md#seam-and-core-architecture)
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md#seam-and-core-architecture)
 defines, and the gate a resync ends on is in
-[70-tests-and-verification.md](70-tests-and-verification.md).
+[tests-and-verification.md](tests-and-verification.md).
 
 ## Linked-Worktree Refresh Flow
 
@@ -181,34 +207,35 @@ close-out review.
 - update `../README.md` when the root entry point or short Zig quick start
   changed
 - update [README.md](README.md) when the maintainer doc index, read order, or
-  page-routing contract changed
-- update [00-project-and-upstream.md](00-project-and-upstream.md) when the
+  page-routing contract changed, and `../mkdocs.yml`'s nav and `llms.txt`
+  section with it
+- update [project-and-upstream.md](project-and-upstream.md) when the
   imported-root pin, ownership vocabulary, or repo-baseline statement changed
-- update [10-build-and-source-layout.md](10-build-and-source-layout.md) when
+- update [build-and-source-layout.md](build-and-source-layout.md) when
   entrypoints, pins, build-layout guidance, source-ownership manifest usage,
   upstream-ledger control files, or workflow imported-root helper usage changed
-- update [10-build-and-source-layout.md](10-build-and-source-layout.md) and
-  [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md)
+- update [build-and-source-layout.md](build-and-source-layout.md) and
+  [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md)
   together when naming strata, owner-vocabulary examples, or current
   naming-milestone closeout state changed
-- update [20-zig-build-graph.md](20-zig-build-graph.md) when public targets,
+- update [zig-build-graph.md](zig-build-graph.md) when public targets,
   options, or build-domain ownership changed
-- update [30-host-and-generated-surfaces.md](30-host-and-generated-surfaces.md)
+- update [host-and-generated-surfaces.md](host-and-generated-surfaces.md)
   when the host simulator, a generated artifact, the docs build, or a retained
   host dependency changed
-- update [40-firmware-and-distribution.md](40-firmware-and-distribution.md) when
+- update [firmware-and-distribution.md](firmware-and-distribution.md) when
   a firmware target, package variant, budget, or host-package rule changed
-- update [60-ci-and-release-workflow.md](60-ci-and-release-workflow.md) when CI
+- update [ci-and-release-workflow.md](ci-and-release-workflow.md) when CI
   jobs, artifacts, ownership guards, upstream-ledger guards, imported-root
   workflow guards, or local reproduction changed
-- update [70-tests-and-verification.md](70-tests-and-verification.md) when the
+- update [tests-and-verification.md](tests-and-verification.md) when the
   smallest rerun lane, ownership guard, upstream-ledger guard, workflow
   imported-root guard, or generated-surface validation contract changed
-- update [75-debugging.md](75-debugging.md) when a detector, what it is blind
+- update [debugging.md](debugging.md) when a detector, what it is blind
   to, the differential procedure, or a false-pass hazard changed
-- update [90-official-references.md](90-official-references.md) when an
+- update [official-references.md](official-references.md) when an
   upstream, Zig, dependency, or companion-doc reference changed
-- update [95-glossary.md](95-glossary.md) when a page introduces a term
+- update [glossary.md](glossary.md) when a page introduces a term
 
 ## Maintenance Rules
 

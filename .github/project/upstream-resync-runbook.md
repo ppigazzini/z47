@@ -109,7 +109,7 @@ A green testSuite proves nothing about a branch no case reaches, and a resync
 that changes a tie, a boundary or an error path often lands on one. Write the
 smallest scratch case list that does reach it, confirm that it fails on the C at
 the old pin and passes on the C at the new one, then run it on the Zig core: the
-C-vs-Zig differential in `docs/75-debugging.md` covers building the reference and
+C-vs-Zig differential in `docs/debugging.md` covers building the reference and
 writing the list. Keep the list out of the tree, since the shared testSuite stays
 upstream's, and record the result in the resync commit.
 

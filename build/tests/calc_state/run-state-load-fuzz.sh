@@ -18,7 +18,7 @@
 # tree, so this lane alone cannot see an overrun INSIDE the `ram` pool.
 # `zig build memcheck_suite` runs the same corpus under valgrind, where the
 # pool's free blocks and per-allocation guard blocks are no-access. See
-# docs/75-debugging.md.
+# docs/debugging.md.
 #
 # Usage: run-state-load-fuzz.sh <harness> <corpus-dir>
 set -uo pipefail

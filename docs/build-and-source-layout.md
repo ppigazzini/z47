@@ -5,7 +5,7 @@ contract for the live repository. Use it for the `zig build` targets, the
 one-command local gate, the tracked source domains, the checked-in pins, and the
 build outputs.
 
-Read [00-project-and-upstream.md](00-project-and-upstream.md) first. This page
+Read [project-and-upstream.md](project-and-upstream.md) first. This page
 starts after the project and ownership boundary are already clear.
 
 Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
@@ -18,11 +18,11 @@ repeat it.
   stays small and routes work into `build/`.
 - The calculator core is fully ported to Zig: `zig build sim`, `zig build dmcp`
   and `zig build dmcp5` compile no hand-written first-party calculator C, only the
-  generator-emitted C listed in [00](00-project-and-upstream.md).
+  generator-emitted C listed in [the project page](project-and-upstream.md).
 - `build/` holds the Zig build system, the Zig host/firmware/testSuite HAL
   replacements, and the parity harnesses (with their C) under `build/tests/`; the
   ported calculator core lives under `src/`.
-- Retained C is explicit; [00](00-project-and-upstream.md) lists what the host
+- Retained C is explicit; [the project page](project-and-upstream.md) lists what the host
   and firmware still compile and link, and the first-party C that remains in the
   tree for verification.
 - Imported upstream paths route through `UPSTREAM_ROOT` in
@@ -35,7 +35,7 @@ repeat it.
 
 ## Canonical Build Entrypoints
 
-Lead with these. The full set is in [20-zig-build-graph.md](20-zig-build-graph.md)
+Lead with these. The full set is in [zig-build-graph.md](zig-build-graph.md)
 and live `zig build --help`.
 
 | Command | What it does |
@@ -55,13 +55,13 @@ and live `zig build --help`.
 Verification entrypoints:
 
 - `PATH="$PWD/.venv/bin:$PATH" bash .github/project/run-local-gate.sh`: the local
-  gate, run before pushing; [70](70-tests-and-verification.md) lists what it runs
+  gate, run before pushing; [the tests page](tests-and-verification.md) lists what it runs
   and what only CI runs.
 - the per-owner parity and oracle lanes (for example `zig build calc_state_parity`,
   `zig build math_command_wrappers_parity`) check each Zig owner against its
   retained upstream C, bounded by the cases each lane drives (`eigen_golden` is
   a golden oracle against math-truth values, not the C); see
-  [70-tests-and-verification.md](70-tests-and-verification.md).
+  [tests-and-verification.md](tests-and-verification.md).
 
 ## Top-Level Locality Map
 
@@ -110,7 +110,7 @@ still holds owner code of its own (`awk -F'\t' '$2 ~ /(^|;)frontier(;|$)/'
 
 `core/` may not `@import` a `shell/` source file. `check-core-shell-severance.py`
 (inside the local gate) is what holds that line; see
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 
 Counts move every week, so this page states the method rather than the number:
 
@@ -278,7 +278,7 @@ build-output directories.
 Use one naming stratum per file. The suffixes below are the layout-visible part
 of that contract; the deeper layer-scoped casing policy is in the Naming Rules
 of
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 
 - semantic owner files use the domain name directly, for example
   `src/frontier.zig`, `src/core/persist/calc_state.zig`, and

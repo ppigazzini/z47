@@ -13,6 +13,13 @@ dev = [
     "ruff>=0.17.4",
     "ty>=0.0.99",
 ]
+# The developer docs site: zensical builds docs/ from mkdocs.yml, with the search
+# index, Mermaid, and the llms.txt and llms-full.txt exports, and its PyYAML is
+# what check-docs-site.py reads mkdocs.yml with. Run it as
+# `uv run --only-group docs zensical build --strict`.
+docs = [
+    "zensical>=0.1.5",
+]
 
 [tool.ruff]
 target-version = "py314"

@@ -5,7 +5,7 @@ generators, the docs build, and the retained host dependency contract owned by
 the current Zig build graph. It is precise about which host pieces are Zig and
 which are retained C.
 
-Read [20-zig-build-graph.md](20-zig-build-graph.md) first. This page assumes the
+Read [zig-build-graph.md](zig-build-graph.md) first. This page assumes the
 domain split is already clear.
 
 Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
@@ -23,7 +23,7 @@ The host-facing build graph lives under `../build/host/` and owns:
 
 The host regression and per-owner parity lanes also register here, but their
 canonical inventory lives in
-[70-tests-and-verification.md](70-tests-and-verification.md).
+[tests-and-verification.md](tests-and-verification.md).
 
 ## What Is Zig And What Is Retained C
 
@@ -85,7 +85,7 @@ parity reference; they are not compiled.
 | `sim` (or bare `zig build`) | the C47 simulator |
 | `simr47` | the R47 simulator |
 | `both` | both host simulators |
-| `both_asan` | both host simulators built with UBSan instrumentation (build only, never run); the name says ASan and means UBSan -- see [75-debugging.md](75-debugging.md) |
+| `both_asan` | both host simulators built with UBSan instrumentation (build only, never run); the name says ASan and means UBSan -- see [debugging.md](debugging.md) |
 | `simulator_smoke` | both simulators plus the Xvfb-backed LCD, keyboard, and pointer smoke probe |
 
 ## Host Regression And Parity Lanes
@@ -106,7 +106,7 @@ These lanes depend on the `testPgms` refresh, so running one rewrites
 `build/generated/testPgms.bin`.
 
 The full lane inventory, the smallest rerun per owner, and the parity-oracle
-model live in [70-tests-and-verification.md](70-tests-and-verification.md). Do not
+model live in [tests-and-verification.md](tests-and-verification.md). Do not
 duplicate that inventory here.
 
 ## Retained Host Dependency Contract
@@ -188,7 +188,7 @@ build-managed C boundaries:
   the imported `../upstream/src/c47` sources and link GTK 3 and GMP
 
 These boundaries are governed by the allowlist and guard described in
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 
 ## Docs Surface
 
@@ -230,7 +230,7 @@ not replace the maintainer-facing `docs/` set, which is this directory.
   `../upstream/dep/decNumberICU`.
 - Route any new generator C interop through a checked-in `translate-c` root and
   the allowlist in
-  [50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
-- Update [70-tests-and-verification.md](70-tests-and-verification.md) whenever a
+  [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
+- Update [tests-and-verification.md](tests-and-verification.md) whenever a
   host-facing command name, generated output path, or smallest rerun lane
   changes.

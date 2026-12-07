@@ -920,7 +920,7 @@ jobs:
           # Malformed-input corpora through the real load paths -- the untrusted-input
           # surface upstream keeps fixing (577 statefile overflow,
           # decode-literal-base-oob). NOT under AddressSanitizer despite the harness
-          # names: there is none in this tree (see docs/75-debugging.md). The
+          # names: there is none in this tree (see docs/debugging.md). The
           # detectors are UBSan over the retained C and Zig's own safety checks.
           zig build pgm_load_fuzz      # .p47 programs
           zig build state_load_fuzz    # .sav / .d47 state files

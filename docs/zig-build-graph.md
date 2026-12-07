@@ -5,9 +5,9 @@ domains: host, firmware, distribution, generators, and tests/verification. It is
 the architecture view of `build/` -- the structure of the domains and how
 top-level steps map onto them.
 
-Read [10-build-and-source-layout.md](10-build-and-source-layout.md) first. This
+Read [build-and-source-layout.md](build-and-source-layout.md) first. This
 page assumes the entrypoints, pins, and output paths are already clear. For the
-flat list of maintainer entrypoints, see page 10 and the live
+flat list of maintainer entrypoints, see the build and source layout page and the live
 `zig build --help`; this page does not repeat that list.
 
 Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
@@ -59,7 +59,7 @@ build-registration slices shared by the host and firmware domains.
 | `../build/host/platform.zig` | GTK, FreeType, Windows pkg-config, and system path glue |
 | `../build/host/gtk_*.zig` | Zig GTK 3 host layer that replaces the imported `../upstream/src/c47-gtk` C |
 | `../build/firmware.zig` | firmware orchestration, SDK integration, CRC helper, cross-GMP bootstrap, and the DM42 per-package `OPTION_*` table (`dm42Package`) |
-| `../build/firmware_*_runtime.zig` | Zig DMCP/DMCP5 HAL (audio, file I/O, print IR, console) that replaces the upstream firmware C; the console owner's part in the firmware RAM budget is on [40-firmware-and-distribution.md](40-firmware-and-distribution.md) |
+| `../build/firmware_*_runtime.zig` | Zig DMCP/DMCP5 HAL (audio, file I/O, print IR, console) that replaces the upstream firmware C; the console owner's part in the firmware RAM budget is on [firmware-and-distribution.md](firmware-and-distribution.md) |
 | `../build/firmware/` | `discard_exidx.ld`, the linker fragment applied before the board script |
 | `../build/dist.zig` | host and firmware distribution step registration |
 | `../build/zig_dist.py` | Python packaging helper used by the Zig distribution steps |
@@ -76,8 +76,8 @@ compiled by Zig for the host and by `arm-none-eabi-gcc` in the firmware link, pl
 external GTK 3, GMP, FreeType 2, optional PulseAudio (host), and a cross-built
 GMP 6.2.1 and the SwissMicros DMCP/DMCP5 SDKs (firmware) -- is still linked by
 these domains; see
-[00-project-and-upstream.md](00-project-and-upstream.md) and
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+[project-and-upstream.md](project-and-upstream.md) and
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 
 ## Build Graph Shape
 
@@ -106,7 +106,8 @@ flowchart TD
 
 ## Top-Level Steps By Domain
 
-The public steps group onto the domains as follows. See page 10 for the flat
+The public steps group onto the domains as follows. See
+[the build and source layout page](build-and-source-layout.md) for the flat
 entrypoint list and `zig build --help` for the authoritative set.
 
 | Domain | Registered in | Step groups |
@@ -128,12 +129,12 @@ come from `Config` values in `firmware.zig` and reach `b.step` through
 
 ## Project-Specific Options
 
-[10-build-and-source-layout.md](10-build-and-source-layout.md) lists the
+[build-and-source-layout.md](build-and-source-layout.md) lists the
 project-specific options and their defaults, and `zig build --help` is
 authoritative. `../build.zig` parses all of them except `-Dpgm`, which
 `../build/host/steps.zig` registers for `pgm_run`; `-Ddmcp-package` reaches only
 `dmcp`, `dmcpr47` and the archives built from them, as
-[40-firmware-and-distribution.md](40-firmware-and-distribution.md#dmcp-package-control)
+[firmware-and-distribution.md](firmware-and-distribution.md#dmcp-package-control)
 describes.
 
 ## Generated Output Wiring
@@ -142,7 +143,7 @@ The public refresh steps in `../build/host/steps.zig` copy generator output to
 source-tree paths through `addUpdateSourceFiles()`, which keeps generated output
 under explicit Zig build ownership instead of ad hoc scripts. Of those paths only
 `build/generated/testPgms.bin` is tracked; the inventory is in
-[30-host-and-generated-surfaces.md](30-host-and-generated-surfaces.md#generated-artifact-inventory).
+[host-and-generated-surfaces.md](host-and-generated-surfaces.md#generated-artifact-inventory).
 
 ## Version And Packaging Metadata
 
@@ -183,7 +184,7 @@ being cached.
 - Keep `../build.zig` as a thin router. Push domain-specific logic down into the
   matching `build/` domain module.
 - Add or rename public steps in one place, then update `../README.md`, the
-  page 10 entrypoint list, `docs/`, and any affected workflow or packaging
+  entrypoint list in `build-and-source-layout.md`, `docs/`, and any affected workflow or packaging
   code in the same change.
 - Keep new platform-specific behavior centralized in `../build/host/` or
   `../build/firmware.zig`, not scattered through the tree.

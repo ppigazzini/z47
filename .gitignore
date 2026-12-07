@@ -242,6 +242,9 @@ zig-pkg/
 !/src/
 !/docs/
 
+# The developer docs site zensical builds from mkdocs.yml; pages.yml publishes it.
+/site/
+
 # Python bytecode cache (governance scripts under .github/project/)
 __pycache__/
 
