@@ -7,7 +7,7 @@ These pages are code-facing maintainer docs, not end-user usage docs.
 
 They are also a site, <https://ppigazzini.github.io/z47/>, with this index as its
 home page, and `llms.txt` and `llms-full.txt` beside it for a language model:
-a manifest of the pages in the order below, and their whole text.
+a manifest of the pages in the sections and order below, and their whole text.
 [The maintainer workflow page](maintainer-workflow.md#docs-site-flow) says how
 the site is built and what holds it to this index.
 
@@ -34,25 +34,35 @@ ignored local worktrees, ignored build outputs, or other ignored paths.
 
 ```mermaid
 flowchart TD
-  A[project and upstream]
-  B[build and source layout]
-  C[Zig build graph]
-  D[host and generated surfaces]
-  E[firmware and distribution]
-  F[Zig and C boundaries]
-  G[CI and release workflow]
-  H[tests and verification]
-  H2[debugging]
-  I[maintainer workflow]
-  W[writing]
-  J[official references]
-  K[glossary]
+  subgraph S1 [The port]
+    A[project and upstream]
+    F[Zig and C boundaries]
+  end
+  subgraph S2 [Build]
+    B[build and source layout]
+    C[Zig build graph]
+    D[host and generated surfaces]
+    E[firmware and distribution]
+  end
+  subgraph S3 [CI and verification]
+    G[CI and release workflow]
+    H[tests and verification]
+    H2[debugging]
+  end
+  subgraph S4 [Maintenance]
+    I[maintainer workflow]
+    W[writing]
+  end
+  subgraph S5 [Reference]
+    J[official references]
+    K[glossary]
+  end
 
-  A --> B
+  A --> F
+  F --> B
   B --> C
   B --> D
   C --> E
-  C --> F
   D --> H
   E --> G
   F --> H
@@ -66,9 +76,21 @@ flowchart TD
 
 ## Read In Order
 
+The sections are the site's nav sections, and the order within and across them
+is the order to read in.
+
+### The port
+
 - [project-and-upstream.md](project-and-upstream.md): what z47 is, what the
   imported upstream C47 tree is, what the repo owns, and where the port boundary
   now sits (core fully in Zig; C retained for parity)
+- [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md):
+  the seam-and-core architecture, retained C surfaces, approved boundaries, the
+  rules for adding a new Zig or C seam, and the pointer-cast rule and its two
+  exceptions
+
+### Build
+
 - [build-and-source-layout.md](build-and-source-layout.md): canonical build
   entrypoints, ownership layout, checked-in pins, outputs, and local maintainer
   flow
@@ -79,20 +101,25 @@ flowchart TD
   contracts
 - [firmware-and-distribution.md](firmware-and-distribution.md): DMCP and
   DMCP5 firmware targets, package variants, and host-package rules
-- [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md):
-  the seam-and-core architecture, retained C surfaces, approved boundaries, the
-  rules for adding a new Zig or C seam, and the pointer-cast rule and its two
-  exceptions
+
+### CI and verification
+
 - [ci-and-release-workflow.md](ci-and-release-workflow.md): GitHub Actions
   lane split, governance guards, artifacts, and local reproduction map
 - [tests-and-verification.md](tests-and-verification.md): the one-command
   local gate, focused rerun lanes, parity oracles, and generated-artifact checks
 - [debugging.md](debugging.md): what each detector can and cannot see, the
   C-vs-Zig differential procedure, and the false-pass catalogue
+
+### Maintenance
+
 - [maintainer-workflow.md](maintainer-workflow.md): how to keep the doc set
   and root entrypoints aligned with the live repo, plus the upstream resync flow
 - [writing.md](writing.md): the rules for the doc pages, the code comments,
   and the commit messages, which pages run hot, and which gates hold any of it
+
+### Reference
+
 - [official-references.md](official-references.md): canonical upstream, Zig,
   dependency, and workflow references, plus the companion upstream-behaviour doc
   set

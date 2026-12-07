@@ -107,9 +107,11 @@ next-steps list nobody asked for.
 ## Doc Pages
 
 [The docs index](README.md) is the home page, on GitHub and on the site alike.
-Its "Read In Order" list goes by reading order, not importance: from the project
-boundary into the build, across the Zig/C boundary, out through CI and the
-tests, to the maintainer workflow and the references.
+Its "Read In Order" list goes by reading order, not importance, in the sections
+the site's nav shows: the port and its Zig/C boundary, then the build, CI and
+verification, maintenance, and the references. A page goes in the section a
+reader looking for its subject opens, and moves between sections without a
+rename, since the files sit flat in `docs/`.
 
 **A page owns one subject and opens with its contract.** Prefer linking the page
 that owns a topic to repeating its contract; a fact stated on two pages is a
@@ -255,9 +257,10 @@ What holds any of this mechanically, and what does not:
   leaves out. The `pages` workflow runs it on every push and pull request that
   touches the site's inputs.
 - `../.github/project/check-docs-site.py` holds the nav and the `llms.txt`
-  section of `../mkdocs.yml` to the index's "Read In Order" list, page for page
-  and description for description, and the root README to its links to the site
-  and both llms files. The `pages` workflow and the local gate run it.
+  sections of `../mkdocs.yml` to the index's "Read In Order" list, section for
+  section, page for page and description for description, and the root README
+  to its links to the site and both llms files. The `pages` workflow and the
+  local gate run it.
 - `pre-commit` strips trailing whitespace and fixes final newlines in `docs/` and
   the other z47-owned paths `../.pre-commit-config.yaml` lists.
 

@@ -132,8 +132,8 @@ workflow evidence that was checked instead.
   naming strata, naming examples, or current naming-milestone status changes
 - update `docs/README.md` when the maintainer-doc index, page-routing
   contract, or top-level project framing changes, and `mkdocs.yml`'s nav and
-  `llms.txt` section with its reading order; `check-docs-site.py` holds the
-  three together
+  `llms.txt` sections with its sections and reading order; `check-docs-site.py`
+  holds the three together
 - state a fact on one page only. When another page needs it, link the owner
   rather than repeating the value: an uncounted copy is how a stale number
   survives. Where a number must appear, put the command that derives it beside
