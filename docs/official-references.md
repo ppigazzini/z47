@@ -70,22 +70,28 @@ flowchart TD
 ## Companion Upstream-Behaviour Doc Set
 
 [c47-r47-ci](https://github.com/ppigazzini/c47-r47-ci) is the CI and test harness
-for upstream C47/c43, and its `docs/` set is the maintained description of **the
-product z47 ports** -- the C architecture, its memory model and its detectors.
-z47 does not restate what that set owns; it links to it. Read it when the
-question is "what does the calculator do, and why is the C shaped this way",
-and read this set when the question is "how does the Zig port build, verify and
-diverge".
+for upstream C47/c43, and its developer docs are the maintained description of
+**the product z47 ports** -- the C architecture, its memory model and its
+detectors. They are published as the site
+[ppigazzini.github.io/c47-r47-ci](https://ppigazzini.github.io/c47-r47-ci/), with
+a page manifest at [llms.txt](https://ppigazzini.github.io/c47-r47-ci/llms.txt)
+and every page's text at
+[llms-full.txt](https://ppigazzini.github.io/c47-r47-ci/llms-full.txt); their
+source is [`docs/`](https://github.com/ppigazzini/c47-r47-ci/tree/main/docs) in
+that repository. z47 does not restate what that set owns; it links to it. Read
+it when the question is "what does the calculator do, and why is the C shaped
+this way", and read this set when the question is "how does the Zig port build,
+verify and diverge".
 
 | Their page | Owns, for z47's purposes |
 | --- | --- |
-| `docs/00-architecture.md` | the god header, the item table, the HAL, and the measured upstream dependency graph. Sections 9-12 are assessment and, in section 12, an unadopted proposal, not a plan of record |
-| `docs/01-codebase.md` | the upstream source tree, the register file and memory model, and control flow from a key press to a screen |
-| `docs/02-modules.md` | the subsystem inventory, each named by its literature term |
-| `docs/04-testing.md` | the corpus, the three drivers, and the rules for writing a test that actually tests. z47 shares the corpus, so its authoring rules apply here unchanged |
-| `docs/05-debugging.md` | the detectors z47 does not own: the pool canary (`POOL_GUARD`), pool and GMP leak scanning, Valgrind, coverage floors, Frama-C Eva, and the nesting-depth lane |
-| `docs/06-memory.md` | the per-platform memory limits: the arenas, the DM42 stacks, what one nested engine level costs, and why a simulator run cannot answer a DM42 question |
-| `docs/09-glossary.md` | the calculator's own vocabulary. [glossary.md](glossary.md) owns z47's |
+| [Architecture](https://ppigazzini.github.io/c47-r47-ci/architecture/) | the god header, the item table, the HAL, and the measured upstream dependency graph. Sections 1 to 9 are measured fact; sections 10 to 12 are assessment, and section 12 an unadopted proposal, not a plan of record |
+| [Codebase](https://ppigazzini.github.io/c47-r47-ci/codebase/) | the upstream source tree, the register file and memory model, and control flow from a key press to a screen |
+| [Modules](https://ppigazzini.github.io/c47-r47-ci/modules/) | the subsystem inventory, each named by its literature term |
+| [Testing](https://ppigazzini.github.io/c47-r47-ci/testing/) | the corpus, the three drivers, and the rules for writing a test that actually tests. z47 shares the corpus, so its authoring rules apply here unchanged |
+| [Debugging](https://ppigazzini.github.io/c47-r47-ci/debugging/) | the detectors z47 does not own: the pool canary (`POOL_GUARD`), pool and GMP leak scanning, Valgrind, coverage floors, Frama-C Eva, and the nesting-depth lane |
+| [Memory](https://ppigazzini.github.io/c47-r47-ci/memory/) | the per-platform memory limits: the arenas, the DM42 stacks, what one nested engine level costs, and why a simulator run cannot answer a DM42 question |
+| [Glossary](https://ppigazzini.github.io/c47-r47-ci/glossary/) | the calculator's own vocabulary. [glossary.md](glossary.md) owns z47's |
 
 The two sets are not gated against each other. Treat a number quoted across the
 boundary as provenance, not as a live value, and re-derive it on the side that

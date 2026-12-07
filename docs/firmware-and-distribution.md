@@ -15,8 +15,9 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 The memory a firmware target actually has -- the arenas, which stack a running
 program uses, what one nested engine level costs, and why a simulator run cannot
 answer a DM42 question -- is upstream's subject, not the port's. The companion
-c47-r47-ci doc set owns it in `docs/06-memory.md`; this page owns the build,
-flash-budget and packaging side. See
+c47-r47-ci set owns it on its
+[memory page](https://ppigazzini.github.io/c47-r47-ci/memory/); this page owns
+the build, flash-budget and packaging side. See
 [official-references.md](official-references.md).
 
 ## Firmware Surface At A Glance
