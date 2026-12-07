@@ -58,7 +58,7 @@ repo surfaces.
 ## Upstream Refresh Flow
 
 Auditing an `upstream/master` refresh in a linked worktree is described in
-`docs/80-maintainer-workflow.md`, and the resync itself, including everything
+`docs/maintainer-workflow.md`, and the resync itself, including everything
 that moves with the pin, in `.github/project/upstream-resync-runbook.md`.
 
 ## Supported Build Entry Points
@@ -66,7 +66,7 @@ that moves with the pin, in `.github/project/upstream-resync-runbook.md`.
 Use `zig build --help --summary none` to inspect the live public target set.
 
 Common maintainer entrypoints are listed in `docs/README.md` (Build Entry
-Points); `docs/20-zig-build-graph.md` owns the full graph.
+Points); `docs/zig-build-graph.md` owns the full graph.
 
 The imported `Makefile` and Meson files remain audit and parity-reference
 surfaces. They are not the maintained z47 control plane.
@@ -75,7 +75,9 @@ surfaces. They are not the maintained z47 control plane.
 
 - docs-only maintainer changes: verify each key claim against the live files,
   then rerun `zig build --help --summary none` when target names or options are
-  described
+  described, and build the site with
+  `uv run --only-group docs zensical build --strict`, which fails a link or an
+  anchor that leads nowhere
 - imported-root layout, upstream-pin, top-level ownership, or source-manifest
   changes: rerun
   `zig build --help --summary none`, then
@@ -99,18 +101,18 @@ surfaces. They are not the maintained z47 control plane.
 - build-graph or target-surface changes: rerun `zig build --help --summary
   none`, then the smallest affected target
 - local roadmap or milestone-summary changes in reviewer-only docs: follow
-  `docs/80-maintainer-workflow.md` (Local Roadmap Sync Flow)
+  `docs/maintainer-workflow.md` (Local Roadmap Sync Flow)
 - rewrite or boundary changes: rerun the focused parity or regression lane for
   that slice before broader host or firmware checks
 - a lane is green and the behaviour is still wrong: stop rerunning and switch
-  tools. `docs/75-debugging.md` owns the detector-to-bug-class map, the
+  tools. `docs/debugging.md` owns the detector-to-bug-class map, the
   C-vs-Zig differential against the pinned upstream build, and the catalogue of
   ways a green run has hidden a defect here before
 - package, firmware, or release-proof changes: rerun the matching `dist_*` or
   firmware target on the matching host OS when possible, `zig build
   dmcp_pkgs_all` whenever a firmware-linked owner changed (a package variant can
   fail to link while `dmcp` and `dmcp5` pass; see
-  `docs/40-firmware-and-distribution.md`), and rerun
+  `docs/firmware-and-distribution.md`), and rerun
   `bash .github/project/workflow-imported-root-paths.sh check-workflow` when
   the change touches workflow-owned imported inputs or package staging
 
@@ -124,18 +126,20 @@ workflow evidence that was checked instead.
 - update this file, `README.md`, `AGENTS.md`, and the affected `docs/` pages in the
   same change when a public build, CI, packaging, or verification contract
   changes
-- update `docs/10-build-and-source-layout.md` and
-  `docs/50-zig-c-boundaries-and-rewrite-policy.md` in the same change when
+- update `docs/build-and-source-layout.md` and
+  `docs/zig-c-boundaries-and-rewrite-policy.md` in the same change when
   naming strata, naming examples, or current naming-milestone status changes
 - update `docs/README.md` when the maintainer-doc index, page-routing
-  contract, or top-level project framing changes
+  contract, or top-level project framing changes, and `mkdocs.yml`'s nav and
+  `llms.txt` section with its reading order; `check-docs-site.py` holds the
+  three together
 - state a fact on one page only. When another page needs it, link the owner
   rather than repeating the value: an uncounted copy is how a stale number
   survives. Where a number must appear, put the command that derives it beside
   it
 - upstream's own subjects -- the C architecture, its memory model per platform,
   its detectors, and the calculator's vocabulary -- belong to the companion
-  c47-r47-ci doc set. Link it (`docs/90-official-references.md` holds the
+  c47-r47-ci doc set. Link it (`docs/official-references.md` holds the
   page map) instead of restating it here; the two repositories are not gated
   against each other, so a copied number cannot be kept honest
 - do not imply a pure-Zig result while legacy C libraries or vendor code

@@ -5,7 +5,7 @@
 // A parity oracle must be, or be compiled from, unmodified c43 source -- a
 // hand-transliterated one cannot see c43 move, so the lane whose purpose is
 // catching a c43 change becomes the reason nobody sees it. See
-// docs/70-tests-and-verification.md.
+// docs/tests-and-verification.md.
 //
 // The first two conversions each did that with a per-lane mock `c47.h`.
 // Measuring the alternative showed it wins outright: upstream's own

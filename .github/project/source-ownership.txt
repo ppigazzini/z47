@@ -20,6 +20,7 @@ CONTRIBUTING.md
 README.md
 build.zig
 build.zig.zon
+mkdocs.yml
 pyproject.toml
 build
 docs

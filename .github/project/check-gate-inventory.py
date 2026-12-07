@@ -81,12 +81,12 @@ LOCAL_ONLY: dict[str, str] = {
 MANUAL_ONLY: dict[str, str] = {
     "check-local-roadmap-sync.py": (
         "Maintainer step for the local roadmap, documented in"
-        " docs/80-maintainer-workflow.md (Local Roadmap Sync Flow), where"
+        " docs/maintainer-workflow.md (Local Roadmap Sync Flow), where"
         " CONTRIBUTING.md routes it. It compares tracked docs against an"
         " untracked working roadmap, so CI has nothing to compare against."
     ),
     "check-iteration-report-sections.py": (
-        "Maintainer step in docs/80-maintainer-workflow.md (Local Roadmap Sync"
+        "Maintainer step in docs/maintainer-workflow.md (Local Roadmap Sync"
         " Flow): it lints the closure sections of a local iteration report on the"
         " ignored __DEV/ surface, so CI never has the files this reads."
     ),

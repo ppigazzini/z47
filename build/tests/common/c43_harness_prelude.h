@@ -3,8 +3,8 @@
 // The whole cost of compiling c43 source into a headless parity harness.
 //
 // WHY THIS EXISTS. A parity oracle must be COMPILED FROM c43
-// source, or it cannot see c43 move -- see docs/70-tests-and-verification.md and
-// docs/70-tests-and-verification.md. The first two conversions (flags and
+// source, or it cannot see c43 move -- see docs/tests-and-verification.md and
+// docs/tests-and-verification.md. The first two conversions (flags and
 // program_serialization) each did that with a per-lane mock
 // `c47.h` for the file under test. That works, but it is the same defect one level
 // down: a mock header carries hand-copied constants, and a hand-copied constant

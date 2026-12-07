@@ -208,6 +208,9 @@ bash .github/project/check-ci-no-local-dev-scripts.sh
 quiet python3 .github/project/check-action-pins.py --self-test
 python3 .github/project/check-action-pins.py --repo-root .
 bash .github/project/workflow-imported-root-paths.sh check-workflow
+step "[8a/11] docs site nav and llms.txt follow the docs index"
+quiet python3 .github/project/check-docs-site.py --self-test
+python3 .github/project/check-docs-site.py --repo-root .
 step "[9/11] portable integer widths (Windows LLP64 trap)"
 bash .github/project/check-portable-int-widths.sh
 bash .github/project/check-c-type-alias-widths.sh
@@ -291,4 +294,4 @@ mapfile -t tracked_artifacts < <(bash .github/project/workflow-imported-root-pat
 git diff --exit-code -- "${tracked_artifacts[@]}"
 
 printf '\n\033[1;32mLOCAL GATE PASSED\033[0m — the Linux governance, host-parity and firmware-link lanes.\n'
-printf 'Still CI-only: the UBSan lanes (both_asan, test_asan), the memcheck lane (memcheck_suite), the coverage floor, the docs build, the dmcp, dmcpr47, dmcp5 and dmcp5r47 links and all packaging, and the Windows (LLP64) and macOS host lanes.\n'
+printf 'Still CI-only: the UBSan lanes (both_asan, test_asan), the memcheck lane (memcheck_suite), the coverage floor, the docs build, the developer docs site build (pages), the dmcp, dmcpr47, dmcp5 and dmcp5r47 links and all packaging, and the Windows (LLP64) and macOS host lanes.\n'

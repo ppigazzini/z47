@@ -103,17 +103,18 @@ Reference material, each documented where it belongs.
 
 | trap | where |
 |---|---|
-| Megafile owners are 1:1 transliterations of upstream files. Their size is a sync contract, not debt, and a gate refuses a split. | [docs/50](docs/50-zig-c-boundaries-and-rewrite-policy.md) |
-| Parity oracles include upstream C by relative path, so a layout move breaks lanes without any of them reporting a failure. | [docs/70](docs/70-tests-and-verification.md) |
-| Build facts must come from an option that was passed, never from a target's name. Name-derived facts have disagreed with the real ones silently. | [docs/20](docs/20-zig-build-graph.md) |
-| A destructive build step inherits upstream's vocabulary along with its behaviour, so a step named for one tree can delete another. Grep destructive commands after any rename. | [docs/20](docs/20-zig-build-graph.md) |
-| Firmware budgets are tight on the DM42, and flash and `.bss` both sit close to their limits. Link every package variant, not just the default. | [docs/40](docs/40-firmware-and-distribution.md) |
-| Resource budgets belong in harness code, never in `ulimit` or a shell `timeout`. A differential that is killed from outside executes the defect it should have reported. | [docs/70](docs/70-tests-and-verification.md) |
-| A test lane that reads an untracked file passes here and fails in CI. Stage inputs before gating. | [docs/70](docs/70-tests-and-verification.md) |
-| CI starts every lane once the toolchain validates, and the `required` job is the verdict: it lists every job that failed, was cancelled or was skipped. Read each failing log before fixing any. | [docs/60](docs/60-ci-and-release-workflow.md) |
-| A red CI lane is frequently not your change. Read the failing log before assuming it is. | [docs/60](docs/60-ci-and-release-workflow.md) |
-| Python hooks are scoped to z47-owned paths, because reformatting an imported file turns a clean import into a permanent conflict. | [docs/80](docs/80-maintainer-workflow.md) |
-| The highest-yield audit is the cross-owner consistency scan: one symbol carrying different values in two owners. A fix landing in one owner and not its twin is the recurring defect class. | [docs/75](docs/75-debugging.md), [docs/50](docs/50-zig-c-boundaries-and-rewrite-policy.md) |
+| Megafile owners are 1:1 transliterations of upstream files. Their size is a sync contract, not debt, and a gate refuses a split. | [Zig/C boundaries](docs/zig-c-boundaries-and-rewrite-policy.md) |
+| Parity oracles include upstream C by relative path, so a layout move breaks lanes without any of them reporting a failure. | [tests and verification](docs/tests-and-verification.md) |
+| Build facts must come from an option that was passed, never from a target's name. Name-derived facts have disagreed with the real ones silently. | [Zig build graph](docs/zig-build-graph.md) |
+| A destructive build step inherits upstream's vocabulary along with its behaviour, so a step named for one tree can delete another. Grep destructive commands after any rename. | [Zig build graph](docs/zig-build-graph.md) |
+| Firmware budgets are tight on the DM42, and flash and `.bss` both sit close to their limits. Link every package variant, not just the default. | [firmware and distribution](docs/firmware-and-distribution.md) |
+| Resource budgets belong in harness code, never in `ulimit` or a shell `timeout`. A differential that is killed from outside executes the defect it should have reported. | [tests and verification](docs/tests-and-verification.md) |
+| A test lane that reads an untracked file passes here and fails in CI. Stage inputs before gating. | [tests and verification](docs/tests-and-verification.md) |
+| CI starts every lane once the toolchain validates, and the `required` job is the verdict: it lists every job that failed, was cancelled or was skipped. Read each failing log before fixing any. | [CI and release](docs/ci-and-release-workflow.md) |
+| A red CI lane is frequently not your change. Read the failing log before assuming it is. | [CI and release](docs/ci-and-release-workflow.md) |
+| The docs are also a site, which cannot follow a relative link out of `docs/`: link a file elsewhere by its GitHub URL. A page added or renamed edits the docs index and `mkdocs.yml` together, and `zensical build --strict` fails a dead link or anchor. | [maintainer workflow](docs/maintainer-workflow.md#docs-site-flow) |
+| Python hooks are scoped to z47-owned paths, because reformatting an imported file turns a clean import into a permanent conflict. | [maintainer workflow](docs/maintainer-workflow.md) |
+| The highest-yield audit is the cross-owner consistency scan: one symbol carrying different values in two owners. A fix landing in one owner and not its twin is the recurring defect class. | [debugging](docs/debugging.md), [Zig/C boundaries](docs/zig-c-boundaries-and-rewrite-policy.md) |
 
 Comments are authoritative about the code they sit beside. They carry no meta, no
 history, and no report or milestone identifiers, and a tracked page never names a

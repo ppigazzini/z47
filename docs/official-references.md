@@ -44,25 +44,25 @@ flowchart TD
 - [C47 GitLab project](https://gitlab.com/rpncalculators/c43): authoritative
   upstream source repository consumed by z47. The path still uses the
   historical `c43` name even though the project identifies itself as C47.
-- [BUILD.md](../upstream/BUILD.md): imported upstream build-target summary, carried
+- [BUILD.md](https://github.com/ppigazzini/z47/blob/main/upstream/BUILD.md): imported upstream build-target summary, carried
   at `upstream/BUILD.md`.
-- [Makefile](../upstream/Makefile): imported upstream human-facing command surface.
-- [meson.build](../upstream/meson.build): imported upstream root build graph.
-- [dep/meson.build](../upstream/dep/meson.build): imported upstream dependency build
+- [Makefile](https://github.com/ppigazzini/z47/blob/main/upstream/Makefile): imported upstream human-facing command surface.
+- [meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/meson.build): imported upstream root build graph.
+- [dep/meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/dep/meson.build): imported upstream dependency build
   wiring.
-- [src/c47/meson.build](../upstream/src/c47/meson.build): imported upstream main core
+- [src/c47/meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/src/c47/meson.build): imported upstream main core
   build inputs.
-- [src/c47-gtk/meson.build](../upstream/src/c47-gtk/meson.build): imported upstream GTK
+- [src/c47-gtk/meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/src/c47-gtk/meson.build): imported upstream GTK
   simulator build inputs.
-- [src/c47-dmcp/meson.build](../upstream/src/c47-dmcp/meson.build): imported upstream
+- [src/c47-dmcp/meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/src/c47-dmcp/meson.build): imported upstream
   DMCP build inputs.
-- [src/c47-dmcp5/meson.build](../upstream/src/c47-dmcp5/meson.build): imported upstream
+- [src/c47-dmcp5/meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/src/c47-dmcp5/meson.build): imported upstream
   DMCP5 build inputs.
-- [docs/code/meson.build](../upstream/docs/code/meson.build): imported upstream code-doc
+- [docs/code/meson.build](https://github.com/ppigazzini/z47/blob/main/upstream/docs/code/meson.build): imported upstream code-doc
   build inputs.
-- [subprojects/gmp-6.2.1.wrap](../upstream/subprojects/gmp-6.2.1.wrap): imported GMP wrap
+- [subprojects/gmp-6.2.1.wrap](https://github.com/ppigazzini/z47/blob/main/upstream/subprojects/gmp-6.2.1.wrap): imported GMP wrap
   reference.
-- [subprojects/packagefiles/gmp-6.2.1](../upstream/subprojects/packagefiles/gmp-6.2.1):
+- [subprojects/packagefiles/gmp-6.2.1](https://github.com/ppigazzini/z47/tree/main/upstream/subprojects/packagefiles/gmp-6.2.1):
   imported upstream GMP overlay the wrap lays over the GMP source; the firmware
   cross-build in `../build/firmware.zig` applies its `gmp-impl.h` and
   `mpn/generic/gmp-mparam.h` to a staged copy.
@@ -85,7 +85,7 @@ diverge".
 | `docs/04-testing.md` | the corpus, the three drivers, and the rules for writing a test that actually tests. z47 shares the corpus, so its authoring rules apply here unchanged |
 | `docs/05-debugging.md` | the detectors z47 does not own: the pool canary (`POOL_GUARD`), pool and GMP leak scanning, Valgrind, coverage floors, Frama-C Eva, and the nesting-depth lane |
 | `docs/06-memory.md` | the per-platform memory limits: the arenas, the DM42 stacks, what one nested engine level costs, and why a simulator run cannot answer a DM42 question |
-| `docs/09-glossary.md` | the calculator's own vocabulary. [95-glossary.md](95-glossary.md) owns z47's |
+| `docs/09-glossary.md` | the calculator's own vocabulary. [glossary.md](glossary.md) owns z47's |
 
 The two sets are not gated against each other. Treat a number quoted across the
 boundary as provenance, not as a live value, and re-derive it on the side that
@@ -94,7 +94,7 @@ owns it.
 ## Zig Toolchain And Build System
 
 The baseline is a pinned stable Zig release; the exact version, release date, and
-checksum are recorded in [.github/zig-toolchain.env](../.github/zig-toolchain.env).
+checksum are recorded in [.github/zig-toolchain.env](https://github.com/ppigazzini/z47/blob/main/.github/zig-toolchain.env).
 
 - [Zig download page](https://ziglang.org/download/): canonical release entry
   point.
@@ -110,16 +110,16 @@ checksum are recorded in [.github/zig-toolchain.env](../.github/zig-toolchain.en
   the translator's behaviour and limits.
 - [Zig source repository](https://codeberg.org/ziglang/zig): canonical upstream
   Zig source tree.
-- [README.md](../README.md): maintained z47 root entry point, command, and
+- [README.md](https://github.com/ppigazzini/z47/blob/main/README.md): maintained z47 root entry point, command, and
   prerequisite summary.
-- [CONTRIBUTING.md](../CONTRIBUTING.md): maintained contributor workflow and
+- [CONTRIBUTING.md](https://github.com/ppigazzini/z47/blob/main/CONTRIBUTING.md): maintained contributor workflow and
   verification contract.
-- [build.zig](../build.zig): live repo-root build router for this repository.
+- [build.zig](https://github.com/ppigazzini/z47/blob/main/build.zig): live repo-root build router for this repository.
 
 ## Zig Memory-Safety References (primary)
 
 Reviewed 2026-08-01. These are the sources the memory-safety posture in
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md)
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md)
 is argued from. Read them as *what the toolchain does and does not give you* --
 each entry ends with why it does or does not apply to a freestanding calculator
 built in `small` mode, whose data lives in one static pool.
@@ -170,7 +170,7 @@ about 256 KiB on the DMCP5. Either way the
   **Read the caveat first: z47 has no AddressSanitizer.** Zig 0.17 ships no ASan
   runtime and `-fsanitize=address` fails to link, so this API has nothing to talk
   to today; it is kept as the reference for what linking a system runtime would
-  buy. See [75-debugging.md](75-debugging.md).
+  buy. See [debugging.md](debugging.md).
   `__asan_poison_memory_region` / `__asan_unpoison_memory_region`, the API that
   makes a custom arena visible to ASan. Chunks must be 8-aligned; C47 blocks are
   4 bytes, so a poisoning implementation must work in 8-byte shadow granules and
@@ -203,7 +203,7 @@ What Zig does not give you:
 ## Test Oracle And Differential-Testing References
 
 Verified 2026-08-03. These are the external basis for the rule in
-[70-tests-and-verification.md](70-tests-and-verification.md) that *an oracle must
+[tests-and-verification.md](tests-and-verification.md) that *an oracle must
 be compiled from c43 source*, and for the classification of every check kind in
 the tree. They sit here, before the style references, because they are a
 **verification** reference set: the idiom ratchet has TigerStyle as a calibrated
@@ -289,9 +289,9 @@ nothing:
   declared and nothing ran, four oracle SOURCE FILES no build step compiled (two
   of which no longer even built), and six WRAPPERS whose oracle was compiled into
   the binary with no case driving it. Hence
-  [check-parity-lanes-gated.py](../.github/project/check-parity-lanes-gated.py)
+  [check-parity-lanes-gated.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-parity-lanes-gated.py)
   and
-  [check-harness-sources-compiled.py](../.github/project/check-harness-sources-compiled.py).
+  [check-harness-sources-compiled.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-harness-sources-compiled.py).
 - **Winters, Manshreck, Wright — *Software Engineering at Google*, O'Reilly,
   2020**, [ch. 13 "Test
   Doubles"](https://abseil.io/resources/swe-book/html/ch13.html): states the two
@@ -309,7 +309,7 @@ Secondary — why an ungated lane is worse than a missing one:
   differentials were broken at link time while the full local gate stayed green,
   and `distribution_spec` had stopped compiling entirely — both invisible
   because neither was in a gate. Hence the rule in
-  [70-tests-and-verification.md](70-tests-and-verification.md): **a parity lane
+  [tests-and-verification.md](tests-and-verification.md): **a parity lane
   that is in no gate is not a lane.**
 
 Secondary — how you know a check would actually catch anything:
@@ -342,7 +342,7 @@ Secondary — what a golden file actually is:
   the product, the harness header carried the same 2, and the lane's two sides
   agreed perfectly about a number c43 has never used. The same flag also gave the
   harness build a matrix header with no `mtag`. This chapter is why
-  [check-owner-build-conditionals.py](../.github/project/check-owner-build-conditionals.py)
+  [check-owner-build-conditionals.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-owner-build-conditionals.py)
   distinguishes a conditional that MIRRORS an upstream `#if` — which a 1:1 port
   must have — from one that exists only because there is a harness.
 
@@ -375,7 +375,7 @@ is sound, and neither proves what its name suggests. A green
 functions with the same arguments; it says nothing about whether they computed
 the right number, which is what `math_wrappers_full_core_parity` checks. That is
 why
-[.github/project/oracle-provenance-manifest.json](../.github/project/oracle-provenance-manifest.json)
+[.github/project/oracle-provenance-manifest.json](https://github.com/ppigazzini/z47/blob/main/.github/project/oracle-provenance-manifest.json)
 is a list that has reached zero and is meant to stay there, not one to maintain.
 
 Where TigerStyle reaches into this: its ≥2-assertions-per-function rule is an
@@ -385,7 +385,7 @@ on two (specified, derived), sound on the third (metamorphic), and weak on the
 fourth: measured at pin `d1b643e7` on 2026-07-11 across 162k owner lines, the
 owner surface sits at 0.005 assertions per function. That is an observation for
 the record, not a call to action — the transliteration contract is why, and
-`50-zig-c-boundaries-and-rewrite-policy.md` settles the memory-safety question
+`zig-c-boundaries-and-rewrite-policy.md` settles the memory-safety question
 separately.
 
 **Do not widen this set casually.** It is recorded here so nobody re-searches it,
@@ -425,7 +425,7 @@ one) -- plus `zig fmt`. It is advisory: the compiler does not enforce it. Where 
 spelling is in question, the pinned toolchain's own `lib/std` is the reference
 the guide itself points to. The sources below are community references and
 exemplar production codebases. They are the external basis for the idiom ratchet
-([.github/project/report-idiom-status.py](../.github/project/report-idiom-status.py))
+([.github/project/report-idiom-status.py](https://github.com/ppigazzini/z47/blob/main/.github/project/report-idiom-status.py))
 and for the code-quality assessment and refactor plan kept in the maintainer
 working notes.
 
@@ -439,9 +439,9 @@ Scope caveat (important, do not misread): z47 is a C→Zig transliteration held 
 function parity with upstream at the pin, so the transliterated owner surface is
 deliberately **non-idiomatic** and cannot satisfy most of these rules — see the
 C-ABI ceiling in
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md).
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md).
 Only the std-only pure-core modules under `src/*` registered in
-[build.zig](../build.zig) `pure_modules` follow this guidance fully. Treat these
+[build.zig](https://github.com/ppigazzini/z47/blob/main/build.zig) `pure_modules` follow this guidance fully. Treat these
 as the yardstick the code is *measured against*, not a description of the whole
 codebase.
 
@@ -508,7 +508,7 @@ Recent writing worth knowing, each read against 0.17:
 
 z47 keeps these third-party surfaces as external or vendored C; none is a
 Zig-native replacement (see
-[50-zig-c-boundaries-and-rewrite-policy.md](50-zig-c-boundaries-and-rewrite-policy.md)).
+[zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md)).
 
 - [GTK 3 docs](https://docs.gtk.org/gtk3/): canonical GTK 3 API and platform
   reference; retained external C library linked from Zig for the host simulator.
@@ -541,6 +541,14 @@ Zig-native replacement (see
   artifact publishing and retention behavior.
 - [GitHub Actions cache docs](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching):
   cache-key behavior used by the host-platform workflows.
+- [Zensical](https://zensical.org/docs/): the static site generator that
+  builds the developer docs site from `../mkdocs.yml`, including its search
+  index, Mermaid diagrams, and the `llms.txt` export.
+- [llmstxt.org](https://llmstxt.org/): the `llms.txt` format the site's
+  `llms.txt` and `llms-full.txt` follow.
+- [GitHub Pages with a custom workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages):
+  the Actions-based Pages deployment `pages.yml` uses, an uploaded artifact
+  and no `gh-pages` branch.
 
 ## Repo-Local Governance And Pin Map
 
@@ -549,47 +557,47 @@ files before widening to external sources.
 
 Pins and manifests:
 
-- [.github/project/upstream-pin.env](../.github/project/upstream-pin.env):
+- [.github/project/upstream-pin.env](https://github.com/ppigazzini/z47/blob/main/.github/project/upstream-pin.env):
   imported upstream commit, branch, and pin-updated date.
-- [.github/zig-toolchain.env](../.github/zig-toolchain.env): pinned Zig stable
+- [.github/zig-toolchain.env](https://github.com/ppigazzini/z47/blob/main/.github/zig-toolchain.env): pinned Zig stable
   version, release date and checksum, the audited Zig master snapshot, and the
   pinned `mlugg/setup-zig` action CI installs them with.
-- [.github/project/source-ownership.txt](../.github/project/source-ownership.txt):
+- [.github/project/source-ownership.txt](https://github.com/ppigazzini/z47/blob/main/.github/project/source-ownership.txt):
   z47-owned versus imported-upstream surface manifest.
-- [.github/project/upstream-port-ledger.tsv](../.github/project/upstream-port-ledger.tsv):
+- [.github/project/upstream-port-ledger.tsv](https://github.com/ppigazzini/z47/blob/main/.github/project/upstream-port-ledger.tsv):
   the upstream commit triage ledger: one row per pin advance, recording what was
   ported and what was not.
-- [.github/project/zig-c-boundaries.txt](../.github/project/zig-c-boundaries.txt):
+- [.github/project/zig-c-boundaries.txt](https://github.com/ppigazzini/z47/blob/main/.github/project/zig-c-boundaries.txt):
   approved `translate-c` root and direct-`extern` boundary manifest.
-- [.github/project/idiom-status-baseline.json](../.github/project/idiom-status-baseline.json):
+- [.github/project/idiom-status-baseline.json](https://github.com/ppigazzini/z47/blob/main/.github/project/idiom-status-baseline.json):
   idiomatic-Zig ratchet baseline.
 
 Runbooks and gate scripts:
 
-- [.github/project/upstream-resync-runbook.md](../.github/project/upstream-resync-runbook.md):
+- [.github/project/upstream-resync-runbook.md](https://github.com/ppigazzini/z47/blob/main/.github/project/upstream-resync-runbook.md):
   the pin-advance (upstream resync) procedure.
-- [.github/project/run-local-gate.sh](../.github/project/run-local-gate.sh):
+- [.github/project/run-local-gate.sh](https://github.com/ppigazzini/z47/blob/main/.github/project/run-local-gate.sh):
   the local gate: the Linux governance, host-parity and firmware-link lanes,
   run before pushing; its closing banner lists what only CI runs.
-- [.github/project/run-host-parity-battery.sh](../.github/project/run-host-parity-battery.sh):
+- [.github/project/run-host-parity-battery.sh](https://github.com/ppigazzini/z47/blob/main/.github/project/run-host-parity-battery.sh):
   the host-parity build/test/oracle battery invoked by the local gate.
-- [.github/project/check-portable-int-widths.sh](../.github/project/check-portable-int-widths.sh):
+- [.github/project/check-portable-int-widths.sh](https://github.com/ppigazzini/z47/blob/main/.github/project/check-portable-int-widths.sh):
   portable integer-width governance guard.
-- [.github/project/check-extern-var-widths.py](../.github/project/check-extern-var-widths.py):
+- [.github/project/check-extern-var-widths.py](https://github.com/ppigazzini/z47/blob/main/.github/project/check-extern-var-widths.py):
   every `extern var` declaration must be as wide as the `export var` defining it;
   a wider declaration makes each store through it write past the end of the real
   object, and only the linker decides what that hits
-- [.github/project/check-c-type-alias-widths.sh](../.github/project/check-c-type-alias-widths.sh):
+- [.github/project/check-c-type-alias-widths.sh](https://github.com/ppigazzini/z47/blob/main/.github/project/check-c-type-alias-widths.sh):
   a C type aliased in two owners must have the same width in both
 
 Root entry points and CI workflows:
 
-- [README.md](../README.md)
+- [README.md](https://github.com/ppigazzini/z47/blob/main/README.md)
 - [docs/README.md](README.md)
-- [build.zig](../build.zig)
-- [.github/workflows/upstream-oracle.yml](../.github/workflows/upstream-oracle.yml)
-- [.github/workflows/upstream-drift.yml](../.github/workflows/upstream-drift.yml)
-- [.github/workflows/c-dependency-zero.yml](../.github/workflows/c-dependency-zero.yml)
+- [build.zig](https://github.com/ppigazzini/z47/blob/main/build.zig)
+- [.github/workflows/upstream-oracle.yml](https://github.com/ppigazzini/z47/blob/main/.github/workflows/upstream-oracle.yml)
+- [.github/workflows/upstream-drift.yml](https://github.com/ppigazzini/z47/blob/main/.github/workflows/upstream-drift.yml)
+- [.github/workflows/c-dependency-zero.yml](https://github.com/ppigazzini/z47/blob/main/.github/workflows/c-dependency-zero.yml)
 
 ## Reference Rules
 
