@@ -19,8 +19,8 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 | --- | --- |
 | the lanes, the gate, and which to rerun | [tests-and-verification.md](tests-and-verification.md) |
 | the memory-safety posture and boundary rules | [zig-c-boundaries-and-rewrite-policy.md](zig-c-boundaries-and-rewrite-policy.md) |
-| upstream's own detectors (pool canary, leak scans, Valgrind, Frama-C, coverage floors) | the companion c47-r47-ci doc set, `docs/05-debugging.md` |
-| upstream memory limits per platform | the companion set, `docs/06-memory.md` |
+| upstream's own detectors (pool canary, leak scans, Valgrind, Frama-C, coverage floors) | the companion c47-r47-ci set's [debugging page](https://ppigazzini.github.io/c47-r47-ci/debugging/) |
+| upstream memory limits per platform | the companion set's [memory page](https://ppigazzini.github.io/c47-r47-ci/memory/) |
 | a term you do not recognise | [glossary.md](glossary.md) |
 
 ## Detector To Bug Class

@@ -95,9 +95,10 @@ see [maintainer-workflow.md](maintainer-workflow.md) and the committed
 
 The imported tree answers *what the port must do*, but it is source, not prose.
 For the reasoning behind the C -- the item table, the HAL, the memory model, the
-control flow from a key press to a screen -- read the companion c47-r47-ci doc
-set, which documents upstream C47 itself. z47's pages do not restate it; see the
-page map in [official-references.md](official-references.md).
+control flow from a key press to a screen -- read the companion
+[c47-r47-ci docs](https://ppigazzini.github.io/c47-r47-ci/), which document
+upstream C47 itself. z47's pages do not restate them; see the page map in
+[official-references.md](official-references.md).
 
 ## Ownership Table
 

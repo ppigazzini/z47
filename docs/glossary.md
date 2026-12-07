@@ -22,7 +22,7 @@ Last verified: 2026-10-23, Zig `0.17.0` stable. The upstream pin is
 
 | subject | owner |
 | --- | --- |
-| the calculator's own terms | the companion c47-r47-ci doc set, `docs/09-glossary.md` (see [official-references.md](official-references.md)) |
+| the calculator's own terms | the companion c47-r47-ci set's [glossary](https://ppigazzini.github.io/c47-r47-ci/glossary/) (see [official-references.md](official-references.md)) |
 | where a Zig owner lives | [build-and-source-layout.md](build-and-source-layout.md) |
 | what a verification lane does | [tests-and-verification.md](tests-and-verification.md) |
 | what a detector can and cannot see | [debugging.md](debugging.md) |
@@ -33,9 +33,11 @@ derived them, with the command beside the number.
 
 ## The Calculator's Terms
 
-Upstream owns these. The companion c47-r47-ci doc set defines them against the C
-source, and its `docs/09-glossary.md` is the page to read; two of its warnings
-are worth repeating because they cost time in this repo too:
+Upstream owns these. The companion c47-r47-ci set defines them against the C
+source, and
+[its glossary's calculator terms](https://ppigazzini.github.io/c47-r47-ci/glossary/#1-the-calculators-terms)
+are the section to read; two of its warnings are worth repeating because they
+cost time in this repo too:
 
 - **TAM and SHOI are not expanded in the C.** Upstream's manual calls TAM
   "transient alpha mode" and its AN0025 file-format note reads ShoI as short

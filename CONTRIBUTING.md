@@ -140,9 +140,10 @@ workflow evidence that was checked instead.
   it
 - upstream's own subjects -- the C architecture, its memory model per platform,
   its detectors, and the calculator's vocabulary -- belong to the companion
-  c47-r47-ci doc set. Link it (`docs/official-references.md` holds the
-  page map) instead of restating it here; the two repositories are not gated
-  against each other, so a copied number cannot be kept honest
+  [c47-r47-ci docs](https://ppigazzini.github.io/c47-r47-ci/). Link their site
+  page (`docs/official-references.md` holds the page map) instead of restating
+  it here; the two repositories are not gated against each other, so a copied
+  number cannot be kept honest
 - do not imply a pure-Zig result while legacy C libraries or vendor code
   remain explicit dependencies
 

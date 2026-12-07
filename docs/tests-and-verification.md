@@ -143,9 +143,10 @@ an installable host hook, or adds a corpus file, or depends on a display-side
 side effect, read the false-pass catalogue in
 [debugging.md](debugging.md) before calling the lane evidence.
 
-The corpus itself is shared with upstream, so its authoring rules are upstream's:
-the companion c47-r47-ci doc set, `docs/04-testing.md`, owns them. See
-[official-references.md](official-references.md).
+The corpus itself is shared with upstream, so its authoring rules are upstream's,
+and the companion c47-r47-ci set owns them in
+[its testing page's test-authoring rules](https://ppigazzini.github.io/c47-r47-ci/testing/#6-the-test-authoring-rules).
+See [official-references.md](official-references.md).
 
 ## Contract Inventory
 
