@@ -61,6 +61,7 @@ nav:
   - Tests and verification: tests-and-verification.md
   - Debugging: debugging.md
   - Maintainer workflow: maintainer-workflow.md
+  - Writing: writing.md
   - Official references: official-references.md
   - Glossary: glossary.md
 
@@ -123,5 +124,6 @@ plugins:
           - tests-and-verification.md: the one-command local gate, focused rerun lanes, parity oracles, and generated-artifact checks
           - debugging.md: what each detector can and cannot see, the C-vs-Zig differential procedure, and the false-pass catalogue
           - maintainer-workflow.md: how to keep the doc set and root entrypoints aligned with the live repo, plus the upstream resync flow
+          - writing.md: the rules for the doc pages, the code comments, and the commit messages, which pages run hot, and which gates hold any of it
           - official-references.md: canonical upstream, Zig, dependency, and workflow references, plus the companion upstream-behaviour doc set
           - glossary.md: the two tiers of vocabulary -- the calculator's terms, which upstream owns, and the terms this port invented

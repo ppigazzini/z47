@@ -123,6 +123,7 @@ workflow evidence that was checked instead.
 
 - keep `README.md` short: the z47 root entry point and Zig quick start
 - keep `docs/` as the stable maintainer-doc surface for the live repo
+- write pages, code comments, and commit messages to `docs/writing.md`
 - update this file, `README.md`, `AGENTS.md`, and the affected `docs/` pages in the
   same change when a public build, CI, packaging, or verification contract
   changes

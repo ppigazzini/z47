@@ -159,6 +159,7 @@ If you already know what you want:
 | know the smallest lane to re-run for a change | [Tests and verification](docs/tests-and-verification.md) |
 | chase a divergence the lanes did not catch | [Debugging](docs/debugging.md) |
 | work on a resync or a milestone | [Maintainer workflow](docs/maintainer-workflow.md) |
+| write a page, a code comment, or a commit message | [Writing](docs/writing.md) |
 | find upstream and toolchain references | [Official references](docs/official-references.md) |
 | decode the calculator's vocabulary | [Glossary](docs/glossary.md) |
 

@@ -44,6 +44,7 @@ flowchart TD
   H[tests and verification]
   H2[debugging]
   I[maintainer workflow]
+  W[writing]
   J[official references]
   K[glossary]
 
@@ -58,7 +59,8 @@ flowchart TD
   G --> H
   H --> H2
   H2 --> I
-  I --> J
+  I --> W
+  W --> J
   J --> K
 ```
 
@@ -89,6 +91,8 @@ flowchart TD
   C-vs-Zig differential procedure, and the false-pass catalogue
 - [maintainer-workflow.md](maintainer-workflow.md): how to keep the doc set
   and root entrypoints aligned with the live repo, plus the upstream resync flow
+- [writing.md](writing.md): the rules for the doc pages, the code comments,
+  and the commit messages, which pages run hot, and which gates hold any of it
 - [official-references.md](official-references.md): canonical upstream, Zig,
   dependency, and workflow references, plus the companion upstream-behaviour doc
   set
@@ -116,6 +120,8 @@ flowchart TD
 - CI lane, governance guard, package artifact, or release-proof change:
   [ci-and-release-workflow.md](ci-and-release-workflow.md) and
   [tests-and-verification.md](tests-and-verification.md)
+- writing or reviewing a page, a code comment, or a commit message:
+  [writing.md](writing.md)
 - maintainer-doc update workflow or page-routing change:
   [maintainer-workflow.md](maintainer-workflow.md)
 - a green lane and a wrong answer, or a divergence with no crash:

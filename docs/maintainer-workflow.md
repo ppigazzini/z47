@@ -56,18 +56,14 @@ builds from `../mkdocs.yml` and `../.github/workflows/pages.yml` publishes from
 `main`, with `llms.txt`, a manifest of the pages, and `llms-full.txt`, their
 whole text, beside them. The index is the site's home page.
 
-- A page's file name is its subject, with no ordinal, so a page added between
-  two others renames none. Prose names a page by its subject, "the tests page",
-  or links it with link text that says what the reader finds there.
+- [The writing page](writing.md#doc-pages) owns the rules for a page itself:
+  its file name, its links, including those out of `docs/`, and its diagrams.
 - The reading order is written once, in the index's "Read In Order" list. The
   nav and the `llms.txt` section repeat it page for page, and each `llms.txt`
   line repeats the index's description of its page.
   `../.github/project/check-docs-site.py` holds all three, and the root README
   to its links to the site and both llms files, so a page added or renamed
   edits the index and `../mkdocs.yml` in one commit.
-- A page links a file outside `docs/` by its GitHub URL
-  (`https://github.com/ppigazzini/z47/blob/main/<path>`) or names its path in a
-  code span: the site cannot follow a relative link out of `docs/`.
 - Build it before committing a page change:
   `uv run --only-group docs zensical build --strict`. `--strict` fails a link
   or an anchor that leads nowhere and a page the nav leaves out; the `pages`
@@ -236,6 +232,8 @@ close-out review.
 - update [official-references.md](official-references.md) when an
   upstream, Zig, dependency, or companion-doc reference changed
 - update [glossary.md](glossary.md) when a page introduces a term
+- update [writing.md](writing.md) when a writing rule, a commit rule, or a
+  gate that reads prose changed
 
 ## Maintenance Rules
 

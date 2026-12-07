@@ -13,8 +13,8 @@ reach -- not equivalence over all inputs. Say which lane proved what, and do not
 describe the port as bit-for-bit or byte-exact.
 
 Two habits matter more here than the rules that follow. **Bind a fact to the
-command that prints it** rather than transcribing the value, because nothing gates
-prose in this repository and a transcribed count is wrong from the next commit
+command that prints it** rather than transcribing the value, because no gate reads
+what prose claims and a transcribed count is wrong from the next commit
 onward. And **verify a claim before repeating it**: paths, targets, flags and
 counts are all checkable in seconds, and a plausible wrong one survives review.
 
@@ -112,13 +112,14 @@ Reference material, each documented where it belongs.
 | A test lane that reads an untracked file passes here and fails in CI. Stage inputs before gating. | [tests and verification](docs/tests-and-verification.md) |
 | CI starts every lane once the toolchain validates, and the `required` job is the verdict: it lists every job that failed, was cancelled or was skipped. Read each failing log before fixing any. | [CI and release](docs/ci-and-release-workflow.md) |
 | A red CI lane is frequently not your change. Read the failing log before assuming it is. | [CI and release](docs/ci-and-release-workflow.md) |
-| The docs are also a site, which cannot follow a relative link out of `docs/`: link a file elsewhere by its GitHub URL. A page added or renamed edits the docs index and `mkdocs.yml` together, and `zensical build --strict` fails a dead link or anchor. | [maintainer workflow](docs/maintainer-workflow.md#docs-site-flow) |
+| The docs are also a site, which cannot follow a relative link out of `docs/`: link a file elsewhere by its GitHub URL. A page added or renamed edits the docs index and `mkdocs.yml` together, and `zensical build --strict` fails a dead link or anchor. | [writing](docs/writing.md#doc-pages) |
 | Python hooks are scoped to z47-owned paths, because reformatting an imported file turns a clean import into a permanent conflict. | [maintainer workflow](docs/maintainer-workflow.md) |
 | The highest-yield audit is the cross-owner consistency scan: one symbol carrying different values in two owners. A fix landing in one owner and not its twin is the recurring defect class. | [debugging](docs/debugging.md), [Zig/C boundaries](docs/zig-c-boundaries-and-rewrite-policy.md) |
 
 Comments are authoritative about the code they sit beside. They carry no meta, no
 history, and no report or milestone identifiers, and a tracked page never names a
-file under the ignored `__DEV/`.
+file under the ignored `__DEV/`. [The writing page](docs/writing.md) owns these
+rules, the page rules, and the commit rules below.
 
 ## Fleets
 
