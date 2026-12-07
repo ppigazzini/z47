@@ -31,7 +31,7 @@ upstream resync, not further core porting. This page assumes that framing.
 | `../CONTRIBUTING.md` | contributor workflow contract | branch policy, focused verification, or doc-promotion rules changed |
 | `../README.md` | root entry point and short Zig build quick start | the main Zig entrypoint or doc routing changed |
 | `../AGENTS.md` (loaded through `../CLAUDE.md`) | agent entry point: setup, the gate, and the trap table that routes into `docs/` | the gate, the setup, or the page that owns a listed trap changed |
-| `../mkdocs.yml` | the docs site: its nav and its `llms.txt` section, both in the reading order of [the docs index](README.md) | a page was added, removed, renamed, or retitled, or its description in the index changed |
+| `../mkdocs.yml` | the docs site: its nav and its `llms.txt` sections, both in the sections and reading order of [the docs index](README.md) | a page was added, removed, renamed, retitled, or moved to another section, a section was added or renamed, or a page's description in the index changed |
 
 ## Doc Promotion Workflow
 
@@ -58,12 +58,14 @@ whole text, beside them. The index is the site's home page.
 
 - [The writing page](writing.md#doc-pages) owns the rules for a page itself:
   its file name, its links, including those out of `docs/`, and its diagrams.
-- The reading order is written once, in the index's "Read In Order" list. The
-  nav and the `llms.txt` section repeat it page for page, and each `llms.txt`
-  line repeats the index's description of its page.
+- The sections and the reading order are written once, in the index's "Read
+  In Order" list, a `###` heading over each section's pages. The nav repeats
+  them section for section and page for page; so do the `llms.txt` sections,
+  after a "Start here" section that holds the index; and each `llms.txt` line
+  repeats the index's description of its page.
   `../.github/project/check-docs-site.py` holds all three, and the root README
-  to its links to the site and both llms files, so a page added or renamed
-  edits the index and `../mkdocs.yml` in one commit.
+  to its links to the site and both llms files, so a page or a section added,
+  moved, or renamed edits the index and `../mkdocs.yml` in one commit.
 - Build it before committing a page change:
   `uv run --only-group docs zensical build --strict`. `--strict` fails a link
   or an anchor that leads nowhere and a page the nav leaves out; the `pages`
