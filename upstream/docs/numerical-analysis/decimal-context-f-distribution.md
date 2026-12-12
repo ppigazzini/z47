@@ -15,6 +15,7 @@ Real34 are outside this audit.
 | Calculation | Selected context | Reason |
 | --- | ---: | --- |
 | density and beta tails, degrees below 200000 | 51 | stable Lanczos form and direct-tail fraction leave at least three guard digits |
+| beta fraction within `1e-12` of 1, or not settled at p51 | 75 | the argument and each step of the fraction lose the digits of the complement |
 | density and beta tails, both degrees at least 200000 | 75 | concentrated beta probabilities amplify an error in `log(x)` and require scaled integration |
 | inverse state, degrees below 200000 | 51 | logarithmic conditioning is at most two for positive integral degrees |
 | inverse state, both degrees at least 200000 | 75 | it shares the scaled probability evaluation |
@@ -89,6 +90,12 @@ continued-fraction remainder bound. It has eleven decimal orders beyond the
 Real34 target before Lanczos conditioning. Symmetry gives exactly one half
 when `a=b` and `y=z`.
 
+An argument within `1e-12` of 1 keeps fewer than 39 digits of its complement
+at p51, and each step of the fraction cancels about as many, yet the change
+criterion is met. For `F_L(1.1; 1000, 1e30)` the p51 candidate differed from
+the 24th digit on. Such a fraction therefore runs at p75 on an argument formed
+from the logit at p75, with a change criterion of `1e-39`.
+
 Central large-shape fractions need a number of terms proportional to the square
 root of the shapes. Increasing the old 500-term maximum is therefore not a
 finite solution. For `a,b>=1e5`, the revised route integrates the logit density
@@ -158,10 +165,23 @@ condition number no greater than two. P51 state has sixteen digits beyond the
 public result and is sufficient for the moderate route. P34 has no error
 margin.
 
+The Newton step is taken on `log(P)`,
+
+```text
+w' = w - log(P/p) * P/(dP/dw),
+```
+
+which equals the step on `P` next to the root. The logit density is
+log-concave, so `log(P)` is concave in `w`, and in a lower tail its slope tends
+to `a`. A step on `P` moves `w` by at most about `1/a` while `P` is far above
+`p`; the step on `log(P)` follows the tail at its own slope.
+
 Newton proposals are accepted only inside a finite bracket. After 24 proposals,
 midpoint refinement is mandatory. The fixed log interval is wider than the
 finite Real34 output interval; a mathematical root beyond it already rounds to
-zero or infinity. The `1e-40` bracket target bounds relative uncertainty in a
+zero or infinity. A proposal below the starting lower end evaluates that end
+once, and a root below it then gives a bracket of zero width. The `1e-40`
+bracket target bounds relative uncertainty in a
 finite result, and a change below `1e-38` is an additional p51 certificate.
 
 The shared `WP34S_Qf_Newton` midpoint was changed in prior commit `79a488f`

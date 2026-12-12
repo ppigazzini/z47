@@ -23,7 +23,7 @@ selected calculator rounding mode.
 | --- | --- | --- |
 | Positive finite real log-Beta | 75 | Lanczos coefficient cancellation and a possible small final result |
 | Positive-real-half-plane complex log-Beta | 75 | The same coefficient issue in both components, plus complex products and quotients |
-| Positive integer argument up to 205 | 75 | A short recurrence avoids Lanczos approximation cancellation near `Beta(x,y)=1` |
+| Positive integer argument up to 1000 | 75 | A short recurrence avoids Lanczos approximation cancellation near `Beta(x,y)=1` |
 | General finite complex log-Beta | 75 | Three p75 complex log-Gamma results are combined; p39 only selects the winding integer |
 | Real or complex Beta | 75 log-Beta, then 75 exponential | Avoids intermediate Gamma range failure |
 | Real and complex matrices | Same scalar callbacks | Each decimal128 element follows the matching scalar route |
@@ -97,16 +97,33 @@ The p51 candidate differs from the decimal128 result by `2.05e-47`, so only abou
 ordinary value `log B(15,50)` in its 30th digit. Therefore p39 and p51 are both
 unsuitable, and p75 is the narrowest established project context.
 
-For a positive integral argument `n <= 205`, the calculation instead uses
+For a positive integral argument `n <= 1000` and a `z` whose coefficient has an
+exponent of at most 900, below about `1e975`, the calculation instead uses
+
+```text
+log B(n,z) = -log(z * prod((z+k)/k, k = 1..n-1)),
+```
+
+whose partial products `z C(z+k, k)` are integers for an integral `z`. It takes
+one logarithm and at most 999 products and quotients, stays inside the p75
+exponent range, and preserves small results near `B(n,z)=1`. For the decimal128
+number adjacent to the positive root of `B(2,z)=1`, the result is
+`3.962381590835922936132875797982839e-35` and agrees through digit 34. Above
+that exponent the recurrence
 
 ```text
 log B(n,z) = log Gamma(n) - n log(z)
-             - sum(log1p(k/z), k = 1..n-1).
+             - sum(log1p(k/z), k = 1..n-1)
 ```
 
-This form uses at most 204 terms and preserves small results near `B(n,z)=1`.
-For the decimal128 number adjacent to the positive root of `B(2,z)=1`, the result
-is `3.962381590835922936132875797982839e-35` and agrees through digit 34.
+takes over; there each `k/z` is below `1e-897`, and log1p returns it without a
+logarithm.
+
+Up to `n=1000` the product costs less than the Lanczos route, and next to the
+level curve it keeps the digits that route loses: at
+`z=0.2251222747511935209104521193257254` the Lanczos value of `log B(500,z)`
+differed from the 18th digit, and the product gives
+`3.422656141014154072453309799346668e-34`.
 
 As with every finite-precision log-Beta implementation, inputs arbitrarily close
 to the nonintegral level curve `B(x,y)=1` can make relative accuracy arbitrarily

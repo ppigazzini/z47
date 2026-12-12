@@ -180,6 +180,24 @@ Out: EC=0
 Func: fnMultiply
 Out: EC=0 RX=Real:"0"
 
+; Value next to B(500,y)=1. Up to 1000 the integer route avoids cancellation in the Lanczos approximation.
+Func: fnLnBeta
+In:  RMODE=0 FL_ASLIFT=0 FL_CPXRES=0 RT=Real:"1e100" RZ=Real:"3.422656141014154072453309799346668e-34" RY=Real:"500" RX=Real:"0.2251222747511935209104521193257254"
+Out: EC=0
+Func: fnSubtract
+Out: EC=0
+Func: fnMultiply
+Out: EC=0 RX=Real:"0"
+
+; For x = 1000 a y with the exponent 976 would take the product beyond the p75 exponent range, so the sum takes it.
+Func: fnLnBeta
+In:  RMODE=0 FL_ASLIFT=0 FL_CPXRES=0 RT=Real:"1e60" RZ=Real:"-2317613.859430098566523382302574651" RY=Real:"1.234567890123456789012345678901234e1009" RX=Real:"1000"
+Out: EC=0
+Func: fnSubtract
+Out: EC=0
+Func: fnMultiply
+Out: EC=0 RX=Real:"0"
+
 ; p51 loses the last result digits after the Lanczos and final cancellations; p75 retains them.
 Func: fnLnBeta
 In:  RMODE=0 FL_ASLIFT=0 FL_CPXRES=0 RT=Real:"1e100" RZ=Real:"-2.000000000000000000000000000000000e-33" RY=Real:"1.000000000000000000000000000000001" RX=Real:"1.000000000000000000000000000000001"

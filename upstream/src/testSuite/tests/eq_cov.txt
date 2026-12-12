@@ -104,3 +104,16 @@ Out: EC=0 RX=Real:"0"
 Func: fnEqCalcCov
 In:  RMODE=5 FARG=25 RX=Real:"0"
 Out: EC=0 RX=Real:"10"
+
+; EQUATION_PARSER_CHECK, the syntax check of the equation editor on ENTER: no
+; function runs and no variable is recalled, so the stack is unchanged. A
+; function run lifts and drops the stack, which loses T.
+Func: fnEqCheckCov
+In:  FARG=0 RZ=Real:"3" RT=Real:"4" RX=Real:"7"
+Out: EC=0 RX=Real:"7" RT=Real:"4"
+Func: fnEqCheckCov
+In:  FARG=1 RX=Real:"7"
+Out: EC=0 RX=Real:"7"
+Func: fnEqCheckCov
+In:  FARG=2 RX=Real:"7"
+Out: EC=45 RX=Real:"7"

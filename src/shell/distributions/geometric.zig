@@ -182,7 +182,7 @@ pub fn wp34sQfGeom(x: *const real_t, p0: *const real_t, res: *real_t, real_conte
 // such as L(0) = u = 1E-34 for NB(1, 1 - 1E-34), the CDF comes out up to about
 // 1E-45 of u either side. Rounded to 43 digits a tie meets u, and the documented
 // near-ties, 4E-40 below u, stay below.
-fn qfDiscreteBelow(dist: u16, r: *const real_t, p: *const real_t, i: *const real_t, j: ?*const real_t, k: ?*const real_t) linksection(dr.code_section) bool {
+pub fn qfDiscreteBelow(dist: u16, r: *const real_t, p: *const real_t, i: *const real_t, j: ?*const real_t, k: ?*const real_t) linksection(dr.code_section) callconv(.c) bool {
     var tie_context: realContext_t = dr.ctxtReal51;
     var q: real_t = undefined;
 

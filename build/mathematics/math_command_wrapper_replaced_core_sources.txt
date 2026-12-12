@@ -87,6 +87,9 @@ mathematics/unitVector.c
 mathematics/shiftDigits.c
 mathematics/squareRoot.c
 mathematics/cubeRoot.c
+mathematics/percentAER.c
+mathematics/percentHPR.c
+mathematics/percentMG.c
 mathematics/percentMRR.c
 mathematics/percentPlusMG.c
 mathematics/percentT.c

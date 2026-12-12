@@ -57,6 +57,10 @@ Out: EC=43
 Func: fnSolveRootCov
 In:  FARG=0 RY=Real:"-inf" RX=Real:"1"
 Out: EC=43
+; a formula with a syntax error reports the syntax error, as Calc f does
+Func: fnSolveRootCov
+In:  FARG=12 RY=Real:"1" RX=Real:"2"
+Out: EC=45
 
 ; signed zero guesses converge to the exact zero root
 Func: fnSolveRootCov

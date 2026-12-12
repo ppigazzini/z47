@@ -1021,6 +1021,18 @@ pub export fn fnPercentMRR(unused_but_mandatory_parameter: u16) callconv(.c) voi
     percent_extended_owned.percentMRR(unused_but_mandatory_parameter);
 }
 
+pub export fn fnPercentHPR(unused_but_mandatory_parameter: u16) callconv(.c) void {
+    percent_extended_owned.percentHPR(unused_but_mandatory_parameter);
+}
+
+pub export fn fnPercentAER(unused_but_mandatory_parameter: u16) callconv(.c) void {
+    percent_extended_owned.percentAER(unused_but_mandatory_parameter);
+}
+
+pub export fn fnPercentMG(unused_but_mandatory_parameter: u16) callconv(.c) void {
+    percent_extended_owned.percentMG(unused_but_mandatory_parameter);
+}
+
 pub export fn fnPercentPlusMG(unused_but_mandatory_parameter: u16) callconv(.c) void {
     percent_extended_owned.percentPlusMG(unused_but_mandatory_parameter);
 }

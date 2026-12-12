@@ -173,12 +173,15 @@ needed. Integer bisection then preserves
 CDF(low) < p <= CDF(high).
 ```
 
-P75 evaluates each classification. P39 stores the bracket. Unit width gives
+P75 evaluates each classification, and the lower probability is rounded to
+43 digits before it is compared with `p`, as in the shared discrete step, so an
+exact tie `CDF(k)=p` gives `k`. P39 stores the bracket. Unit width gives
 the exact integer while p39 still represents adjacent integers. At larger
 magnitudes, a relative width below `1e-37` gives three decimal guard places for
 the Real34 conversion. Two hundred midpoint reductions exceed the 124 needed
 for that relative-width target. A symmetric `p=.5` value uses the exact centre
-identity and returns `ceil(nK/N)`.
+identity and returns `floor(nK/N)`: at a half-integral centre the lower
+probability of the floor is exactly one half.
 
 For `N=1e6`, `n=400000`, and `K=300000`, independently classified quantiles
 at `.1`, `.5`, and `.9` are 119712, 120000, and 120288. The file-driven cases

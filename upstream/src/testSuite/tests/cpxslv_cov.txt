@@ -60,3 +60,8 @@ Out: EC=0 FL_ASLIFT=1 RZ=Real:"0" RX=Cplx:"1 i -1"
 Func: fnCpxSolveRootCov
 In:  FL_ASLIFT=0 FARG=5 RY=Real:"1" RX=Real:"5"
 Out: EC=20 RT=Real:"5"
+
+; X+, a syntax error: reported as such, as Calc f does, and not as ERROR_NO_ROOT_FOUND
+Func: fnCpxSolveRootCov
+In:  FL_ASLIFT=0 FARG=6 RY=Real:"1" RX=Real:"2"
+Out: EC=45 RT=Real:"5"
