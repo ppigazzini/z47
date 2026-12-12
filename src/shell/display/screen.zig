@@ -874,11 +874,11 @@ const STD_o_DIARESIS = "\x80\xf6";
 const STD_delta = "\x83\xb4";
 const STD_SUB_d = "\xa4\x9f";
 const STD_e_ACUTE = "\x80\xe9";
-// The contributor roll under whoStr1, in the tiny font, counted on 29Sep2026.
+// The contributor roll under whoStr1, in the tiny font, dated on its last line.
 // Upstream generates it with a script that justifies each line with figure and
 // four-per-em spaces, so the spacing is data: carry it token for token. The count
-// is non-merge commits with author aliases merged, over c43 00.109.05.00b1
-// 86ffbfb plus Over_score's origin/Convert-to-32-bit-pointers and origin/FIN-12C
+// is non-merge commits with author aliases merged, over c43 master e109d763c
+// plus Over_score's origin/Convert-to-32-bit-pointers and origin/FIN-12C
 // (Jaco code, Sviatoslav docs), less any commit whose patch-id the base already
 // has. Coders are code-path commits; doccers are docs-path commits plus the
 // c47-wiki manual repo and its page edits, and a commit on both paths counts as
@@ -887,33 +887,37 @@ const STD_e_ACUTE = "\x80\xe9";
 // leads the doccers by decision. Testers and porters are not tracked in git.
 const whoStr2: [*:0]const u8 = "Coders 400+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jaco" ++ spc ++ "Mostert," ++ spc ++ "Martin" ++ spc ++ "Lorang," ++ spc ++ "MihailJP," ++ spc ++ "Paul" ++ spc ++
     "Dale." ++ "\n" ++
-    "Coders 100+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Didier" ++ spc ++ spc ++ "Lachieze," ++ spc ++ spc ++ "Benjamin" ++ spc ++ spc ++ "Titmus," ++ spc ++ spc ++ "Walter" ++ spc ++
-    STD_SPACE_FIGURE ++ "Bonin," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Pasquale" ++ spc ++ "Pigazzini," ++ spc ++ "Bj" ++ STD_o_DIARESIS ++ "rn" ++ spc ++ "Jadelius." ++ "\n" ++
-    "Coders" ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "David" ++ spc ++ "Emerson," ++ spc ++ "Warren" ++ spc ++ "Young," ++ spc ++ "Ralf" ++ spc ++
-    "Ahlbrink," ++ STD_SPACE_FIGURE ++ "Philippe" ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Martens," ++ spc ++ spc ++ "Gert" ++ spc ++ STD_SPACE_FIGURE ++ "Menke," ++ spc ++ spc ++ "John" ++ spc ++ STD_SPACE_FIGURE ++ "Boydon," ++ spc ++
-    spc ++ "Ian" ++ spc ++ STD_SPACE_FIGURE ++ "Abbott," ++ spc ++ spc ++ "R" ++ STD_e_ACUTE ++ "my" ++ spc ++ STD_SPACE_FIGURE ++ "Trotin," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "fridlmue," ++ spc ++ STD_SPACE_FIGURE ++ "Harald" ++ spc ++ STD_SPACE_FIGURE ++ "Overbeek," ++ spc ++ STD_SPACE_FIGURE ++ "Dani" ++ spc ++
-    STD_SPACE_4_PER_EM ++ "Rau," ++ spc ++ STD_SPACE_FIGURE ++ "Stan" ++ spc ++ STD_SPACE_FIGURE ++ "Le," ++ spc ++ STD_SPACE_FIGURE ++ "Nigel" ++ spc ++
-    STD_SPACE_4_PER_EM ++ "Dowrick," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Malcolm" ++ spc ++ "Miller," ++ spc ++ "Will" ++ spc ++ "Rutherdale." ++ "\n" ++
+    "Coders 100+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Didier" ++ spc ++ STD_SPACE_FIGURE ++ "Lachieze," ++ spc ++ STD_SPACE_FIGURE ++
+    "Bj" ++ STD_o_DIARESIS ++ "rn" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jadelius," ++ spc ++ STD_SPACE_FIGURE ++ "Benjamin" ++ spc ++ STD_SPACE_4_PER_EM ++ "Titmus," ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Walter" ++ spc ++ "Bonin," ++ spc ++ "Pasquale" ++ spc ++ "Pigazzini." ++ "\n" ++
+    "Coders" ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "David" ++ spc ++ STD_SPACE_4_PER_EM ++ "Emerson," ++ spc ++ "Warren" ++ spc ++ "Young," ++ spc ++
+    STD_SPACE_4_PER_EM ++ "Philippe" ++ spc ++ "Martens," ++ spc ++ "Ralf" ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Ahlbrink," ++ spc ++ spc ++ "Gert" ++ spc ++ STD_SPACE_FIGURE ++ "Menke," ++ spc ++ STD_SPACE_FIGURE ++ "John" ++ spc ++ STD_SPACE_FIGURE ++
+    "Boydon," ++ spc ++ STD_SPACE_FIGURE ++ "Ian" ++ spc ++ STD_SPACE_FIGURE ++ "Abbott," ++ spc ++ STD_SPACE_FIGURE ++ "R" ++ STD_e_ACUTE ++ "my" ++ spc ++ STD_SPACE_FIGURE ++
+    "Trotin," ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "fridlmue," ++ spc ++ "Harald" ++ STD_SPACE_FIGURE ++ "Overbeek," ++ STD_SPACE_FIGURE ++ "Dani" ++ STD_SPACE_FIGURE ++ "Rau," ++ spc ++
+    "Stan" ++ STD_SPACE_FIGURE ++ "Le," ++ STD_SPACE_FIGURE ++ "Nigel" ++ STD_SPACE_FIGURE ++ "Dowrick," ++ STD_SPACE_FIGURE ++ "Thomas" ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Pijper," ++ spc ++ "Malcolm" ++ spc ++ "Miller," ++ spc ++ "Eric" ++ spc ++ "Brown," ++ spc ++ "Will" ++ spc ++ "Rutherdale." ++ "\n" ++
     "Doccers 400+" ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Robbert" ++ spc ++ "Jan" ++ spc ++ "van" ++ spc ++ "Meenen," ++ spc ++ "Ralf" ++ spc ++ "Ahlbrink." ++ "\n" ++
-    "Doccers" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jaco" ++ spc ++ STD_SPACE_4_PER_EM ++ "Mostert," ++ spc ++ "Hartmut" ++ spc ++ "Bromkamp," ++ spc ++
-    STD_SPACE_4_PER_EM ++ "Mike" ++ spc ++ "Leffel," ++ spc ++ "Walter" ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Bonin," ++ spc ++ "Philippe" ++ spc ++ "Martens," ++ spc ++ "Marcel" ++ spc ++ "Dan," ++ spc ++ "H" ++ STD_a_RING ++ "kon" ++ spc ++ "Hansen," ++ spc ++
-    "Michael" ++ STD_SPACE_FIGURE ++ "Peter," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "David" ++ spc ++ "Emerson," ++ STD_SPACE_FIGURE ++ "Will" ++ spc ++ "Rutherdale," ++ STD_SPACE_FIGURE ++ "Sviatoslav" ++ spc ++
-    "Feshchenko," ++ STD_SPACE_FIGURE ++ "A." ++ STD_SPACE_FIGURE ++ "Vosough," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Warren" ++ spc ++ STD_SPACE_FIGURE ++ "Young," ++ spc ++ STD_SPACE_FIGURE ++ "Martin" ++ spc ++ STD_SPACE_4_PER_EM ++ "Lorang," ++ spc ++
-    STD_SPACE_FIGURE ++ "Didier" ++ spc ++ STD_SPACE_4_PER_EM ++ "Lachieze," ++ spc ++ STD_SPACE_FIGURE ++ "Malcolm" ++ spc ++ STD_SPACE_4_PER_EM ++ "Miller," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Antoine" ++ spc ++ "Brandt," ++ spc ++ "Bj" ++ STD_o_DIARESIS ++ "rn" ++ spc ++ "Jadelius," ++ spc ++ "Dani" ++ spc ++ "Rau," ++ spc ++ "Paul" ++ spc ++
-    "Dale." ++ "\n" ++
+    "Doccers" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jaco" ++ spc ++ "Mostert," ++ STD_SPACE_FIGURE ++ "Hartmut" ++ STD_SPACE_FIGURE ++
+    "Bromkamp," ++ spc ++ "Mike" ++ STD_SPACE_FIGURE ++ "Leffel," ++ STD_SPACE_FIGURE ++ "Philippe" ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Martens," ++ spc ++ STD_SPACE_4_PER_EM ++ "Walter" ++ spc ++ STD_SPACE_4_PER_EM ++ "Bonin," ++ spc ++ "Marcel" ++ spc ++
+    STD_SPACE_4_PER_EM ++ "Dan," ++ spc ++ STD_SPACE_4_PER_EM ++ "H" ++ STD_a_RING ++ "kon" ++ spc ++ "Hansen," ++ spc ++ STD_SPACE_4_PER_EM ++ "Michael" ++ spc ++ "Peter," ++
+    "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "David" ++ spc ++ "Emerson," ++ STD_SPACE_FIGURE ++ "Sviatoslav" ++ spc ++ "Feshchenko," ++ STD_SPACE_FIGURE ++ "Will" ++ spc ++
+    "Rutherdale," ++ STD_SPACE_FIGURE ++ "A." ++ STD_SPACE_FIGURE ++ "Vosough," ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Didier" ++ spc ++ STD_SPACE_4_PER_EM ++ "Lachieze," ++ spc ++ STD_SPACE_4_PER_EM ++ "Warren" ++ spc ++ STD_SPACE_4_PER_EM ++ "Young," ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Martin" ++ spc ++ STD_SPACE_4_PER_EM ++ "Lorang," ++ spc ++ STD_SPACE_4_PER_EM ++ "Paul" ++ spc ++ STD_SPACE_4_PER_EM ++ "Dale," ++ spc ++
+    STD_SPACE_4_PER_EM ++ "Jonas" ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Rathert," ++ spc ++ STD_SPACE_FIGURE ++ "Bj" ++ STD_o_DIARESIS ++ "rn" ++ spc ++ STD_SPACE_FIGURE ++ "Jadelius," ++ spc ++
+    STD_SPACE_FIGURE ++ "Malcolm" ++ spc ++ STD_SPACE_FIGURE ++ "Miller," ++ spc ++ STD_SPACE_FIGURE ++ "Barry" ++ spc ++ STD_SPACE_FIGURE ++ "Mead," ++ spc ++
+    STD_SPACE_FIGURE ++ "Antoine" ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Brandt," ++ spc ++ "Dani" ++ spc ++ "Rau." ++ "\n" ++
     "Testers" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Barry" ++ spc ++ "Mead." ++ "\n" ++
     "Porters" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Marcel" ++ spc ++ "Dan" ++ STD_SPACE_FIGURE ++ "(iOS," ++ STD_SPACE_FIGURE ++ "Android," ++
     spc ++ "Web)," ++ STD_SPACE_FIGURE ++ "paletochen" ++ STD_SPACE_FIGURE ++ "(Android)," ++ "\n" ++
     spc ++ STD_SPACE_4_PER_EM ++ "Pasquale" ++ spc ++ "Pigazzini" ++ spc ++ "(Android)." ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++
-    STD_SPACE_FIGURE ++ "(commits 12Oct2026)";
+    STD_SPACE_FIGURE ++ "(commits 12Dec2026)";
 
 // MODELTEXT: CALCMODEL == USER_R47 ? "R47" : "C47". The model comes from the
 // passed calcmodel build option -- the R47 simulator and the R47 firmware
@@ -4304,7 +4308,7 @@ fn _refreshRegisterLine(regist_in: calcRegister_t, restoreRegisterT: bool_t) voi
                 clearScreenExcludingStatusBar(203); // the region guards in _selectiveClearScreen leave part of the menu strip uncleared
                 _ = frontier_softmenus.showSoftmenu(-MNU_SHOW);
                 _ = showStringEnhanced(whoStr1, &standardFont, 1, @intCast(@as(i32, Y_POSITION_OF_REGISTER_T_LINE) + 30 - 33), vmNormal, 1, 1, NO_compress, NO_raise, DO_Show, NO_Bold, DO_LF);
-                _ = showStringEnhanced(whoStr2, &tinyFont, 1, @intCast(@as(i32, Y_POSITION_OF_REGISTER_X_LINE) + 50 - 78), vmNormal, 1, 1, NO_compress, NO_raise, DO_Show, NO_Bold, DO_LF);
+                _ = showStringEnhanced(whoStr2, &tinyFont, 1, @intCast(@as(i32, Y_POSITION_OF_REGISTER_X_LINE) + 50 - 82), vmNormal, 1, 1, NO_compress, NO_raise, DO_Show, NO_Bold, DO_LF);
                 screenUpdatingMode |= SCRUPD_MANUAL_MENU;
             }
             if (regist == REGISTER_T or regist == REGISTER_Z or regist == REGISTER_Y or regist == REGISTER_X) {
