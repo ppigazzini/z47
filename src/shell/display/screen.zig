@@ -590,6 +590,11 @@ const TI_LPFCT: u8 = 152; // X prefixed
 const TI_DPFCT: u8 = 153; // X prefixed
 const TI_DISPLAY_ROUNDING_MODE: u8 = 160; // X prefixed
 const TI_DISPLAY_ROUNDING_MODE_ONLY: u8 = 161; // X line blanked
+const TI_MRR: u8 = 175;
+const TI_HPR: u8 = 176;
+const TI_MG: u8 = 177;
+const TI_PMG: u8 = 178;
+const TI_AER: u8 = 179;
 // config.h's `#define abbreviation true`: the glyph group rather than the full name.
 const abbreviation: bool = true;
 const TI_ACC: u8 = 53;
@@ -4939,6 +4944,26 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
     } else if (temporaryInformation == TI_PERC) {
         if (regist == REGISTER_X) {
             prefixWidth_p.* = setPrefix(prefix, " % :", indent);
+        }
+    } else if (temporaryInformation == TI_MRR) {
+        if (regist == REGISTER_X) {
+            prefixWidth_p.* = setPrefix(prefix, "MRR%=CAGR=", indent);
+        }
+    } else if (temporaryInformation == TI_HPR) {
+        if (regist == REGISTER_X) {
+            prefixWidth_p.* = setPrefix(prefix, "HPR%=CUM%=", indent);
+        }
+    } else if (temporaryInformation == TI_MG) {
+        if (regist == REGISTER_X) {
+            prefixWidth_p.* = setPrefix(prefix, "%MG=%MARGIN=", indent);
+        }
+    } else if (temporaryInformation == TI_PMG) {
+        if (regist == REGISTER_X) {
+            prefixWidth_p.* = setPrefix(prefix, "%+MG=SELLP=", indent);
+        }
+    } else if (temporaryInformation == TI_AER) {
+        if (regist == REGISTER_X) {
+            prefixWidth_p.* = setPrefix(prefix, "%AER=Annual%=", indent);
         }
     } else if (temporaryInformation == TI_PERCD) {
         if (regist == REGISTER_X) {

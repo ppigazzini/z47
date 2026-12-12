@@ -25,6 +25,10 @@ const USER_DM42: u16 = 45;
 const USER_XFN_C47: u16 = 67;
 const USER_XFN_R47: u16 = 69;
 
+const ITM_SHIFTf: i16 = 1731;
+const ITM_SHIFTg: i16 = 1732;
+const KEY_fg: i16 = 1893;
+
 const ITM_RIBBON_CPX: u16 = 2506;
 const ITM_RIBBON_FIN: u16 = 2507;
 const ITM_RIBBON_SAV: u16 = 2508;
@@ -95,13 +99,23 @@ fn applyAReset(choice: u16) void {
     frontier_config.fnShowVersion(choice);
 }
 
+fn isShiftKey(key: *const abi.CalcKey) bool {
+    return key.primary == ITM_SHIFTf or key.primary == ITM_SHIFTg or key.primary == KEY_fg;
+}
+
 // Copies a keyset template into the user key profile, taking only the keys the
 // template changes from the standard layout in a function or a label. A key equal
 // to the standard at both is kept as the user profile has it, so a keyset load
 // overlays the set's custom keys and leaves every key outside the set unchanged.
+// An f, g or f/g shift key position stays as the standard layout sets it: a
+// keyset load neither overwrites a shift key nor lays a shift onto another
+// position.
 fn copyUserKeyset(keyset: *const [37]abi.CalcKey) void {
     const std_kbd = frontier_assign.kbdStd();
     for (keyset, std_kbd, 0..) |*key, *std_key, i| {
+        if (isShiftKey(std_key) or isShiftKey(key)) {
+            continue;
+        }
         if (!std.mem.eql(u8, std.mem.asBytes(key), std.mem.asBytes(std_key))) {
             kbd_usr[i] = key.*;
         }

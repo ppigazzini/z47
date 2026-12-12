@@ -6,7 +6,7 @@
     "constcast_sites": 1,
     "ptr_from_int_sites": 67,
     "inline_fn_sites": 24,
-    "callconv_c_sites": 3228,
+    "callconv_c_sites": 3232,
     "extern_fn_sites": 3792,
     "printf_family_files": 52,
     "anyopaque_files": 77,

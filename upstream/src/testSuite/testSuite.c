@@ -73,6 +73,7 @@ void covLoadRamFull(uint16_t which);
 void covLoadLocalsAfterRefusal(uint16_t which);
 void covConfigRounding(uint16_t which);
 void covEqCalc(uint16_t unusedButMandatoryParameter);
+void covEqCheck(uint16_t which);
 void covDerivEq(uint16_t order);
 void covSolveRoot(uint16_t which);
 void covCpxSolveRoot(uint16_t which);
@@ -344,6 +345,7 @@ const funcTest_t funcTestNoParam[] = {
   {"fnLoadLocalsCov",            covLoadLocalsAfterRefusal,   1 },
   {"fnConfigRoundingCov",        covConfigRounding,           1 },
   {"fnEqCalcCov",                covEqCalc,                   1 },
+  {"fnEqCheckCov",               covEqCheck,                  1 },
   {"fnExportLongLiteralCov",     covExportLongLiteral,        1 },
   {"fnVecToEqnRtCov",            covVecToEqnRoundTrip,        1 },
   {"fnDerivEqCov",               covDerivEq,                  1 },
@@ -655,6 +657,9 @@ const funcTest_t funcTestNoParam[] = {
   {"fnPi",                       fnPi                           },
   {"fnPercent",                  fnPercent                      },
   {"fnPercentMRR",               fnPercentMRR                   },
+  {"fnPercentHPR",               fnPercentHPR                   },
+  {"fnPercentAER",               fnPercentAER                   },
+  {"fnPercentMG",                fnPercentMG                    },
   {"fnPercentT",                 fnPercentT                     },
   {"fnPercentPlusMG",            fnPercentPlusMG                },
   {"fnPercentSigma",             fnPercentSigma                 },
@@ -1478,6 +1483,23 @@ void covEqCalc(uint16_t formulaIndex) {
   fnEqCalc(NOPARAM);
 }
 
+void covEqCheck(uint16_t which) {
+  // Check one of a table of formulas with parseEquation() in EQUATION_PARSER_CHECK mode, as the equation editor does on ENTER. No function runs and no variable
+  // is recalled: QQ is never defined, LN of the zero the check pushes for QQ is not computed, X is unchanged and lastErrorCode reports the syntax error.
+  //   0  LN(QQ)       a monadic function, valid
+  //   1  atan2(1:QQ)  a dyadic function, valid
+  //   2  QQ+          a trailing operator with no operand, ERROR_SYNTAX_ERROR_IN_EQUATION
+  static const char * const checkFormulae[] = {"LN(QQ)", "atan2(1:QQ)", "QQ+"};
+  if(which >= sizeof(checkFormulae) / sizeof(checkFormulae[0])) {
+    return;
+  }
+  if(numberOfFormulae == 0) {
+    fnEqNew(NOPARAM);
+  }
+  setEquation(currentFormula, checkFormulae[which]);
+  parseEquation(currentFormula, EQUATION_PARSER_CHECK, tmpString, tmpString + AIM_BUFFER_LENGTH);
+}
+
 void covVecToEqnRoundTrip(uint16_t unusedButMandatoryParameter) {
   // Full loop for V->EQ: the coefficient vector in X becomes polynomial text (fnVecToEqn), the text is posted into the formula store by the true programmed
   // X.SWAP branch (an editor buffer only exists interactively, so programRunStop is forced to PGM_RUNNING around the call), and fnEqCalc evaluates the stored
@@ -1535,7 +1557,8 @@ void covSolveRoot(uint16_t which) {
     "X^3",
     "X^3-4" STD_CROSS "X",
     "X^2",
-    "LN(X^2)-1"
+    "LN(X^2)-1",
+    "X+"
   };
   if(which >= sizeof(formulae) / sizeof(formulae[0])) {
     return;
@@ -1558,7 +1581,8 @@ void covCpxSolveRoot(uint16_t which) {
   //   3  X^2+1  roots +/-i
   //   4  X^4+4  roots +/-1+/-i, the only roots with a non-zero real part
   //   5  5      no root, ERROR_NO_ROOT_FOUND
-  static const char * const cpxFormulae[] = {"X^2+4", "X^2-4", "X^3-1", "X^2+1", "X^4+4", "5"};
+  //   6  X+     a trailing operator with no operand, ERROR_SYNTAX_ERROR_IN_EQUATION
+  static const char * const cpxFormulae[] = {"X^2+4", "X^2-4", "X^3-1", "X^2+1", "X^4+4", "5", "X+"};
   if(which >= sizeof(cpxFormulae) / sizeof(cpxFormulae[0])) {
     return;
   }

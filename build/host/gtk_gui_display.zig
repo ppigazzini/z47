@@ -48,6 +48,8 @@ extern var kbd_usr: [37]calcKey_t;
 extern fn getSystemFlag(sf: i32) bool;
 extern fn gtk_widget_show(widget: ?*anyopaque) void;
 extern fn gtk_widget_hide(widget: ?*anyopaque) void;
+extern fn gtk_label_get_text(label: ?*anyopaque) [*c]const u8;
+extern fn g_utf8_strlen(p: [*c]const u8, max: isize) c_long;
 
 // kbd_std macro (c47.h): model-dependent standard keyboard layout.
 const kbdStd = shortcut.currentStdKeyboard;
@@ -158,9 +160,19 @@ pub fn arrowKeyHoldTrack(w: ?*anyopaque, e: *const GdkEventButton, data: ?*anyop
     return 0;
 }
 
+// gtkGui.c topRowPairGap: the gap between a top-row f and g caption, 1 px in
+// USER mode when either name is longer than 3 glyphs, else GAP.
+fn topRowPairGap(fLbl: ?*anyopaque, gLbl: ?*anyopaque) i32 {
+    if (getSystemFlag(FLAG_USER) and (g_utf8_strlen(gtk_label_get_text(fLbl), -1) > 3 or g_utf8_strlen(gtk_label_get_text(gLbl), -1) > 3)) {
+        return 1;
+    }
+    return GAP;
+}
+
 pub fn moveLabels() void {
     var xPos: i32 = undefined;
     var yPos: i32 = undefined;
+    var gap: i32 = GAP;
     var lblF: GtkRequisition = undefined;
     var lblG: GtkRequisition = undefined;
     if (calcLandscape) {
@@ -173,8 +185,9 @@ pub fn moveLabels() void {
     yPos += 5;
     gtk_widget_get_preferred_size(widgets.lbl21F, null, &lblF);
     gtk_widget_get_preferred_size(widgets.lbl21G, null, &lblG);
-    gtk_fixed_move(widgets.grid, widgets.lbl21F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
-    gtk_fixed_move(widgets.grid, widgets.lbl21G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gap = topRowPairGap(widgets.lbl21F, widgets.lbl21G);
+    gtk_fixed_move(widgets.grid, widgets.lbl21F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gtk_fixed_move(widgets.grid, widgets.lbl21G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl21Gr, null, &lblG);
     gtk_fixed_move(widgets.grid, widgets.lbl21Gr, xPos + @divTrunc(KEY_WIDTH_1 * 2, 3), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl21Fa, null, &lblF);
@@ -182,8 +195,9 @@ pub fn moveLabels() void {
     xPos += DELTA_KEYS_X;
     gtk_widget_get_preferred_size(widgets.lbl22F, null, &lblF);
     gtk_widget_get_preferred_size(widgets.lbl22G, null, &lblG);
-    gtk_fixed_move(widgets.grid, widgets.lbl22F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
-    gtk_fixed_move(widgets.grid, widgets.lbl22G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gap = topRowPairGap(widgets.lbl22F, widgets.lbl22G);
+    gtk_fixed_move(widgets.grid, widgets.lbl22F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gtk_fixed_move(widgets.grid, widgets.lbl22G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl22Gr, null, &lblG);
     gtk_fixed_move(widgets.grid, widgets.lbl22Gr, xPos + @divTrunc(KEY_WIDTH_1 * 2, 3), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl22Fa, null, &lblF);
@@ -191,8 +205,9 @@ pub fn moveLabels() void {
     xPos += DELTA_KEYS_X;
     gtk_widget_get_preferred_size(widgets.lbl23F, null, &lblF);
     gtk_widget_get_preferred_size(widgets.lbl23G, null, &lblG);
-    gtk_fixed_move(widgets.grid, widgets.lbl23F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
-    gtk_fixed_move(widgets.grid, widgets.lbl23G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gap = topRowPairGap(widgets.lbl23F, widgets.lbl23G);
+    gtk_fixed_move(widgets.grid, widgets.lbl23F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gtk_fixed_move(widgets.grid, widgets.lbl23G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl23Gr, null, &lblG);
     gtk_fixed_move(widgets.grid, widgets.lbl23Gr, xPos + @divTrunc(KEY_WIDTH_1 * 2, 3), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl23Fa, null, &lblF);
@@ -200,8 +215,9 @@ pub fn moveLabels() void {
     xPos += DELTA_KEYS_X;
     gtk_widget_get_preferred_size(widgets.lbl24F, null, &lblF);
     gtk_widget_get_preferred_size(widgets.lbl24G, null, &lblG);
-    gtk_fixed_move(widgets.grid, widgets.lbl24F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
-    gtk_fixed_move(widgets.grid, widgets.lbl24G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gap = topRowPairGap(widgets.lbl24F, widgets.lbl24G);
+    gtk_fixed_move(widgets.grid, widgets.lbl24F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gtk_fixed_move(widgets.grid, widgets.lbl24G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl24Gr, null, &lblG);
     gtk_fixed_move(widgets.grid, widgets.lbl24Gr, xPos + @divTrunc(KEY_WIDTH_1 * 2, 3), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl24Fa, null, &lblF);
@@ -209,8 +225,9 @@ pub fn moveLabels() void {
     xPos += DELTA_KEYS_X;
     gtk_widget_get_preferred_size(widgets.lbl25F, null, &lblF);
     gtk_widget_get_preferred_size(widgets.lbl25G, null, &lblG);
-    gtk_fixed_move(widgets.grid, widgets.lbl25F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
-    gtk_fixed_move(widgets.grid, widgets.lbl25G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gap = topRowPairGap(widgets.lbl25F, widgets.lbl25G);
+    gtk_fixed_move(widgets.grid, widgets.lbl25F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gtk_fixed_move(widgets.grid, widgets.lbl25G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl25Gr, null, &lblG);
     gtk_fixed_move(widgets.grid, widgets.lbl25Gr, xPos + @divTrunc(KEY_WIDTH_1 * 2, 3), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl25Fa, null, &lblF);
@@ -218,8 +235,9 @@ pub fn moveLabels() void {
     xPos += DELTA_KEYS_X;
     gtk_widget_get_preferred_size(widgets.lbl26F, null, &lblF);
     gtk_widget_get_preferred_size(widgets.lbl26G, null, &lblG);
-    gtk_fixed_move(widgets.grid, widgets.lbl26F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
-    gtk_fixed_move(widgets.grid, widgets.lbl26G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + GAP - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gap = topRowPairGap(widgets.lbl26F, widgets.lbl26G);
+    gtk_fixed_move(widgets.grid, widgets.lbl26F, @divTrunc((2 * xPos + KEY_WIDTH_1 - lblF.width - gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
+    gtk_fixed_move(widgets.grid, widgets.lbl26G, @divTrunc((2 * xPos + KEY_WIDTH_1 + lblF.width + gap - lblG.width + 2), 2), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl26Gr, null, &lblG);
     gtk_fixed_move(widgets.grid, widgets.lbl26Gr, xPos + @divTrunc(KEY_WIDTH_1 * 2, 3), yPos - Y_OFFSET_Aim);
     gtk_widget_get_preferred_size(widgets.lbl26Fa, null, &lblF);

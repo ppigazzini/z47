@@ -12,6 +12,7 @@
 // old_hw DM42.
 
 const dr = @import("distribution_runtime.zig");
+const geometric = @import("geometric.zig");
 pub const real_t = dr.real_t;
 pub const realContext_t = dr.realContext_t;
 
@@ -599,7 +600,8 @@ fn hyperSymmetricCentre(x: *const real_t, k0: *const real_t, n: *const real_t, n
     return true;
 }
 
-// The median of a symmetric distribution is the mean rounded up.
+// The median of a symmetric distribution: the mean, or at a half-integral mean
+// its floor, whose lower probability is exactly one half.
 fn hyperSymmetricMedian(k0: *const real_t, n: *const real_t, n0: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) bool {
     var mean: real_t = undefined;
     var twice: real_t = undefined;
@@ -613,7 +615,7 @@ fn hyperSymmetricMedian(k0: *const real_t, n: *const real_t, n0: *const real_t, 
     }
     dr.realMultiply(k0, n, &mean, &dr.ctxtReal75);
     dr.realDivide(&mean, n0, &mean, &dr.ctxtReal75);
-    dr.toIntegralValue(&mean, res, dr.DEC_ROUND_CEILING, real_context);
+    dr.toIntegralValue(&mean, res, dr.DEC_ROUND_FLOOR, real_context);
     return true;
 }
 
@@ -805,7 +807,6 @@ pub fn cdfHypergeometric2(x: *const real_t, k0: *const real_t, n: *const real_t,
 }
 
 pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n0: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) callconv(.c) void {
-    var cdf: real_t = undefined;
     var high: real_t = undefined;
     var low: real_t = undefined;
     var lower: real_t = undefined;
@@ -832,8 +833,7 @@ pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n
     if (dr.realEqual(x, dr.const1on2()) and hyperSymmetricMedian(k0, n, n0, res, real_context)) {
         return;
     }
-    cdfHypergeometric2(&lower, k0, n, n0, &cdf, &dr.ctxtReal75);
-    if (dr.realCompareGreaterEqual(&cdf, x)) {
+    if (!geometric.qfDiscreteBelow(dr.QF_DISCRETE_CDF_HYPERGEOMETRIC, &lower, x, k0, n, n0)) { // the CDF is rounded to 43 digits, so an exact tie meets x
         dr.realCopy(&lower, res);
         return;
     }
@@ -849,8 +849,7 @@ pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n
     dr.realCopy(&lower, &low);
     var iteration: i32 = 0;
     while (iteration < 64) : (iteration += 1) {
-        cdfHypergeometric2(&high, k0, n, n0, &cdf, &dr.ctxtReal75);
-        if (dr.realCompareGreaterEqual(&cdf, x)) {
+        if (!geometric.qfDiscreteBelow(dr.QF_DISCRETE_CDF_HYPERGEOMETRIC, &high, x, k0, n, n0)) {
             break;
         }
         dr.realSubtract(&high, &low, &step, &dr.ctxtReal39);
@@ -881,8 +880,7 @@ pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n
         dr.realAdd(&low, &high, &midpoint, &dr.ctxtReal39);
         dr.realMultiply(&midpoint, dr.const1on2(), &midpoint, &dr.ctxtReal39);
         dr.toIntegralValue(&midpoint, &midpoint, dr.DEC_ROUND_FLOOR, &dr.ctxtReal39);
-        cdfHypergeometric2(&midpoint, k0, n, n0, &cdf, &dr.ctxtReal75);
-        if (dr.realCompareGreaterEqual(&cdf, x)) {
+        if (!geometric.qfDiscreteBelow(dr.QF_DISCRETE_CDF_HYPERGEOMETRIC, &midpoint, x, k0, n, n0)) {
             dr.realCopy(&midpoint, &high);
         } else {
             dr.realCopy(&midpoint, &low);

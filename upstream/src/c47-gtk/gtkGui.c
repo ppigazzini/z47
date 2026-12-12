@@ -2606,8 +2606,16 @@ returnKeyPressedFalse:
 
 
 
+    // Top-row f/g caption pair gap: 1 px in USER mode when either name is 3 glyphs or longer, else GAP.
+    int topRowPairGap(GtkWidget *fLbl, GtkWidget *gLbl) {
+      if(getSystemFlag(FLAG_USER) && (g_utf8_strlen(gtk_label_get_text(GTK_LABEL(fLbl)), -1) > 3 || g_utf8_strlen(gtk_label_get_text(GTK_LABEL(gLbl)), -1) > 3)) {
+        return 1;
+      }
+      return GAP;
+    }
+
     void moveLabels(void) {
-      int            xPos, yPos;
+      int            xPos, yPos, gap = GAP;
       GtkRequisition lblF, lblG;
 
       if(calcLandscape) {
@@ -2625,8 +2633,9 @@ returnKeyPressedFalse:
 
       gtk_widget_get_preferred_size(  lbl21F, NULL, &lblF);
       gtk_widget_get_preferred_size(  lbl21G, NULL, &lblG);
-      gtk_fixed_move(GTK_FIXED(grid), lbl21F, (2*xPos+KEY_WIDTH_1-lblF.width-GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
-      gtk_fixed_move(GTK_FIXED(grid), lbl21G, (2*xPos+KEY_WIDTH_1+lblF.width+GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gap = topRowPairGap(lbl21F, lbl21G);
+      gtk_fixed_move(GTK_FIXED(grid), lbl21F, (2*xPos+KEY_WIDTH_1-lblF.width-gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gtk_fixed_move(GTK_FIXED(grid), lbl21G, (2*xPos+KEY_WIDTH_1+lblF.width+gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl21Gr, NULL, &lblG);
       gtk_fixed_move(GTK_FIXED(grid), lbl21Gr, xPos+KEY_WIDTH_1*2/3,                              yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl21Fa, NULL, &lblF);                                                                        //vv dr - new AIM
@@ -2635,8 +2644,9 @@ returnKeyPressedFalse:
       xPos += DELTA_KEYS_X;
       gtk_widget_get_preferred_size(  lbl22F, NULL, &lblF);
       gtk_widget_get_preferred_size(  lbl22G, NULL, &lblG);
-      gtk_fixed_move(GTK_FIXED(grid), lbl22F, (2*xPos+KEY_WIDTH_1-lblF.width-GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
-      gtk_fixed_move(GTK_FIXED(grid), lbl22G, (2*xPos+KEY_WIDTH_1+lblF.width+GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gap = topRowPairGap(lbl22F, lbl22G);
+      gtk_fixed_move(GTK_FIXED(grid), lbl22F, (2*xPos+KEY_WIDTH_1-lblF.width-gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gtk_fixed_move(GTK_FIXED(grid), lbl22G, (2*xPos+KEY_WIDTH_1+lblF.width+gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl22Gr, NULL, &lblG);
       gtk_fixed_move(GTK_FIXED(grid), lbl22Gr, xPos+KEY_WIDTH_1*2/3,                              yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl22Fa, NULL, &lblF);                                                                        //vv dr - new AIM
@@ -2645,8 +2655,9 @@ returnKeyPressedFalse:
       xPos += DELTA_KEYS_X;
       gtk_widget_get_preferred_size(  lbl23F, NULL, &lblF);
       gtk_widget_get_preferred_size(  lbl23G, NULL, &lblG);
-      gtk_fixed_move(GTK_FIXED(grid), lbl23F, (2*xPos+KEY_WIDTH_1-lblF.width-GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
-      gtk_fixed_move(GTK_FIXED(grid), lbl23G, (2*xPos+KEY_WIDTH_1+lblF.width+GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gap = topRowPairGap(lbl23F, lbl23G);
+      gtk_fixed_move(GTK_FIXED(grid), lbl23F, (2*xPos+KEY_WIDTH_1-lblF.width-gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gtk_fixed_move(GTK_FIXED(grid), lbl23G, (2*xPos+KEY_WIDTH_1+lblF.width+gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl23Gr, NULL, &lblG);
       gtk_fixed_move(GTK_FIXED(grid), lbl23Gr, xPos+KEY_WIDTH_1*2/3,                              yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl23Fa, NULL, &lblF);                                                                        //vv dr - new AIM
@@ -2655,8 +2666,9 @@ returnKeyPressedFalse:
       xPos += DELTA_KEYS_X;
       gtk_widget_get_preferred_size(  lbl24F, NULL, &lblF);
       gtk_widget_get_preferred_size(  lbl24G, NULL, &lblG);
-      gtk_fixed_move(GTK_FIXED(grid), lbl24F, (2*xPos+KEY_WIDTH_1-lblF.width-GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
-      gtk_fixed_move(GTK_FIXED(grid), lbl24G, (2*xPos+KEY_WIDTH_1+lblF.width+GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gap = topRowPairGap(lbl24F, lbl24G);
+      gtk_fixed_move(GTK_FIXED(grid), lbl24F, (2*xPos+KEY_WIDTH_1-lblF.width-gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gtk_fixed_move(GTK_FIXED(grid), lbl24G, (2*xPos+KEY_WIDTH_1+lblF.width+gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl24Gr, NULL, &lblG);
       gtk_fixed_move(GTK_FIXED(grid), lbl24Gr, xPos+KEY_WIDTH_1*2/3,                              yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl24Fa, NULL, &lblF);                                                                        //vv dr - new AIM
@@ -2665,8 +2677,9 @@ returnKeyPressedFalse:
       xPos += DELTA_KEYS_X;
       gtk_widget_get_preferred_size(  lbl25F, NULL, &lblF);
       gtk_widget_get_preferred_size(  lbl25G, NULL, &lblG);
-      gtk_fixed_move(GTK_FIXED(grid), lbl25F, (2*xPos+KEY_WIDTH_1-lblF.width-GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
-      gtk_fixed_move(GTK_FIXED(grid), lbl25G, (2*xPos+KEY_WIDTH_1+lblF.width+GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gap = topRowPairGap(lbl25F, lbl25G);
+      gtk_fixed_move(GTK_FIXED(grid), lbl25F, (2*xPos+KEY_WIDTH_1-lblF.width-gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gtk_fixed_move(GTK_FIXED(grid), lbl25G, (2*xPos+KEY_WIDTH_1+lblF.width+gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl25Gr, NULL, &lblG);
       gtk_fixed_move(GTK_FIXED(grid), lbl25Gr, xPos+KEY_WIDTH_1*2/3,                              yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl25Fa, NULL, &lblF);                                                                        //vv dr - new AIM
@@ -2675,8 +2688,9 @@ returnKeyPressedFalse:
       xPos += DELTA_KEYS_X;
       gtk_widget_get_preferred_size(  lbl26F, NULL, &lblF);
       gtk_widget_get_preferred_size(  lbl26G, NULL, &lblG);
-      gtk_fixed_move(GTK_FIXED(grid), lbl26F, (2*xPos+KEY_WIDTH_1-lblF.width-GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
-      gtk_fixed_move(GTK_FIXED(grid), lbl26G, (2*xPos+KEY_WIDTH_1+lblF.width+GAP-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gap = topRowPairGap(lbl26F, lbl26G);
+      gtk_fixed_move(GTK_FIXED(grid), lbl26F, (2*xPos+KEY_WIDTH_1-lblF.width-gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
+      gtk_fixed_move(GTK_FIXED(grid), lbl26G, (2*xPos+KEY_WIDTH_1+lblF.width+gap-lblG.width+2)/2, yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl26Gr, NULL, &lblG);
       gtk_fixed_move(GTK_FIXED(grid), lbl26Gr, xPos+KEY_WIDTH_1*2/3,                              yPos - Y_OFFSET_Aim);
       gtk_widget_get_preferred_size(  lbl26Fa, NULL, &lblF);                                                                        //vv dr - new AIM

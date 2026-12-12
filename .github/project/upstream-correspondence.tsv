@@ -33,7 +33,7 @@ distributions/cauchy	frontier	port	symbol
 distributions/chi2	frontier	port	symbol
 distributions/exponential	frontier	port	symbol
 distributions/f	frontier;shell/distributions/f	port	symbol
-distributions/geometric	frontier	port	symbol
+distributions/geometric	frontier;shell/distributions/geometric	port	symbol
 distributions/gev	frontier	port	symbol
 distributions/hyper	frontier	port	symbol
 distributions/logistic	frontier	port	symbol
@@ -150,6 +150,9 @@ mathematics/ortho_polynom	core/numeric/special/ortho_polynom	port	symbol
 mathematics/parallel	core/numeric/transform/transform_parallel_command	port	symbol
 mathematics/pcg_basic	core/numeric/random/random_primitives	port	symbol
 mathematics/percent	core/numeric/arithmetic/percent_base	port	symbol
+mathematics/percentAER	core/numeric/arithmetic/percent_extended	port	symbol
+mathematics/percentHPR	core/numeric/arithmetic/percent_extended	port	symbol
+mathematics/percentMG	core/numeric/arithmetic/percent_extended	port	symbol
 mathematics/percentMRR	core/numeric/arithmetic/percent_extended	port	symbol
 mathematics/percentPlusMG	core/numeric/arithmetic/percent_extended	port	symbol
 mathematics/percentSigma	core/numeric/arithmetic/percentSigma	port	symbol
@@ -239,7 +242,6 @@ distributions/binomial	shell/distributions/binomial	port	comment
 distributions/cauchy	shell/distributions/cauchy	port	comment
 distributions/chi2	shell/distributions/chi2	port	comment
 distributions/exponential	shell/distributions/exponential	port	comment
-distributions/geometric	shell/distributions/geometric	port	comment
 distributions/gev	shell/distributions/gev	port	comment
 distributions/hyper	shell/distributions/hyper	port	comment
 distributions/logistic	shell/distributions/logistic	port	comment

@@ -116,6 +116,14 @@ Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0.2" RX=Real:"6.525939415474445509822
 In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RM=Real:"1E40" RN=Real:"1" RX=Real:"0.000727869510808"
 Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0.000727869510808" RX=Real:"1.000000000236345619781063016420143E-300"
 
+; A lower tail whose fraction is evaluated within 1E-12 of y = 1, where p51 settles on a value wrong from the 26th digit.
+In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RM=Real:"1E25" RN=Real:"4" RX=Real:"0.3"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0.3" RX=Real:"0.009756859143605197145546422373131502"
+
+; An upper tail whose fraction is evaluated within 1E-12 of z = 1, where p51 settles on a value wrong from the 24th digit.
+In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RM=Real:"1000" RN=Real:"1E30" RX=Real:"1.1"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"1.1" RX=Real:"0.9853855918737048059548470006464820"
+
 In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RM=Real:"1" RN=Real:"1" RX=Real:"0"
 Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0" RX=Real:"0"
 

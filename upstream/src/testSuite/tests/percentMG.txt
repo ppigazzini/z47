@@ -1,0 +1,69 @@
+;*************************************************************
+;*************************************************************
+;**                                                         **
+;**                        %MG                              **
+;**                                                         **
+;*************************************************************
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+Func: fnPercentMG
+
+;=======================================
+; %MG(Real, Real) --> Real, price in X and cost in Y
+;=======================================
+In:  FL_ASLIFT=1 RY=Real:"100.0" RX=Real:"125.0"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"125.0" RY=Real:"100.0" RX=Real:"20"
+
+In:  FL_ASLIFT=1 RY=Real:"123.456" RX=Real:"456.123"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"456.123" RY=Real:"123.456" RX=Real:"72.93361659026183726757913983728073"
+
+In:  FL_ASLIFT=1 RY=Real:"50.0" RX=Real:"200.0"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"200.0" RY=Real:"50.0" RX=Real:"75"
+
+;=======================================
+; A cost above the price is a negative margin
+;=======================================
+In:  FL_ASLIFT=1 RY=Real:"125.0" RX=Real:"100.0"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"100.0" RY=Real:"125.0" RX=Real:"-25"
+
+;=======================================
+; An equal price and cost is a zero margin
+;=======================================
+In:  FL_ASLIFT=1 RY=Real:"80.0" RX=Real:"80.0"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"80.0" RY=Real:"80.0" RX=Real:"0"
+
+;=======================================
+; %MG type permutations --> Real
+;=======================================
+In:  FL_ASLIFT=1 RY=LonI:"100" RX=LonI:"125"
+Out: EC=0 FL_ASLIFT=1 RL=LonI:"125" RY=LonI:"100" RX=Real:"20"
+
+In:  FL_ASLIFT=1 RY=LonI:"100" RX=Real:"125.0"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"125.0" RY=LonI:"100" RX=Real:"20"
+
+In:  FL_ASLIFT=1 RY=Real:"100.0" RX=LonI:"125"
+Out: EC=0 FL_ASLIFT=1 RL=LonI:"125" RY=Real:"100.0" RX=Real:"20"
+
+In:  FL_ASLIFT=1 RY=ShoI:"100#10" RX=LonI:"125"
+Out: EC=0 FL_ASLIFT=1 RL=LonI:"125" RY=ShoI:"100#10" RX=Real:"20"
+
+;=======================================
+; Error case: ERROR_INVALID_DATA_INPUT_FOR_OP
+;=======================================
+In:  FL_ASLIFT=1 RY=Real:"100.0" RX=Stri:"ABC"
+Out: EC=24 FL_ASLIFT=1 RY=Real:"100.0" RX=Stri:"ABC"
+
+In:  FL_ASLIFT=1 RY=Stri:"ABC" RX=Real:"125.0"
+Out: EC=24 FL_ASLIFT=1 RY=Stri:"ABC" RX=Real:"125.0"
+
+;=======================================
+; Error case: ERROR_ARG_EXCEEDS_FUNCTION_DOMAIN, a zero price
+;=======================================
+In:  FL_ASLIFT=1 FL_SPCRES=0 RY=Real:"50.0" RX=Real:"0.0"
+Out: EC=1 FL_ASLIFT=1 FL_SPCRES=0 RY=Real:"50.0" RX=Real:"0.0"
+
+In:  FL_ASLIFT=1 FL_SPCRES=1 RY=Real:"50.0" RX=Real:"0.0"
+Out: EC=0 FL_ASLIFT=1 FL_SPCRES=1 RL=Real:"0.0" RY=Real:"50.0" RX=Real:"-inf"
+
+In:  FL_ASLIFT=1 FL_SPCRES=1 RY=Real:"0.0" RX=Real:"0.0"
+Out: EC=0 FL_ASLIFT=1 FL_SPCRES=1 RL=Real:"0.0" RY=Real:"0.0" RX=Real:"NaN"

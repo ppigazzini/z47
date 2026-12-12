@@ -79,6 +79,7 @@ const ERROR_NO_ROOT_FOUND: u8 = 20;
 const ERROR_LARGE_DELTA_AND_OPPOSITE_SIGN: u8 = 41;
 const ERROR_SOLVER_REACHED_LOCAL_EXTREMUM: u8 = 42;
 const ERROR_INITIAL_GUESS_OUT_OF_DOMAIN: u8 = 43;
+const ERROR_SYNTAX_ERROR_IN_EQUATION: u8 = 45;
 const ERROR_FUNCTION_VALUES_LOOK_CONSTANT: u8 = 44;
 const ERROR_NO_PROGRAM_SPECIFIED: u8 = 54;
 const ERROR_SOLVER_ABORT: u8 = 60;
@@ -469,6 +470,7 @@ pub export fn fnSolve(labelOrVariable: u16) linksection(runtime.code_section) ca
             screenUpdatingMode &= ~SCRUPD_MANUAL_MENU;
             refreshScreen(0);
             resultCode = solver(@bitCast(labelOrVariable), &y, &x, &z, &y, &x);
+            const evaluationErrorCode = lastErrorCode; // a syntax error in the formula fails the first evaluation and is reported as itself
 
             fnUndo(0);
             liftStack();
@@ -501,7 +503,7 @@ pub export fn fnSolve(labelOrVariable: u16) linksection(runtime.code_section) ca
                 },
                 SOLVER_RESULT_BAD_GUESS => {
                     temporaryInformation = TI_SOLVER_FAILED;
-                    displayCalcErrorMessage(ERROR_INITIAL_GUESS_OUT_OF_DOMAIN, ERR_REGISTER_LINE);
+                    displayCalcErrorMessage(if (evaluationErrorCode == ERROR_SYNTAX_ERROR_IN_EQUATION) ERROR_SYNTAX_ERROR_IN_EQUATION else ERROR_INITIAL_GUESS_OUT_OF_DOMAIN, ERR_REGISTER_LINE);
                 },
                 SOLVER_RESULT_CONSTANT => {
                     temporaryInformation = TI_SOLVER_FAILED;

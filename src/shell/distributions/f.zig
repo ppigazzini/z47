@@ -67,26 +67,30 @@ fn fParametersAreValid(d1: *const real_t, d2: *const real_t) linksection(dr.code
     return !dr.realIsSpecial(d1) and !dr.realIsSpecial(d2) and dr.realGreaterThan(d1, dr.const0()) and dr.realGreaterThan(d2, dr.const0());
 }
 
+// Whether u and v are both at least leading times 1E5.
+fn fBothAtLeastE5(u: *const real_t, v: *const real_t, leading: i32) linksection(dr.code_section) bool {
+    var threshold: real_t = undefined;
+
+    dr.int32ToReal(leading, &threshold);
+    threshold.exponent = 5;
+    return dr.realCompareGreaterEqual(u, &threshold) and dr.realCompareGreaterEqual(v, &threshold);
+}
+
 // A probability y and its complement z from the logit ln(y / z), each formed
-// from the side that does not cancel.
+// from the side that does not cancel: the larger is 1 / (1 + e^-|logit|).
 fn fLogitToBetaPair(logit: *const real_t, y: *real_t, z: *real_t, real_context: *realContext_t) linksection(dr.code_section) void {
     var exponential: real_t = undefined;
     var denominator: real_t = undefined;
     var value: real_t = undefined;
+    const larger = if (dr.realIsNegative(logit)) z else y;
+    const smaller = if (dr.realIsNegative(logit)) y else z;
 
-    dr.realCopy(logit, &value);
-    if (dr.realIsNegative(&value)) {
-        dr.realExponential(&value, &exponential, real_context);
-        dr.realAdd(dr.const1(), &exponential, &denominator, real_context);
-        dr.realDivide(dr.const1(), &denominator, z, real_context);
-        dr.realMultiply(&exponential, z, y, real_context);
-    } else {
-        dr.realChangeSign(&value);
-        dr.realExponential(&value, &exponential, real_context);
-        dr.realAdd(dr.const1(), &exponential, &denominator, real_context);
-        dr.realDivide(dr.const1(), &denominator, y, real_context);
-        dr.realMultiply(&exponential, y, z, real_context);
-    }
+    dr.realCopyAbs(logit, &value);
+    dr.realSetNegativeSign(&value);
+    dr.realExponential(&value, &exponential, real_context);
+    dr.realAdd(dr.const1(), &exponential, &denominator, real_context);
+    dr.realDivide(dr.const1(), &denominator, larger, real_context);
+    dr.realMultiply(&exponential, larger, smaller, real_context);
 }
 
 // ln(y^a z^b / B(a, b)): directly through ln B below shapes of 1E5, else by the
@@ -180,7 +184,7 @@ fn fLogBetaPrefix(a: *const real_t, b: *const real_t, y: *const real_t, z: *cons
 
 // The beta density in logit space at `scale` mode widths from the mode, relative
 // to the density at the mode.
-fn fLargeBetaDensity(scaled_value: *const real_t, scale: *const real_t, a: *const real_t, b: *const real_t, mode_prefix: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) void {
+fn fLargeBetaDensity(scaled_value: *const real_t, scale: *const real_t, a: *const real_t, b: *const real_t, mode_logit: *const real_t, mode_prefix: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) void {
     var value: real_t = undefined;
     var logit: real_t = undefined;
     var y: real_t = undefined;
@@ -200,10 +204,7 @@ fn fLargeBetaDensity(scaled_value: *const real_t, scale: *const real_t, a: *cons
     var small: real_t = undefined;
 
     dr.realMultiply(scaled_value, scale, &value, real_context);
-    dr.WP34S_Ln(a, &logit, real_context);
-    dr.realAdd(&value, &logit, &logit, real_context);
-    dr.WP34S_Ln(b, &value, real_context);
-    dr.realSubtract(&logit, &value, &logit, real_context);
+    dr.realAdd(&value, mode_logit, &logit, real_context);
     fLogitToBetaPair(&logit, &y, &z, real_context);
     dr.realAdd(a, b, &total, real_context);
     dr.realDivide(a, &total, &ratio_a, real_context);
@@ -278,7 +279,6 @@ fn fLargeBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, logit: *
     var node: real_t = undefined;
     var jacobian: real_t = undefined;
     var density: real_t = undefined;
-    var term: real_t = undefined;
     var sum: real_t = undefined;
     var bound: real_t = undefined;
 
@@ -319,8 +319,8 @@ fn fLargeBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, logit: *
     dr.int32ToReal(32, &value);
     dr.realDivide(dr.const1(), &value, &h, real_context);
     dr.setZero(&sum);
-    var k: i32 = -192;
-    while (k <= 192) : (k += 1) {
+    var k: i32 = 0;
+    while (k <= 192) : (k += 1) { // the nodes at -k and k share their weight and the magnitude of their tanh
         dr.int32ToReal(k, &u);
         dr.realMultiply(&u, &h, &u, real_context);
         dr.WP34S_SinhCosh(&u, &sinh_u, &cosh_u, real_context);
@@ -335,9 +335,14 @@ fn fLargeBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, logit: *
         dr.realMultiply(&half_width, dr.const75PiOn2(), &jacobian, real_context);
         dr.realMultiply(&jacobian, &cosh_u, &jacobian, real_context);
         dr.realDivide(&jacobian, &value, &jacobian, real_context);
-        fLargeBetaDensity(&node, &scale, a, b, &mode_prefix, &density, real_context);
-        dr.realMultiply(&density, &jacobian, &term, real_context);
-        dr.realAdd(&sum, &term, &sum, real_context);
+        fLargeBetaDensity(&node, &scale, a, b, &mode_logit, &mode_prefix, &density, real_context);
+        dr.realFMA(&density, &jacobian, &sum, &sum, real_context);
+        if (k > 0) {
+            dr.realChangeSign(&tanh_argument);
+            dr.realFMA(&half_width, &tanh_argument, &midpoint, &node, real_context);
+            fLargeBetaDensity(&node, &scale, a, b, &mode_logit, &mode_prefix, &density, real_context);
+            dr.realFMA(&density, &jacobian, &sum, &sum, real_context);
+        }
     }
     dr.realMultiply(&sum, &h, &sum, real_context);
     if (calculate_lower) {
@@ -353,7 +358,6 @@ fn fLargeBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, logit: *
 // their logit; false when neither continued fraction converges.
 fn fBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, z: *const real_t, logit: *const real_t, lower: *real_t, upper: *real_t, real_context: *realContext_t) linksection(dr.code_section) bool {
     var fraction: real_t = undefined;
-    var large_threshold: real_t = undefined;
     var log_prefix: real_t = undefined;
     var threshold: real_t = undefined;
     var value: real_t = undefined;
@@ -376,9 +380,7 @@ fn fBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, z: *const rea
         dr.realCopy(dr.const1on2(), upper);
         return true;
     }
-    dr.setOne(&large_threshold);
-    large_threshold.exponent = 5;
-    if (dr.realCompareGreaterEqual(a, &large_threshold) and dr.realCompareGreaterEqual(b, &large_threshold)) {
+    if (fBothAtLeastE5(a, b, 1)) {
         fLargeBetaPair(a, b, y, logit, lower, upper, real_context);
         return true;
     }
@@ -389,29 +391,24 @@ fn fBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, z: *const rea
     dr.realAdd(&term, dr.const2(), &term, real_context);
     dr.realAdd(a, dr.const1(), &threshold, real_context);
     dr.realDivide(&threshold, &term, &threshold, real_context);
-    if (dr.realLessThan(y, &threshold)) { // next to 1 a step of the fraction cancels as many digits as the larger shape has: past about 5E14 it settles at p75 only
-        if (!dr.WP34S_BetaFraction(a, b, y, -42, 1000, &fraction, real_context)) {
-            // The retry cancels its argument against 1 as well, which leaves the digits below its leading nines, so it takes y from the logit at p75. For a shape of
-            // 5E39 its change stalls between 1E-41 and 1E-39 while the value is good to 1E-35, so it settles at 1E-39.
-            fLogitToBetaPair(logit, &wide_y, &wide_z, &dr.ctxtReal75);
-            if (!dr.WP34S_BetaFraction(a, b, &wide_y, -39, 1000, &fraction, &dr.ctxtReal75)) {
-                return false;
-            }
+    // next to 1 a step of the fraction cancels as many digits as the larger shape has: past about 5E14 it settles at p75 only
+    const lower_tail = dr.realLessThan(y, &threshold);
+    const first = if (lower_tail) a else b; // the upper tail takes the shapes swapped and z in place of y, here and in the retry
+    const second = if (lower_tail) b else a;
+    const tail = if (lower_tail) lower else upper;
+    const other = if (lower_tail) upper else lower;
+    // Within 1E-12 of 1 the argument keeps under 39 digits of its complement in p51 and each step of the fraction cancels about as many, yet it converges.
+    if (dr.realLessThan(if (lower_tail) z else y, dr.const1e_12()) or !dr.WP34S_BetaFraction(first, second, if (lower_tail) y else z, -42, 1000, &fraction, real_context)) {
+        // The retry cancels its argument against 1 as well, which leaves the digits below its leading nines, so it takes y from the logit at p75. For a shape of
+        // 5E39 its change stalls between 1E-41 and 1E-39 while the value is good to 1E-35, so it settles at 1E-39.
+        fLogitToBetaPair(logit, &wide_y, &wide_z, &dr.ctxtReal75);
+        if (!dr.WP34S_BetaFraction(first, second, if (lower_tail) &wide_y else &wide_z, -39, 1000, &fraction, &dr.ctxtReal75)) {
+            return false;
         }
-        dr.realDivide(&fraction, a, &fraction, real_context);
-        dr.realMultiply(&value, &fraction, lower, real_context);
-        dr.realSubtract(dr.const1(), lower, upper, real_context);
-    } else {
-        if (!dr.WP34S_BetaFraction(b, a, z, -42, 1000, &fraction, real_context)) {
-            fLogitToBetaPair(logit, &wide_y, &wide_z, &dr.ctxtReal75); // z to 75 digits and 1E-39, as for the lower tail
-            if (!dr.WP34S_BetaFraction(b, a, &wide_z, -39, 1000, &fraction, &dr.ctxtReal75)) {
-                return false;
-            }
-        }
-        dr.realDivide(&fraction, b, &fraction, real_context);
-        dr.realMultiply(&value, &fraction, upper, real_context);
-        dr.realSubtract(dr.const1(), upper, lower, real_context);
     }
+    dr.realDivide(&fraction, first, &fraction, real_context);
+    dr.realMultiply(&value, &fraction, tail, real_context);
+    dr.realSubtract(dr.const1(), tail, other, real_context);
     return true;
 }
 
@@ -434,12 +431,9 @@ fn fEvaluate(x: *const real_t, d1: *const real_t, d2: *const real_t, lower: ?*re
     var term: real_t = undefined;
     var y: real_t = undefined;
     var z: real_t = undefined;
-    var large_threshold: real_t = undefined;
     var calculation_context: *realContext_t = &dr.ctxtReal51;
 
-    dr.int32ToReal(2, &large_threshold);
-    large_threshold.exponent = 5;
-    if (dr.realCompareGreaterEqual(d1, &large_threshold) and dr.realCompareGreaterEqual(d2, &large_threshold)) {
+    if (fBothAtLeastE5(d1, d2, 2)) {
         calculation_context = &dr.ctxtReal75;
     }
     dr.WP34S_Ln(x, &logit, calculation_context);
@@ -489,7 +483,8 @@ pub fn wp34sPdfF(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *r
     dr.realPlus(&log_density, res, real_context);
 }
 
-pub fn wp34sCdfuF(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) callconv(.c) void {
+// The upper or the lower F probability at x.
+fn fTail(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *real_t, real_context: *realContext_t, upper_tail: bool) linksection(dr.code_section) void {
     var lower: real_t = undefined;
     var upper: real_t = undefined;
 
@@ -497,42 +492,23 @@ pub fn wp34sCdfuF(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *
         dr.setNaN(res);
         return;
     }
-    if (dr.realIsZero(x)) {
-        dr.setOne(res);
-        return;
-    }
-    if (dr.realIsInfinite(x)) {
-        dr.setZero(res);
+    if (dr.realIsZero(x) or dr.realIsInfinite(x)) { // the upper tail is 1 at 0 and 0 at infinity, the lower tail the reverse
+        dr.realCopy(if (dr.realIsZero(x) == upper_tail) dr.const1() else dr.const0(), res);
         return;
     }
     if (!fEvaluate(x, d1, d2, &lower, &upper, null)) {
         dr.setNaN(res);
         return;
     }
-    dr.realPlus(&upper, res, real_context);
+    dr.realPlus(if (upper_tail) &upper else &lower, res, real_context);
+}
+
+pub fn wp34sCdfuF(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) callconv(.c) void {
+    fTail(x, d1, d2, res, real_context, true);
 }
 
 pub fn wp34sCdfF(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) callconv(.c) void {
-    var lower: real_t = undefined;
-    var upper: real_t = undefined;
-
-    if (dr.realIsNaN(x) or !fParametersAreValid(d1, d2) or dr.realIsNegative(x)) {
-        dr.setNaN(res);
-        return;
-    }
-    if (dr.realIsZero(x)) {
-        dr.setZero(res);
-        return;
-    }
-    if (dr.realIsInfinite(x)) {
-        dr.setOne(res);
-        return;
-    }
-    if (!fEvaluate(x, d1, d2, &lower, &upper, null)) {
-        dr.setNaN(res);
-        return;
-    }
-    dr.realPlus(&lower, res, real_context);
+    fTail(x, d1, d2, res, real_context, false);
 }
 
 // The lower F quantile by a bracketed Newton search in ln x; false when it
@@ -545,7 +521,6 @@ fn fInverseLower(target: *const real_t, d1: *const real_t, d2: *const real_t, re
     var derivative: real_t = undefined;
     var estimate_tolerance: real_t = undefined;
     var high: real_t = undefined;
-    var large_threshold: real_t = undefined;
     var log_d1: real_t = undefined;
     var log_d2: real_t = undefined;
     var logit: real_t = undefined;
@@ -563,9 +538,7 @@ fn fInverseLower(target: *const real_t, d1: *const real_t, d2: *const real_t, re
     var z: real_t = undefined;
     var calculation_context: *realContext_t = &dr.ctxtReal51;
 
-    dr.int32ToReal(2, &large_threshold);
-    large_threshold.exponent = 5;
-    if (dr.realCompareGreaterEqual(d1, &large_threshold) and dr.realCompareGreaterEqual(d2, &large_threshold)) {
+    if (fBothAtLeastE5(d1, d2, 2)) {
         calculation_context = &dr.ctxtReal75;
     }
     dr.realMultiply(d1, dr.const1on2(), &a, calculation_context);
@@ -612,12 +585,17 @@ fn fInverseLower(target: *const real_t, d1: *const real_t, d2: *const real_t, re
         dr.realExponential(&derivative, &derivative, calculation_context);
         dr.realAdd(&low, &high, &midpoint, calculation_context);
         dr.realMultiply(&midpoint, dr.const1on2(), &midpoint, calculation_context);
-        if (i >= 24 or dr.realIsZero(&derivative)) {
+        if (i >= 24 or dr.realIsZero(&derivative) or dr.realIsZero(&lower)) {
             dr.realCopy(&midpoint, &proposal);
-        } else {
-            dr.realDivide(&residual, &derivative, &step, calculation_context);
+        } else { // the step on log(P) is log(P/p)*P/(dP/dw), the step on P next to the root; log(P) is concave in w, so a deep tail takes a few steps
+            dr.realDivide(&residual, target, &step, calculation_context);
+            dr.WP34S_Ln1P(&step, &step, calculation_context);
+            dr.realMultiply(&step, &lower, &step, calculation_context);
+            dr.realDivide(&step, &derivative, &step, calculation_context);
             dr.realSubtract(&value, &step, &proposal, calculation_context);
-            if (dr.realCompareLessEqual(&proposal, &low) or dr.realCompareGreaterEqual(&proposal, &high)) {
+            if (dr.realCompareLessEqual(&proposal, &low) and dr.realCompareAbsEqual(&low, &bound)) { // a root below the starting end rounds to zero: that end is evaluated once
+                dr.realCopy(&low, &proposal);
+            } else if (dr.realCompareLessEqual(&proposal, &low) or dr.realCompareGreaterEqual(&proposal, &high)) {
                 dr.realCopy(&midpoint, &proposal);
             }
         }
@@ -659,8 +637,8 @@ pub fn wp34sQfF(x: *const real_t, d1: *const real_t, d2: *const real_t, res: *re
 
 /// WP34S_Qf_Newton: the Newton-step quantile solver. Target value in Y, function
 /// identifier in X, estimate in Z. The estimate is refined between the bounds
-/// r_low and r_high, bisecting whenever a step leaves them, and a discrete
-/// distribution finishes by walking to the integer.
+/// r_low and r_high, bisecting whenever a step leaves them, and finishes by
+/// walking to the integer: only the binomial and the negative binomial use it.
 pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t, p1: [*c]const real_t, p2: [*c]const real_t, p3: [*c]const real_t, res: *real_t, real_context: *realContext_t) linksection(dr.code_section) callconv(.c) void {
     var p: real_t = undefined;
     var q: real_t = undefined;
@@ -672,7 +650,6 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
     var r_z: real_t = undefined;
     var r_w: real_t = undefined;
     var r_iterations: u32 = undefined;
-    var f_discrete = false;
     var f_nobisect = false;
     const f_nonnegative = true;
     const f_limitjump = true;
@@ -680,11 +657,6 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
     // qf_newton
     dr.realCopy(target, &r_p);
     dr.realCopy(estimate, &r_r);
-
-    // f_newton_setflags: everything but the F is discrete.
-    if (r_dist != dr.QF_NEWTON_F) {
-        f_discrete = true;
-    }
 
     // qf_f_flags
     dr.realMultiply(dr.const3on2(), dr.const1on2(), &p, real_context);
@@ -715,11 +687,8 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
         // qf_newton_no_bisect: the CDF of the distribution being searched, bisecting again until the estimate sits within the bounds.
         while (true) {
             switch (r_dist) { // qf_newton_cdf
-                dr.QF_NEWTON_F => wp34sCdfF(&r_r, p1, p2, &r_w, real_context),
-                dr.QF_NEWTON_POISSON => dr.WP34S_Cdf_Poisson2(&r_r, p1, &r_w, real_context),
                 dr.QF_NEWTON_BINOMIAL => dr.WP34S_Cdf_Binomial2(&r_r, p1, p2, &r_w, real_context),
                 dr.QF_NEWTON_NEGBINOM => dr.cdf_NegBinomial2(&r_r, p1, p2, &r_w, real_context),
-                dr.QF_NEWTON_HYPERGEOMETRIC => dr.cdf_Hypergeometric2(&r_r, p1, p2, p3, &r_w, &dr.ctxtReal75),
                 else => {},
             }
             dr.realSubtract(&r_w, &r_p, &r_z, real_context);
@@ -747,11 +716,8 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
         }
         // qf_newton_fixed: the CDF is within the bounds, so take the PDF for the step.
         switch (r_dist) { // qf_newton_pdf
-            dr.QF_NEWTON_F => wp34sPdfF(&r_r, p1, p2, &q, real_context),
-            dr.QF_NEWTON_POISSON => dr.WP34S_Pdf_Poisson(&r_r, p1, &q, real_context),
             dr.QF_NEWTON_BINOMIAL => dr.WP34S_Pdf_Binomial(&r_r, p1, p2, &q, real_context),
             dr.QF_NEWTON_NEGBINOM => dr.pdf_NegBinomial(&r_r, p1, p2, &q, real_context),
-            dr.QF_NEWTON_HYPERGEOMETRIC => dr.pdf_Hypergeometric(&r_r, p1, p2, p3, &q, real_context),
             else => {},
         }
         if (dr.realIsZero(&q)) { // the function is flat, so nothing can be estimated
@@ -786,15 +752,10 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
             done = true;
             break :search;
         } else { // qf_newton_nobounds: convergence of the estimates
-            if (f_discrete) { // qf_newton_dis_end
-                dr.realSubtract(&r_z, &r_r, &p, real_context);
-                dr.realSetPositiveSign(&p);
-                if (dr.realGreaterThan(dr.const1on10(), &p)) {
-                    dr.realCopy(&r_r, &p);
-                    done = true;
-                    break :search;
-                }
-            } else if (dr.WP34S_RelativeError(&r_r, &r_z, dr.const1e_37(), real_context)) {
+            // qf_newton_dis_end
+            dr.realSubtract(&r_z, &r_r, &p, real_context);
+            dr.realSetPositiveSign(&p);
+            if (dr.realGreaterThan(dr.const1on10(), &p)) {
                 dr.realCopy(&r_r, &p);
                 done = true;
                 break :search;
@@ -807,18 +768,11 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
         }
     }
     if (!done) {
-        if (f_discrete) {
-            dr.realCopy(&r_r, &p); // the final search reaches the integer from wherever the iteration stops
-        } else {
-            dr.setNaN(res);
-            return;
-        }
+        dr.realCopy(&r_r, &p); // the final search reaches the integer from wherever the iteration stops
     }
 
-    // qf_newton_done2: a discrete distribution has a bit more to do.
-    if (f_discrete) { // qf_discrete_exit
-        dr.toIntegralValue(&p, &q, dr.DEC_ROUND_FLOOR, real_context);
-        dr.WP34S_qf_discrete_final(@intCast(r_dist - 1), &q, &r_p, p1, p2, p3, &p, real_context);
-    }
+    // qf_newton_done2: qf_discrete_exit
+    dr.toIntegralValue(&p, &q, dr.DEC_ROUND_FLOOR, real_context);
+    dr.WP34S_qf_discrete_final(@intCast(r_dist - 1), &q, &r_p, p1, p2, p3, &p, real_context);
     dr.realCopy(&p, res);
 }

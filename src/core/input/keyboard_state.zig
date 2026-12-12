@@ -445,6 +445,7 @@ pub export fn btnReleased(data: [*c]const u8) callconv(.c) void {
             runtime.screenUpdatingMode = runtime.SCRUPD_AUTO;
             runtime.screenUpdatingMode |= runtime.SCRUPD_SKIP_STATUSBAR_ONE_TIME;
             runtime.refreshScreen(116);
+            runtime.refreshModeGui(); // relabel the on-screen keyboard for the restored mode, so a reassigned key shows its new name at once
         } else if (runtime.showFunctionNameItem != 0) {
             const item = runtime.showFunctionNameItem;
 

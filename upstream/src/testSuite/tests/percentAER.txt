@@ -1,0 +1,69 @@
+;*************************************************************
+;*************************************************************
+;**                                                         **
+;**                        %AER                             **
+;**                                                         **
+;*************************************************************
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+Func: fnPercentAER
+
+;=======================================
+; Round trip of the three original samples: a total growth back to the rate a period
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"24.31082765868483001212207114240000" RX=Real:"10"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"10" RX=Real:"2.2"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"101.66" RX=Real:"5"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"5" RX=Real:"15.05988949048502013603879763626105"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"30.10" RX=Real:"10"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"10" RX=Real:"2.666257195411337958213151326902311"
+
+;=======================================
+; %AER(Real, Real) --> Real
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"50.0" RX=Real:"3.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"3.0" RX=Real:"14.47142425533318678080422119396770"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"100.0" RX=Real:"2.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"2.0" RX=Real:"41.42135623730950488016887242096981"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"20.0" RX=Real:"4.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"4.0" RX=Real:"4.663513939210555578346237748728325"
+
+;=======================================
+; A negative total growth is a loss a period
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"-10.0" RX=Real:"3.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"3.0" RX=Real:"-3.451061539437024214006721556493308"
+
+;=======================================
+; %AER type permutations --> Real
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=LonI:"50" RX=LonI:"3"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=LonI:"3" RX=Real:"14.47142425533318678080422119396770"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"100.0" RX=LonI:"2"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=LonI:"2" RX=Real:"41.42135623730950488016887242096981"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=LonI:"100" RX=Real:"2.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"2.0" RX=Real:"41.42135623730950488016887242096981"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=ShoI:"100#10" RX=LonI:"2"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=LonI:"2" RX=Real:"41.42135623730950488016887242096981"
+
+;=======================================
+; Zero periods divides by zero: inf under SPCRES
+;=======================================
+In:  FL_ASLIFT=1 FL_SPCRES=1 FL_CPXRES=0 RY=Real:"10.0" RX=Real:"0.0"
+Out: EC=0 FL_ASLIFT=1 FL_SPCRES=1 FL_CPXRES=0 RL=Real:"0.0" RX=Real:"inf"
+
+;=======================================
+; Error case: ERROR_INVALID_DATA_INPUT_FOR_OP
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"10.0" RX=Stri:"ABC"
+Out: EC=24 FL_CPXRES=1 FL_ASLIFT=1 RY=Real:"10.0" RX=Stri:"ABC"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Stri:"ABC" RX=LonI:"3"
+Out: EC=24 FL_CPXRES=1 FL_ASLIFT=1 RY=Stri:"ABC" RX=LonI:"3"

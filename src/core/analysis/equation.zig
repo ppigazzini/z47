@@ -108,6 +108,7 @@ const EQUATION_AIM_BUFFER: u16 = 0xffff;
 const EQUATION_NO_CURSOR: u16 = 0xffff;
 const EQUATION_PARSER_MVAR: u16 = 0;
 const EQUATION_PARSER_XEQ: u16 = 1;
+const EQUATION_PARSER_CHECK: u16 = 2;
 
 const AIM_BUFFER_LENGTH: usize = 1024;
 // A uint8_t block count reaches 255 blocks, terminator included.
@@ -1300,7 +1301,19 @@ pub export fn isDyadicFunction(item: u16) linksection(runtime.code_section) call
     }
 }
 
+// True while parseEquation runs in EQUATION_PARSER_CHECK. Set from the parse mode at the start of every parseEquation.
+var parserCheckOnly: bool_t = false;
+
 fn _runEqFunction(mvarBuffer: [*c]align(4) u8, item: u16) linksection(runtime.code_section) void {
+    if (parserCheckOnly) { // the operands are consumed and one result of no value is pushed: an operand missing is the same syntax error as in XEQ mode
+        var re: real34_t = undefined;
+        _popNumericStack(mvarBuffer, &re, null);
+        if (isDyadicFunction(item)) {
+            _popNumericStack(mvarBuffer, &re, null);
+        }
+        _pushNumericStack(mvarBuffer, const34_0(), const34_0());
+        return;
+    }
     if (isDyadicFunction(item)) {
         _runDyadicFunction(mvarBuffer, item);
     } else {
@@ -1383,6 +1396,9 @@ fn _processOperator(func: u16, mvarBuffer: [*c]align(4) u8) linksection(runtime.
                     if (sp[0] != 1) {
                         displayCalcErrorMessage(ERROR_SYNTAX_ERROR_IN_EQUATION, ERR_REGISTER_LINE);
                         moreInfoOnError("In function _processOperator:", "an expression must produce one value", null, null);
+                        return;
+                    }
+                    if (parserCheckOnly) { // the formula has no value to write to X
                         return;
                     }
                     setSystemFlag(FLAG_ASLIFT);
@@ -1540,8 +1556,12 @@ fn _parseWord(strPtr: [*c]u8, parseMode: u16, parserHint: u16, mvarBuffer: [*c]a
                 }
             }
         },
-        EQUATION_PARSER_XEQ => {
+        EQUATION_PARSER_CHECK, EQUATION_PARSER_XEQ => {
             if (parserHint == PARSER_HINT_VARIABLE) {
+                if (parseMode == EQUATION_PARSER_CHECK) { // one operand of no value; nothing is recalled
+                    _pushNumericStack(mvarBuffer, const34_0(), const34_0());
+                    return;
+                }
                 if (compareString(STD_pi, strPtr, CMP_NAME) == 0) { // check for pi
                     runFunction(ITM_CONSTpi);
                     _pushNumericStack(mvarBuffer, registerReal34Ptr(REGISTER_X), const34_0());
@@ -1676,6 +1696,7 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
     var afterSpace: bool_t = false;
     var inExponent: bool_t = false;
     var exponentSignCanOccur: bool_t = false;
+    parserCheckOnly = (parseMode == EQUATION_PARSER_CHECK);
 
     if (!updateOldConstants) {
         const opStack = PARSER_OPERATOR_STACK(mvarBuffer);
@@ -1733,9 +1754,26 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
                     bufPtr += 1;
                     strPtr += 1;
                     if (stringGlyphLength(buffer) == numericCount) {
-                        displayCalcErrorMessage(ERROR_SYNTAX_ERROR_IN_EQUATION, ERR_REGISTER_LINE);
-                        moreInfoOnError("In function parseEquation:", "attempt to call a number as a function!", null, null);
-                        return;
+                        // a number before '(' is an implied product: emit the number, the multiply operator, then the opening parenthesis
+                        _parseWord(buffer, parseMode, PARSER_HINT_REGULAR(buffer, numericCount), mvarBuffer, pointerInFormula);
+                        const ps = PRODUCT_SIGN();
+                        buffer[0] = ps[0];
+                        buffer[1] = ps[1];
+                        buffer[2] = 0;
+                        _parseWord(buffer, parseMode, PARSER_HINT_OPERATOR, mvarBuffer, pointerInFormula);
+                        buffer[0] = '(';
+                        buffer[1] = 0;
+                        _parseWord(buffer, parseMode, PARSER_HINT_OPERATOR, mvarBuffer, pointerInFormula);
+                        bufPtr = buffer;
+                        buffer[0] = 0;
+                        pointerInFormula = strPtr;
+                        numericCount = 0;
+                        afterClosingParenthesis = false;
+                        unaryMinusCanOccur = true;
+                        afterSpace = false;
+                        inExponent = false;
+                        exponentSignCanOccur = false;
+                        break :sw;
                     } else {
                         _parseWord(buffer, parseMode, PARSER_HINT_FUNCTION, mvarBuffer, pointerInFormula);
                         bufPtr = buffer;
@@ -1780,6 +1818,23 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
                     _ = strcpy(buffer, "EXP");
                     strPtr += 2;
                     _parseWord(buffer, parseMode, PARSER_HINT_FUNCTION, mvarBuffer, pointerInFormula);
+                    bufPtr = buffer;
+                    buffer[0] = 0;
+                    pointerInFormula = strPtr;
+                    numericCount = 0;
+                    afterClosingParenthesis = false;
+                    unaryMinusCanOccur = true;
+                    afterSpace = false;
+                    inExponent = false;
+                    exponentSignCanOccur = false;
+                    break :sw;
+                } else if (strPtr[0] == '(' and afterClosingParenthesis) {
+                    // )( is an implied product: emit the multiply operator, leave strPtr on '(' so it is reparsed as the opening parenthesis
+                    const ps = PRODUCT_SIGN();
+                    buffer[0] = ps[0];
+                    buffer[1] = ps[1];
+                    buffer[2] = 0;
+                    _parseWord(buffer, parseMode, PARSER_HINT_OPERATOR, mvarBuffer, pointerInFormula);
                     bufPtr = buffer;
                     buffer[0] = 0;
                     pointerInFormula = strPtr;
@@ -2033,7 +2088,7 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
             }
         }
     }
-    if (parseMode == EQUATION_PARSER_XEQ) {
+    if (parseMode == EQUATION_PARSER_XEQ or parseMode == EQUATION_PARSER_CHECK) {
         _processOperator(PARSER_OPERATOR_ITM_END_OF_FORMULA, mvarBuffer);
     }
 }

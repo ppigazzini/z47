@@ -194,6 +194,7 @@ const ITM_STO: i16 = 44;
 const SOLVER_STATUS_READY_TO_EXECUTE: u16 = 0x0001;
 const SOLVER_STATUS_RPN_GRAPHER: u16 = 0x4000;
 const ERROR_SOLVER_ABORT: u8 = 60;
+const ERROR_SYNTAX_ERROR_IN_EQUATION: u8 = 45;
 const ERROR_NESTING_TOO_DEEP: u8 = 66;
 const SOLVER_RESULT_NORMAL: f64 = 0;
 const SOLVER_RESULT_OTHER_FAILURE: f64 = 5;
@@ -607,7 +608,7 @@ fn execute_rpn_function() void {
             realSetNaN(&nanR);
             _ = reallocateRegister(REGISTER_X, dtReal34, 0, @bitCast(amNone));
             realToReal34(&nanR, reg34(REGISTER_X));
-            if (lastErrorCode != ERROR_SOLVER_ABORT) { // keep an abort alive to stop the plot; ordinary errors just NaN this sample
+            if (lastErrorCode != ERROR_SOLVER_ABORT and lastErrorCode != ERROR_SYNTAX_ERROR_IN_EQUATION) { // keep an abort alive to stop the plot, and a syntax error to stop the complex solver; ordinary eval errors just NaN this sample
                 lastErrorCode = 0;
             }
         }
@@ -773,6 +774,9 @@ fn execute_rpn_function_graphAcc() void {
     ctxtReal51.digits = s51;
     ctxtReal75.digits = s75;
     graphAccActive = savedGraphAccActive;
+    if (lastErrorCode == ERROR_SYNTAX_ERROR_IN_EQUATION) { // a plot sample of a formula with a syntax error is NaN, as for any other evaluation error
+        lastErrorCode = ERROR_NONE;
+    }
 }
 
 // Swap the range if entered reversed; widen a span too small to plot at the
@@ -2398,7 +2402,7 @@ fn complexSolver() void {
 
     if (!Y2IsZero) {
         temporaryInformation = TI_SOLVER_FAILED;
-        displayCalcErrorMessage(ERROR_NO_ROOT_FOUND, ERR_REGISTER_LINE);
+        displayCalcErrorMessage(if (lastErrorCode == ERROR_SYNTAX_ERROR_IN_EQUATION) ERROR_SYNTAX_ERROR_IN_EQUATION else ERROR_NO_ROOT_FOUND, ERR_REGISTER_LINE);
         convertDoubleToReal34Register(SOLVER_RESULT_OTHER_FAILURE, REGISTER_T);
     } else {
         temporaryInformation = TI_SOLVER_VARIABLE_RESULT;

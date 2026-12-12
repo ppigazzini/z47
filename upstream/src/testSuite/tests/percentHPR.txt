@@ -1,0 +1,69 @@
+;*************************************************************
+;*************************************************************
+;**                                                         **
+;**                        %HPR                             **
+;**                                                         **
+;*************************************************************
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+Func: fnPercentHPR
+
+;=======================================
+; Round trip of the three original samples: a rate a period to the total growth
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"2.2" RX=Real:"10"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"10" RX=Real:"24.31082765868483001212207114240000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"15.05988949048502013603879763626105" RX=Real:"5"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"5" RX=Real:"101.6600000000000000000000000000000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"2.666257195411337958213151326902311" RX=Real:"10"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"10" RX=Real:"30.10000000000000000000000000000000"
+
+;=======================================
+; %HPR(Real, Real) --> Real
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"5.0" RX=Real:"3.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"3.0" RX=Real:"15.76250000000000000000000000000000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"10.0" RX=Real:"2.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"2.0" RX=Real:"21.00000000000000000000000000000000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"7.5" RX=Real:"4.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"4.0" RX=Real:"33.54691406250000000000000000000000"
+
+;=======================================
+; A negative rate a period is a loss
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"-10.0" RX=Real:"3.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"3.0" RX=Real:"-27.10000000000000000000000000000000"
+
+;=======================================
+; Zero periods gives zero growth
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"5.0" RX=Real:"0.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"0.0" RX=Real:"0"
+
+;=======================================
+; %HPR type permutations --> Real
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=LonI:"5" RX=LonI:"3"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=LonI:"3" RX=Real:"15.76250000000000000000000000000000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"10.0" RX=LonI:"2"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=LonI:"2" RX=Real:"21.00000000000000000000000000000000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=LonI:"10" RX=Real:"2.0"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=Real:"2.0" RX=Real:"21.00000000000000000000000000000000"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=ShoI:"10#10" RX=LonI:"2"
+Out: EC=0 FL_CPXRES=1 FL_ASLIFT=1 RL=LonI:"2" RX=Real:"21.00000000000000000000000000000000"
+
+;=======================================
+; Error case: ERROR_INVALID_DATA_INPUT_FOR_OP
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Real:"10.0" RX=Stri:"ABC"
+Out: EC=24 FL_CPXRES=1 FL_ASLIFT=1 RY=Real:"10.0" RX=Stri:"ABC"
+
+In:  FL_ASLIFT=1 FL_CPXRES=1 RY=Stri:"ABC" RX=LonI:"3"
+Out: EC=24 FL_CPXRES=1 FL_ASLIFT=1 RY=Stri:"ABC" RX=LonI:"3"

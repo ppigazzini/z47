@@ -1057,7 +1057,8 @@ pub export fn fnT_I(unused_but_mandatory_parameter: u16) linksection(dr.code_sec
 // table in wp34s.c names them, the discrete quantiles call across files for the
 // Poisson, binomial, negative binomial and hypergeometric CDFs, the Student t
 // and chi-square take the standard normal, and the binomial family takes the F's
-// beta machinery and the geometric's integer finisher. Each symbol exists only
+// beta machinery and the geometric's integer finisher, whose tie test the
+// hypergeometric quantile shares. Each symbol exists only
 // while its own option is on, exactly as upstream compiles it.
 comptime {
     if (dr.option_dist_expon) {
@@ -1105,6 +1106,7 @@ comptime {
         @export(&geometric.wp34sCdfGeom, .{ .name = "WP34S_Cdf_Geom" });
         @export(&geometric.wp34sQfGeom, .{ .name = "WP34S_Qf_Geom" });
         @export(&geometric.wp34sQfDiscreteFinal, .{ .name = "WP34S_qf_discrete_final" });
+        @export(&geometric.qfDiscreteBelow, .{ .name = "qfDiscreteBelow" });
     }
     if (dr.option_dist_poiss) {
         @export(&poisson.checkDomain, .{ .name = "poissonCheckDomain" });

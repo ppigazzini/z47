@@ -123,6 +123,20 @@ Out: EC=0 FL_ASLIFT=1 RL=Real:"0.9" RX=Real:"120288"
 In:  FL_ASLIFT=0 RM=Real:"1e40" RN=Real:"5e39" RQ=Real:"5e39" RX=Real:"0.5"
 Out: EC=0 FL_ASLIFT=1 RL=Real:"0.5" RX=Real:"2.5e39"
 
+; An exact tie CDF(k) = p gives k: at the lower endpoint, at the first upper end of the bracket and in the halving.
+In:  FL_ASLIFT=0 RM=Real:"5" RN=Real:"1" RQ=Real:"2" RX=Real:"0.6"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"0.6" RX=Real:"0"
+
+In:  FL_ASLIFT=0 RM=Real:"6" RN=Real:"2" RQ=Real:"3" RX=Real:"0.8"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"0.8" RX=Real:"1"
+
+In:  FL_ASLIFT=0 RM=Real:"16" RN=Real:"2" RQ=Real:"9" RX=Real:"0.7"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"0.7" RX=Real:"1"
+
+; At a half-integral symmetric centre the lower probability of the floor is exactly one half.
+In:  FL_ASLIFT=0 RM=Real:"2" RN=Real:"1" RQ=Real:"1" RX=Real:"0.5"
+Out: EC=0 FL_ASLIFT=1 RL=Real:"0.5" RX=Real:"0"
+
 ; Degenerate populations and NaN probabilities.
 In:  FL_ASLIFT=0 RM=Real:"0" RN=Real:"0" RQ=Real:"0" RX=Real:"0.7"
 Out: EC=0 FL_ASLIFT=1 RL=Real:"0.7" RX=Real:"0"

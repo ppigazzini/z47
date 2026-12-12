@@ -1943,6 +1943,9 @@ pub fn implementation(comptime runtime: type) type {
                     if (runtime.aimBuffer[0] != 0) {
                         runtime.setEquation(runtime.currentFormula, runtime.aimBuffer);
                         runtime.parseEquation(runtime.currentFormula, runtime.EQUATION_PARSER_MVAR, runtime.aimBuffer, runtime.tmpString);
+                        if (runtime.lastErrorCode == 0) {
+                            runtime.parseEquation(runtime.currentFormula, runtime.EQUATION_PARSER_CHECK, runtime.tmpString, runtime.tmpString + runtime.AIM_BUFFER_LENGTH);
+                        }
                         if (runtime.lastErrorCode != 0) { // Stay in Edit mode for the current equation
                             if (runtime.toPcMemPtr(runtime.allFormulae[@intCast(runtime.currentFormula)].pointerToFormulaData)) |equationString| {
                                 _ = runtime.xcopy(runtime.aimBuffer, equationString, @intCast(runtime.strlen(equationString) + 1));

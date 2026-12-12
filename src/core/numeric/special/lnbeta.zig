@@ -6,6 +6,7 @@ const const39_pi = consts.const39_pi;
 const const75_2pi = consts.const75_2pi;
 const const_28 = consts.const_28;
 const const_205 = consts.const_205;
+const const_1000 = consts.const_1000;
 const const_gammaRm1 = consts.const_gammaRm1;
 const const75_gammaC00 = consts.const75_gammaC00;
 //
@@ -161,10 +162,23 @@ pub export fn C47_LnBetaPositiveReal(x: *const real_t, y: *const real_t, res: *r
     var u: real_t = undefined;
     const realContext: *realContext_t = &runtime.ctxtReal75;
 
-    if (realIsAnInteger(x) and realCompareLessEqual(x, const_205())) {
+    if (realIsAnInteger(x) and realCompareLessEqual(x, const_1000())) {
         var err: bool = undefined;
         const n = runtime.realToInt32C47(x, &err);
 
+        if (y.exponent <= 900) { // below about 1E975 the product stays inside the p75 exponent range, and it takes one logarithm in place of one per unit of x
+            realCopy(y, &u);
+            var k: i32 = 1;
+            while (k < n) : (k += 1) { // u = y C(y + k, k), an integer for an integral y
+                int32ToReal(k, &t);
+                realAdd(y, &t, &a, realContext);
+                realMultiply(&u, &a, &u, realContext);
+                realDivide(&u, &t, &u, realContext);
+            }
+            math_wp34s.WP34S_Ln(&u, res, realContext);
+            realChangeSign(res);
+            return;
+        }
         math_wp34s.WP34S_Gamma(x, &t, realContext);
         math_wp34s.WP34S_Ln(&t, res, realContext);
         math_wp34s.WP34S_Ln(y, &t, realContext);
@@ -179,7 +193,7 @@ pub export fn C47_LnBetaPositiveReal(x: *const real_t, y: *const real_t, res: *r
         }
         return;
     }
-    if (realIsAnInteger(y) and realCompareLessEqual(y, const_205())) {
+    if (realIsAnInteger(y) and realCompareLessEqual(y, const_1000())) {
         C47_LnBetaPositiveReal(y, x, res);
         return;
     }

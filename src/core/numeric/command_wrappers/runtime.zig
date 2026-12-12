@@ -996,6 +996,11 @@ pub fn setRegisterLongIntegerSign(reg: calcRegister_t, sign: u32) void {
 
 pub const TI_PERC: u8 = 68; // defines.h 68; display checks temporaryInformation==TI_PERC(68), so set must match
 pub const TI_PERCD: u8 = 69; // defines.h 69
+pub const TI_MRR: u8 = 175;
+pub const TI_HPR: u8 = 176;
+pub const TI_MG: u8 = 177;
+pub const TI_PMG: u8 = 178;
+pub const TI_AER: u8 = 179;
 
 pub fn real34SetPositiveSign(value: *real34_t) void {
     value.bytes[15] &= 0x7f;

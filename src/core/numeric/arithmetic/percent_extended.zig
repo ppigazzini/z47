@@ -166,7 +166,7 @@ pub fn percentMRR(unused_but_mandatory_parameter: u16) void {
 
         if (runtime.lastErrorCode == 0) {
             runtime.convertRealToResultRegister(&result, runtime.REGISTER_X, runtime.amNone);
-            runtime.temporaryInformation = runtime.TI_PERC;
+            runtime.temporaryInformation = runtime.TI_MRR;
         }
     }
 
@@ -174,6 +174,89 @@ pub fn percentMRR(unused_but_mandatory_parameter: u16) void {
     if (runtime.lastErrorCode == 0) {
         runtime.fnDropY(runtime.NOPARAM);
     }
+}
+
+// The compound of a rate in percent over a number of periods, or the
+// per-period rate of a total return: 100 ((1 + y/100) ^ x - 1) when `per_period`
+// is false, 100 ((1 + y/100) ^ (1/x) - 1) when it is true. Leaves X untouched
+// when Y or X is not a real.
+fn compoundPercent(per_period: bool, temporary_information: u8) void {
+    var rate: runtime.real_t = undefined;
+    var periods: runtime.real_t = undefined;
+    var result: runtime.real_t = undefined;
+
+    if (!runtime.getRegisterAsReal(runtime.REGISTER_Y, &rate) or !runtime.getRegisterAsReal(runtime.REGISTER_X, &periods)) {
+        return;
+    }
+
+    rate.exponent -= 2; // rate / 100
+    runtime.WP34S_Ln1P(&rate, &result, &runtime.ctxtReal51); // ln(1 + rate/100)
+    if (per_period) {
+        runtime.realDivide(&result, &periods, &result, &runtime.ctxtReal51);
+    } else {
+        runtime.realMultiply(&result, &periods, &result, &runtime.ctxtReal51);
+    }
+    runtime.WP34S_ExpM1(&result, &result, &runtime.ctxtReal51);
+    result.exponent += 2;
+
+    runtime.convertRealToResultRegister(&result, runtime.REGISTER_X, runtime.amNone);
+    runtime.temporaryInformation = temporary_information;
+}
+
+fn compoundPercentCommand(per_period: bool, temporary_information: u8) void {
+    if (!runtime.saveLastX()) {
+        return;
+    }
+
+    compoundPercent(per_period, temporary_information);
+
+    runtime.adjustResult(runtime.REGISTER_X, true, true, runtime.REGISTER_X, no_register, no_register);
+    if (runtime.lastErrorCode == 0) {
+        runtime.fnDropY(runtime.NOPARAM);
+    }
+}
+
+pub fn percentHPR(unused_but_mandatory_parameter: u16) void {
+    _ = unused_but_mandatory_parameter;
+    compoundPercentCommand(false, runtime.TI_HPR);
+}
+
+pub fn percentAER(unused_but_mandatory_parameter: u16) void {
+    _ = unused_but_mandatory_parameter;
+    compoundPercentCommand(true, runtime.TI_AER);
+}
+
+pub fn percentMG(unused_but_mandatory_parameter: u16) void {
+    var x_value: runtime.real_t = undefined;
+    var y_value: runtime.real_t = undefined;
+    var result: runtime.real_t = undefined;
+
+    _ = unused_but_mandatory_parameter;
+
+    if (!runtime.getRegisterAsReal(runtime.REGISTER_X, &x_value) or !runtime.getRegisterAsReal(runtime.REGISTER_Y, &y_value)) {
+        return;
+    }
+
+    if (!runtime.saveLastX()) {
+        return;
+    }
+
+    // With SPCRES set a price of 0 is divided anyway, for the signed infinity
+    // or the NaN of 0/0.
+    if (runtime.realIsZero(&x_value) and !runtime.getSystemFlag(runtime.FLAG_SPCRES)) {
+        runtime.displayCalcErrorMessage(runtime.ERROR_ARG_EXCEEDS_FUNCTION_DOMAIN, runtime.ERR_REGISTER_LINE);
+        if (runtime.extra_info_on_calc_error) {
+            runtime.moreInfoOnError("In function percentMGReal:", "cannot divide by a price x=0", null, null);
+        }
+    } else {
+        runtime.realSubtract(&x_value, &y_value, &result, &runtime.ctxtReal34);
+        result.exponent += 2; // 100 (x - y)
+        runtime.realDivide(&result, &x_value, &result, &runtime.ctxtReal34);
+        runtime.convertRealToResultRegister(&result, runtime.REGISTER_X, runtime.amNone);
+    }
+
+    runtime.adjustResult(runtime.REGISTER_X, false, true, runtime.REGISTER_X, no_register, no_register);
+    runtime.temporaryInformation = runtime.TI_MG;
 }
 
 // y / (1 - x/100) from the exact scaled coefficients of X and Y.
@@ -254,6 +337,7 @@ pub fn percentPlusMG(unused_but_mandatory_parameter: u16) void {
     }
     runtime.setRegisterAngularMode(runtime.REGISTER_X, runtime.amNone);
     runtime.adjustResult(runtime.REGISTER_X, false, true, runtime.REGISTER_X, no_register, no_register);
+    runtime.temporaryInformation = runtime.TI_PMG;
 }
 
 // The error of percentTReal: raised only while SPCRES is clear; with it set the
