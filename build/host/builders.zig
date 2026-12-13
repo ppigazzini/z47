@@ -25,6 +25,34 @@ pub const Dsl = struct {
     jim: jim.Jim,
 };
 
+/// build/host/t47_value.zig, the Zig owner of upstream's src/t47/value.c, as an
+/// object. It reaches the calculator through the C ABI and Jim through the
+/// binding, so the executable it joins links a calculator and `with_jim.library`.
+pub fn addT47ValueObject(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    name_prefix: []const u8,
+    with_jim: jim.Jim,
+) *std.Build.Step.Compile {
+    const module = b.createModule(.{
+        .root_source_file = b.path("build/host/t47_value.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    module.addImport("abi", b.createModule(.{
+        .root_source_file = b.path("src/abi/types.zig"),
+        .target = target,
+        .optimize = optimize,
+    }));
+    module.addImport("jim", jim.addBinding(b, target, optimize, with_jim));
+    return b.addObject(.{
+        .name = b.fmt("{s}-t47-value", .{name_prefix}),
+        .root_module = module,
+    });
+}
+
 pub fn addSimulator(
     b: *std.Build,
     host_target: std.Build.ResolvedTarget,

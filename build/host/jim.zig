@@ -7,8 +7,9 @@
 //! check-imported-tree-pin.py holds at the commit upstream pins.
 //!
 //! `addBinding` is the way in for Zig: a module that carries the translated
-//! jim.h and z47's binding over it, and links the library into whatever imports
-//! it. `add` is the way in for C that includes jim.h itself.
+//! jim.h and z47's binding over it. It links nothing; the executable that runs
+//! the code links `jim.library`. `add` is the way in for C that includes jim.h
+//! itself.
 const std = @import("std");
 const build_common = @import("../common.zig");
 
@@ -170,13 +171,14 @@ pub fn add(
 }
 
 /// jim.h translated for `target`, with build/host/jim_runtime.zig over it as
-/// the module's root. Importing the module links the Jim library built with
-/// `sanitize_c`.
+/// the module's root. Importing the module does not link Jim: the executable
+/// that runs the code links `jim.library`, once, since the DSL owners that
+/// import the module are objects, which link nothing.
 pub fn addBinding(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    sanitize_c: ?std.zig.SanitizeC,
+    jim: Jim,
 ) *std.Build.Module {
     const translator = build_common.addTranslator(b, .{
         .name = "jim_h",
@@ -184,10 +186,8 @@ pub fn addBinding(
         .target = target,
         .optimize = optimize,
     });
-    const jim = add(b, target, optimize, sanitize_c);
     if (jim.missing) |step| translator.run.step.dependOn(step);
     for (jim.include_dirs) |dir| translator.addIncludePath(dir);
-    translator.linkLibrary(jim.library);
 
     const binding = b.createModule(.{
         .root_source_file = b.path("build/host/jim_runtime.zig"),

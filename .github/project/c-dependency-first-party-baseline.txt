@@ -58,6 +58,8 @@ build/tests/stack_state/stack_state_fake_runtime.c
 build/tests/stack_state/stack_state_oracle.c
 build/tests/stack_state/stack_state_parity.c
 build/tests/t47/t47_dsl_reference.c
+build/tests/t47/t47_value_oracle.c
+build/tests/t47/t47_value_parity_harness.c
 build/tests/t47/t47_value_reference.c
 build/tests/tone/tone_fake_runtime.c
 build/tests/tone/tone_oracle.c

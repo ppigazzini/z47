@@ -104,6 +104,8 @@ zig build jim_test
 # Upstream's C DSL on z47's host layer, running the T47 spec scripts. The
 # simulator starts GTK even headless, so it takes the display prefix too.
 ${XVFB:-} zig build t47_spec
+# The Zig owner of upstream's value.c against value.c itself, in one full core.
+zig build t47_value_parity
 zig build both
 # The headless GUI smoke. simulator_smoke.sh itself tolerates exactly one end:
 # the simulator dying of SIGSEGV, the pixman SSE2 composite over-read under Xvfb

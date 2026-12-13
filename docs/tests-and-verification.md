@@ -179,6 +179,7 @@ See [official-references.md](official-references.md).
 | host live-behavior smoke | `../build/host/simulator_smoke.sh` | `zig build simulator_smoke --summary none` (non-blocking; known Xvfb pixman over-read) |
 | host core regression | `../build/host/`, `../upstream/src/testSuite/` | `zig build test --summary none` |
 | T47 DSL spec: upstream's C DSL in an R47 simulator built on z47's host layer, running scripts that check their own results | `../build/tests/t47/` | `zig build t47_spec --summary none` (needs a display: `xvfb-run` on Linux) |
+| T47 DSL value parsing: the Zig owner of upstream's `value.c` against `value.c` itself, in one full core and one Jim interpreter | `../build/host/t47_value.zig`, `../build/tests/t47/` | `zig build t47_value_parity --summary none` (needs the `jimtcl` submodule) |
 | native C-sanitizer lane | `../build/host/steps.zig` | `zig build both_asan --summary none` then `zig build test_asan --summary none` |
 | malformed-input load fuzz (untrusted `.p47`) | `../build/tests/pgm_run/malformed/`, `../build/tests/pgm_run/run-pgm-load-fuzz.sh` | `zig build pgm_load_fuzz --summary none` |
 | malformed-input load fuzz (untrusted `.sav`; `.d47` data-file import has no malformed-input lane) | `../build/tests/calc_state/malformed/`, `../build/tests/calc_state/state_load_harness.c`, `../build/tests/calc_state/run-state-load-fuzz.sh` | `zig build state_load_fuzz --summary none` |
@@ -214,6 +215,12 @@ touched, for example:
   drawing goes through the same display code on both sides and is not compared.
 - `zig build math_command_wrappers_parity`, `zig build math_random_parity`,
   and the focused `zig build math_*_oracle` lanes (mathematics owners)
+- `zig build t47_value_parity` (the T47 DSL's value parsing). It links
+  upstream's own `src/t47/value.c` beside `../build/host/t47_value.zig` and runs
+  every catalog item's parameter parse, a written and a generated value corpus,
+  and a register of every type printed under each radix mark through both. It
+  fails when a value type or a class of names never came up, so a corpus that
+  stops reaching a branch turns it red.
 - `zig build constants_parity`, `zig build tone_parity`,
   `zig build format_spec`, `zig build distribution_spec`,
   `zig build eigen_golden`

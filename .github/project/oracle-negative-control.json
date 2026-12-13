@@ -363,6 +363,15 @@
       "find": "    keyPushPcEvent(&keyEvent, true);\n    keyDispatchNow();\n    keyPushPcEvent(&keyEvent, false);",
       "replace": "    keyPushPcEvent(&keyEvent, false);",
       "why": "The headless key hook is what the DSL's press reaches, and a key the calculator never sees pressed enters nothing. press.t47 types 12 ENTER 30 + and reads X back."
+    },
+    {
+      "lane": "t47_value",
+      "step": "t47_value_parity",
+      "what": "the spare registers' letters map one register higher",
+      "file": "build/host/t47_value.zig",
+      "find": "    return FIRST_SPARE_REGISTER + (idx - 18);",
+      "replace": "    return FIRST_SPARE_REGISTER + (idx - 17);",
+      "why": "The letters E, F, G, H, O, U, V and W name the spare registers, and dslRegisterFromLetter is how a script's bare letter reaches one. Every item that takes a register runs every letter through both value.c and the Zig owner, so a letter that lands one register off must change the parameter written, or the register's validity, against the C."
     }
   ]
 }

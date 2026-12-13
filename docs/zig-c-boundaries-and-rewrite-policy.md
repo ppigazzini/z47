@@ -24,7 +24,7 @@ generated seam, and narrow interop.
 | --- | --- | --- |
 | manual Zig owner | the implementation lives in hand-written Zig and is parity-gated against the retained upstream C | the whole tree under `src/` (`abi/`, `core/`, `shell/`, and the `frontier.zig` object root) and the Zig host/firmware/testSuite HAL under `build/` |
 | generated seam | pure-data tables regenerated from upstream C by a checked generator; not hand-edited | the printer-font glyph tables under `src/shell/generated/`, produced by `../.github/project/generate-font-seams.py` (see Seam-And-Core below) |
-| retained external C | a third-party library still compiled or linked as C | `upstream/dep/decNumberICU` (compiled by Zig for the host, by `arm-none-eabi-gcc` in the firmware link); Jim Tcl (`upstream/dep/jimtcl`, compiled by Zig for the `jim_test` and `t47_spec` lanes only); GTK 3, GMP, FreeType 2, optional PulseAudio (host); the DMCP/DMCP5 SDKs and a cross-built GMP 6.2.1 (firmware) |
+| retained external C | a third-party library still compiled or linked as C | `upstream/dep/decNumberICU` (compiled by Zig for the host, by `arm-none-eabi-gcc` in the firmware link); Jim Tcl (`upstream/dep/jimtcl`, compiled by Zig for the `jim_test`, `t47_spec` and `t47_value_parity` lanes only); GTK 3, GMP, FreeType 2, optional PulseAudio (host); the DMCP/DMCP5 SDKs and a cross-built GMP 6.2.1 (firmware) |
 | retained parity C | upstream C kept only to prove the Zig owner matches it | `upstream/src/**` compiled by the parity oracles and the shared testSuite; the fake-runtime and oracle doubles under `build/tests/**`, which is where every first-party `.c` file lives |
 | narrow interop boundary | an approved checked-in `translate-c` root or direct C binding | the `translate-c` roots and the files listed under `[extern-symbols]` (see below) |
 
@@ -37,8 +37,8 @@ The C that remains is deliberate and explicit:
   `arm-none-eabi-gcc` into the firmware.
 - `upstream/dep/jimtcl`, with the Tcl libraries and static-extension loaders
   upstream generates into `upstream/src/t47/jimgen`: Jim Tcl, the interpreter of
-  upstream's T47 DSL, compiled by Zig into the `jim_test` lane and the
-  `t47_spec` oracle. No product links it.
+  upstream's T47 DSL, compiled by Zig into the `jim_test` and
+  `t47_value_parity` lanes and the `t47_spec` oracle. No product links it.
 - Generator-emitted C (`rasterFontsData.c`, `constantPointers.c`,
   `constantPointers2.c`), compiled by Zig into the simulator and by
   `arm-none-eabi-gcc` into the firmware, and `upstream/dep/forcecrc32.c`,

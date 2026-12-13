@@ -1240,7 +1240,9 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         .link_libc = true,
     });
     jim_test_module.sanitize_c = .full;
-    jim_test_module.addImport("jim", jim.addBinding(b, context.host_target, optimize, .full));
+    const jim_for_test = jim.add(b, context.host_target, optimize, .full);
+    jim_test_module.addImport("jim", jim.addBinding(b, context.host_target, optimize, jim_for_test));
+    jim_test_module.linkLibrary(jim_for_test.library);
     const jim_test = b.addTest(.{ .root_module = jim_test_module });
     const run_jim_test = b.addRunArtifact(jim_test);
     const jim_test_step = b.step("jim_test", "Run Jim Tcl through z47's binding, as the T47 DSL will");
@@ -1289,6 +1291,45 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         run_script.expectExitCode(0);
         t47_spec_step.dependOn(&run_script.step);
     }
+
+    // The Zig owner of upstream's value.c against value.c itself, compiled a
+    // second time under `oracle_` names, in one full core. Both read and write
+    // the same registers, variables and Jim interpreter, so a difference can
+    // only come from the code under test. The lane needs no display.
+    const t47_value_jim = jim.add(b, context.host_target, optimize, null);
+    const t47_value_parity_harness = host_builders.addFullCoreHarness(
+        b,
+        context.host_target,
+        "t47ValueParity",
+        "build/tests/t47/t47_value_parity_harness.c",
+        optimize,
+        context.core_sources,
+        context.test_sources,
+        context.common,
+        context.version_headers_dir,
+        context.generated,
+        context.testsuite_objects,
+        null,
+        false,
+    );
+    for (t47_value_jim.include_dirs) |dir| t47_value_parity_harness.root_module.addIncludePath(dir);
+    // value.c reaches strcasecmp through string.h, which declares it under
+    // _GNU_SOURCE on Linux; the simulator that ships value.c defines it there.
+    const t47_value_oracle_flags: []const []const u8 = if (context.common.needs_gnu_source)
+        &.{ "-Wno-date-time", "-fno-sanitize=undefined", "-D_GNU_SOURCE=1" }
+    else
+        &.{ "-Wno-date-time", "-fno-sanitize=undefined" };
+    t47_value_parity_harness.root_module.addCSourceFile(.{
+        .file = b.path("build/tests/t47/t47_value_oracle.c"),
+        .flags = t47_value_oracle_flags,
+    });
+    t47_value_parity_harness.root_module.addObject(host_builders.addT47ValueObject(b, context.host_target, optimize, "t47ValueParity", t47_value_jim));
+    t47_value_parity_harness.root_module.linkLibrary(t47_value_jim.library);
+    if (t47_value_jim.missing) |step| t47_value_parity_harness.step.dependOn(step);
+    const run_t47_value_parity = b.addRunArtifact(t47_value_parity_harness);
+    run_t47_value_parity.setCwd(upstreamCwd(b));
+    const t47_value_parity_step = b.step("t47_value_parity", "Run the T47 value differential against upstream's own value.c");
+    t47_value_parity_step.dependOn(&run_t47_value_parity.step);
 
     // The idiomatic-refactor colocated `test {}` blocks. These
     // are hermetic (no C runtime) -- the L1 abi ABI-contract asserts and, as the
