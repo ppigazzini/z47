@@ -56,7 +56,7 @@ pub export fn execAutoRepeat(key: u16) callconv(.c) void {
     const f = runtime.shiftF;
     const g = runtime.shiftG;
     const orig_screen_updating_mode = runtime.screenUpdatingMode;
-    abi.fmtBufZ(char_key[0..6], "{d:0>2}", .{@as(i32, key) - 1});
+    abi.fmtBufZ(char_key[0..6], "{f}", .{abi.cZeroPadded(@as(i32, key) - 1, 2)});
 
     runtime.fnTimerStart(runtime.TO_AUTO_REPEAT, key, KEY_AUTOREPEAT_PERIOD);
 

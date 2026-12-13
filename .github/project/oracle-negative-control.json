@@ -182,6 +182,15 @@
       "why": "printf rounds an exact decimal tie to even; the exp-rand pairs include ties, so the lane must report the last digit rounded up where libc keeps it even."
     },
     {
+      "lane": "format",
+      "step": "format_spec",
+      "what": "a negative value's '-' stops counting toward the width",
+      "file": "src/abi/c_int_format.zig",
+      "find": "            digits_width -|= 1;",
+      "replace": "            digits_width -|= 0;",
+      "why": "C's %0Nd counts the '-' in the width, so -5 prints as -5 under %02d; the signed matrix holds -5 and -42, so the lane must report the -05 and -042 the mutant prints."
+    },
+    {
       "lane": "math_command_wrappers",
       "step": "math_command_wrappers_parity",
       "what": "changeSign stops routing a time register to its own worker",

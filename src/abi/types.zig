@@ -674,6 +674,11 @@ pub const fmtExpBuf = float_format.fmtExpBuf;
 pub const fmtFixedBuf = float_format.fmtFixedBuf;
 pub const fmtGBuf = float_format.fmtGBuf;
 
+// C `%0<N>d` for a signed value, proven against libc by the format oracle. See
+// abi/c_int_format.zig.
+const c_int_format = @import("c_int_format.zig");
+pub const cZeroPadded = c_int_format.cZeroPadded;
+
 // Shared std-only pure integer primitives (gcd, isqrt, mod-exp, ...). Reachable
 // as `abi.int_math.*` from any owner; unit-tested under `zig build test:unit`.
 pub const int_math = @import("int_math.zig");

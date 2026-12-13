@@ -1880,7 +1880,7 @@ pub export fn fnStatList() callconv(.c) void {
             ixx = statnum - ix - 1 + ListXYposition;
             var tmpBuf: [150]u8 = undefined;
 
-            abi.fmtBufZ(&tmpstr1, "[{d:>3}] x{s:>4}{s:>14}, ", .{ @as(c_int, ixx + 1), @as([*:0]const u8, ""), precision32(formatStatValue(@as(f64, frontier_plotstat.grf_x(@intCast(ixx))), &tmpBuf)) });
+            abi.fmtBufZ(&tmpstr1, "[{d:>3}] x{s:>4}{s:>14}, ", .{ @as(u32, @intCast(ixx + 1)), @as([*:0]const u8, ""), precision32(formatStatValue(@as(f64, frontier_plotstat.grf_x(@intCast(ixx))), &tmpBuf)) });
             abi.fmtBufZ(&tmpstr2, "y{s:>4}{s:>14}, ", .{ @as([*:0]const u8, ""), precision32(formatStatValue(@as(f64, frontier_plotstat.grf_y(@intCast(ixx))), &tmpBuf)) });
             _ = strcat(&tmpstr1, &tmpstr2);
 

@@ -262,7 +262,7 @@ pub fn reportInvalidSwapTarget(reg: u16) void {
     displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
     if (@as(i32, reg) <= LAST_LOCAL_REGISTER) {
         // stack.c subtracts in int, so a target below the local band prints negative.
-        abi.fmtCStr(errorMessage, "local register .{d:0>2}", .{@as(i32, reg) - FIRST_LOCAL_REGISTER});
+        abi.fmtCStr(errorMessage, "local register .{f}", .{abi.cZeroPadded(@as(i32, reg) - FIRST_LOCAL_REGISTER, 2)});
         moreInfoOnError("In function _swapRegs:", errorMessage, "is not defined!", null);
     } else {
         abi.fmtCStr(errorMessage, "register {d}", .{reg});

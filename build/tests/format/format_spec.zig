@@ -19,6 +19,7 @@
 
 const std = @import("std");
 const float_format = @import("float_format");
+const c_int_format = @import("c_int_format");
 
 extern fn snprintf(buf: [*]u8, size: usize, fmt: [*:0]const u8, ...) c_int;
 
@@ -85,6 +86,23 @@ fn proveNonNegZeroPad(
     }
 }
 
+/// Prove that `abi.cZeroPadded` prints a signed value, negatives included, as C
+/// `%0Nd` does.
+fn proveSignedZeroPad(
+    comptime label: []const u8,
+    comptime cspec: [:0]const u8,
+    comptime width: u8,
+    values: []const i64,
+) void {
+    var cbuf: [64]u8 = undefined;
+    var zbuf: [64]u8 = undefined;
+    for (values) |v| {
+        const c = cFmt(&cbuf, cspec, @as(c_int, @intCast(v)));
+        const z = std.mem.print(&zbuf, "{f}", .{c_int_format.cZeroPadded(v, width)}) catch unreachable;
+        expectEqualStr(label, cspec, "cZeroPadded", c, z, "signed");
+    }
+}
+
 /// Non-negative signed with a SPACE min-width, migrated via the unsigned cast.
 fn proveNonNegSpacePad(
     comptime label: []const u8,
@@ -145,6 +163,12 @@ pub fn main() !void {
     proveNonNegZeroPad("02d(nonneg->u)", "%02d", "{d:0>2}", &signed_nonneg);
     proveNonNegZeroPad("03d(nonneg->u)", "%03d", "{d:0>3}", &signed_nonneg);
     proveNonNegZeroPad("04d(nonneg->u)", "%04d", "{d:0>4}", &signed_nonneg);
+
+    // ---- Zero-padded signed over the whole range, negatives included: what
+    //      a site whose value can fall below zero calls. ----
+    proveSignedZeroPad("02d", "%02d", 2, &signed_all);
+    proveSignedZeroPad("03d", "%03d", 3, &signed_all);
+    proveSignedZeroPad("04d", "%04d", 4, &signed_all);
 
     // ---- Space-padded (min-width) unsigned: C `%Nu` right-justifies with
     //      spaces. Zig `{d: >N}` = fill ' ', align right, width N. ----
@@ -211,7 +235,7 @@ pub fn main() !void {
             std.debug.print("  UNEXPECTED: %04d and {{d:0>4}} agree on -42 (\"{s}\"); tighten the guard\n", .{c});
             fail_count += 1;
         } else {
-            std.debug.print("  guard confirmed: %04d(-42)=\"{s}\" != {{d:0>4}}=\"{s}\" -> signed zero-pad stays sprintf/non-negative-only\n", .{ c, z });
+            std.debug.print("  guard confirmed: %04d(-42)=\"{s}\" != {{d:0>4}}=\"{s}\" -> a signed zero-pad goes through cZeroPadded\n", .{ c, z });
         }
         check_count += 1;
     }

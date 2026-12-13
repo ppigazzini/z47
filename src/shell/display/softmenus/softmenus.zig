@@ -2541,7 +2541,7 @@ fn accToString(s: [*c]u8, x: f32) void {
         }
         s[i] = 0;
     } else {
-        abi.fmtCStr(s, "{d}E-{d:0>2}", .{ d, -e });
+        abi.fmtCStr(s, "{d}E-{f}", .{ d, abi.cZeroPadded(-e, 2) });
     }
 }
 

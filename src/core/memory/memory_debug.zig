@@ -34,7 +34,7 @@ pub fn debugMemory(message: [*:0]const u8) void {
     var index: i32 = 0;
     while (index < runtime.numberOfFreeMemoryRegions) : (index += 1) {
         const region = runtime.getFreeRegion(@intCast(index));
-        std.debug.print("{d: >2}{d: >6}{d: >7}\n", .{ index, region.blockAddress, region.sizeInBlocks });
+        std.debug.print("{d: >2}{d: >6}{d: >7}\n", .{ @as(u32, @intCast(index)), region.blockAddress, region.sizeInBlocks });
     }
 
     std.debug.print("\n", .{});

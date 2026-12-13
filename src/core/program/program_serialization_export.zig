@@ -218,8 +218,9 @@ pub fn programExportListing() void {
             runtime.writeBytes("\\par\n");
         }
 
-        // Line Number and base indent
-        const displayed = @as(i32, runtime.firstDisplayedLocalStepNumber) + @as(i32, line);
+        // Line Number and base indent. Unsigned, since a signed value printed with
+        // a width takes a '+'.
+        const displayed: u32 = @as(u32, runtime.firstDisplayedLocalStepNumber) + line;
         runtime.writeBytes(std.mem.print(&tmpp, "{d:0>4}:  ", .{displayed}) catch tmpp[0..0]);
         while (indent > 0) : (indent -= 1) {
             runtime.writeBytes(" ");

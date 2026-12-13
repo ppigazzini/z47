@@ -1109,6 +1109,11 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
                     .target = context.host_target,
                     .optimize = optimize,
                 }) },
+                .{ .name = "c_int_format", .module = b.createModule(.{
+                    .root_source_file = b.path("src/abi/c_int_format.zig"),
+                    .target = context.host_target,
+                    .optimize = optimize,
+                }) },
             },
         }),
     });

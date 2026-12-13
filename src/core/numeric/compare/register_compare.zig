@@ -615,7 +615,7 @@ fn compareRegisters(regist: u16, mode: u8) void {
         else => {
             compareTypeError(asRegister(regist));
             var message_buffer: [64]u8 = undefined;
-            const message = bufPrintZ(&message_buffer, "local register .{d:0>2}", .{@as(i32, regist) - FIRST_LOCAL_REGISTER});
+            const message = bufPrintZ(&message_buffer, "local register .{f}", .{abi.cZeroPadded(@as(i32, regist) - FIRST_LOCAL_REGISTER, 2)});
             runtime.moreInfoOnError("In function compareRegisters:", message, "is not defined!", null);
         },
     }
@@ -1031,7 +1031,7 @@ fn retainedIncDec(regist: u16, flag: u8, comptime function_name: [:0]const u8) v
         incDecDispatch(regist, flag);
     } else {
         var message_buffer: [64]u8 = undefined;
-        const message = bufPrintZ(&message_buffer, "local register .{d:0>2}", .{@as(i32, regist) - FIRST_LOCAL_REGISTER});
+        const message = bufPrintZ(&message_buffer, "local register .{f}", .{abi.cZeroPadded(@as(i32, regist) - FIRST_LOCAL_REGISTER, 2)});
         runtime.moreInfoOnError("In function " ++ function_name ++ ":", message, "is not defined!", null);
     }
 }
