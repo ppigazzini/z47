@@ -1,0 +1,23 @@
+# Headless HP 82240 print-out capture: 42PRA -> prttext / prtsnap
+
+flag ⎙ACT 1
+prttext clear
+reg K HI
+42pra
+
+set got [prttext]
+if {$got ne "HI\n"} {
+  error "prttext expected HI\\n, got: [string map {\n \\n} $got]"
+}
+puts "prttext ok: [string map {\n \\n} $got]"
+
+set bmp [prtsnap /tmp/prttext-hi]
+set f [open $bmp r]
+close $f
+puts "prtsnap ok: $bmp"
+
+prttext clear
+if {[prttext] ne ""} {
+  error "prttext clear left text: [prttext]"
+}
+puts "prttext clear ok"

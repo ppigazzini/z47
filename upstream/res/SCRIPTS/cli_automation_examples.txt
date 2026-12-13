@@ -1,0 +1,478 @@
+Scripted sim runs and screenshots (t47 / c47): A short rundown of practical examples.
+
+Build:  make simc47 t47
+        (exactly that; a bare "make t47" builds the R47-based t47 instead)
+        Alternate legal build, for R47 use: make simr47 t47
+        (the alternateive R47 build has a different key layout so the usage of the press command must be reviewed from this document, which is C47 flavoured)
+        Check the build:  ./t47 --help  would say either "C47 Sim" or "R47 Sim".
+
+t47 and c47 are one build, two front ends: t47 forces headless, c47 is the GTK twin and takes --headless. The whole DSL runs in both, press included.
+c47 moves to the executable's folder and reads res/ from there, with or without --headless, so give it absolute paths; t47 keeps the folder you ran it from.
+
+The legal and only accepted way to control, is to use commands, not item numbers. Bare commands are registered lowercase (m.dim 00, 42dim#, scatr): typed in
+capitals a bare command reads "invalid command name". xeq takes the catalog's own case (xeq M.DIM 00). item <n> is the fallback ONLY, not the first choice, for a
+name that cannot be typed. A constant is not one: reach it with CNST <n>, e.g.  cnst 4  = c = 299792458. A name with a gap needs quoting, not an exotic character:
+xeq "PLT f" xx  and  xeq {PLT f} xx  both resolve, while unquoted  xeq PLT f xx  fails with "'PLT' not found" because Jim split it into two words, and single quotes
+are not Jim quoting and fail the same way. The gap itself is dealt with below. What does have to be copied out of the --dslcommands list is a name carrying a glyph no
+keyboard types, such as Weibl⒫ or ∜Ȳ. That is the reason the list exists.
+A name carrying a bracket or a quote is not a fallback case either. It is missing from --dslcommands because either one breaks Jim parsing, so it is never registered
+as a bare command, and xeq and catfn still reach it by its catalog name. Braces protect it:  xeq {f'} vv  and  xeq {f"} vv  differentiate against the variable vv.
+
+CAUTION, calculator state: the sim starts from backup.cfg (t47) or backupR47.cfg (R47-based t47) in the working folder.
+DSP, HIDE, grouping and profile change how numbers render in stack, menus and graph text, so bmp comparisons hold only against the same setup.
+--reset = factory defaults, cfg not loaded: produce reference bmps from a --reset run and they reproduce on any machine.
+A profile switch like --jm is not factory defaults: the same 1E-35 captures differently under --jm and under --reset.
+  ./t47 --reset --exec '...'
+
+Normal screen (stack, menus, status bar):
+  ./t47 --exec 'nim 2; nim 3; xeq +; snap'
+
+Graphic screen (PIXEL / POINT / plot):
+  ./t47 --exec 'cllcd; nim 240; chs; nim 300; pixel; snap'
+  A screen the program drew is protected from snap's redraw, so both snap modes give an identical capture here. --snapskiprefresh changes nothing for PIXEL, POINT or
+  a plot; it still matters for a screen nothing has painted, where it leaves the start-up splash in place.
+  A program that writes to the screen with PIXEL, POINT, AGRAPH or ATEXT can capture a snap: end it PAUSE 1 SNAP. PAUSE 00 repaints,
+  but a SNAP after it, or a SNAP with no pause at all, saves the screen from before the run. After PAUSE 1 both snap modes give the same capture. A snap after xeq
+  cannot do it, --snapskiprefresh included: the program's end repaints the stack, and xeq waits through a pause, so a program ending in PAUSE 99 never returns.
+
+Stat graph (SCATR / HISTOX / HISTOY): Σ+ the data, then plot. Either snap mode captures them:
+  ./t47 --exec 'clΣ; nim 1; nim 1; xeq Σ+; nim 4; nim 2; xeq Σ+; nim 9; nim 3; xeq Σ+; nim 16; nim 4; xeq Σ+; nim 25; nim 5; xeq Σ+; xeq SCATR; snap'
+  Both axes scale to the data: the same five points written at 1E-50 give an identical capture.
+
+Plot test suite examples:
+  ./t47 --exec 'readp ./docs/appnotes/sources/AN0022/func.p47; xeq PLTROOT'
+  ./t47 -e 'readp ./res/PROGRAMS/FFX.p47; pgmplt FFX; nim 1e-50; nim 2e-50; xeq "PLT f" "x"; snap'
+  (the axis operand is the function's MVAR name, here "x", and the plot runs from Y to X. Since fe7d60abe a fresh name such as "xx" leaves the MVAR at 0 and
+   plots a flat line. Wrapping PLTf and SNAP in a program, the way PLTROOT does, works too.)
+  ./c47 --reset --headless --snapskiprefresh -e 'readp ./res/PROGRAMS/FFX.p47; pgmplt FFX; nim 1e-50; nim 2e-50; xeq "PLT f" "x"; snap'
+
+Programmed EQN solve and draw (cpxSlv and Draw as program steps; single-variable formulas only, the solve variable is picked up).
+Encode the listing with  ./rejig listing.txt -o eqndemo.p47 . rejig takes a whole program on one line, so a short one needs no indented block:
+    LBL 'CSLV' 'x^2+4' X.EDIT 1 5 cpxSlvˣʸ RTN
+    LBL 'DRW' 'x^2-4' X.EDIT -5 5 Draw_y^x RTN
+  (X.EDIT loads the string in X as the formula and drops it; X.SWAP exchanges. cpxSlvˣʸ takes the two guesses from Y and X; Drawˣʸ the plot range.)
+  ./t47 --reset --exec 'readp eqndemo.p47; xeq CSLV; puts "X=[reg X]"'   (root 0 - ix2)
+  ./t47 --reset --exec 'readp eqndemo.p47; xeq DRW; snap'                (parabola, roots -2 and 2)
+
+Loading a formula from the command line, with no program at all:
+  Put the text in X as a string, make an empty formula with EQ.NEW, then swap the two: ./t47 --reset --exec 'reg X "aa+bb+cc+dd"; eq.new; x.swap; enter; openm EQN; snap'
+  The swap leaves the old formula in X, an empty string for a formula just created, which is why the line ends with a fresh ENTER.
+  This loads and displays a formula, nothing more. An engine driven off it stops with "cannot convert Register 100 from a string", so to run f' or a solver put the
+  formula in with X.EDIT from a program, as the derivative example below does.
+  Multiply takes × or ·, and a * is read as the same thing. Divide takes / and the obelus ÷ alike. A star is shown as × and an obelus as /. Neither character can be
+  part of a variable name.
+
+Named variable as a program operand:
+  To store to or recall from a named variable, put the name in quotes:  STO 'cva'  or  RCL 'cva'.  rejig takes plain quotes ('cva') or curly quotes (‘cva’) and always
+  stores the curly form, so a decoded program reads back as  STO ‘cva’.  Without quotes it is no longer a variable: a bare  STO cva  does not encode, rejig stops with
+  invalid register: "cva";  STO A  is the lettered register A, never a variable of that name.
+  Reserved variables follow the same quoting rule:  STO '↓Lim'  and  RCL '↓Lim'  reach the integration lower limit (↑Lim, ACC and the rest likewise), while a bare
+  STO ↓Lim  fails like any bare name. Set the ∫f d limits from a program the same way:  2 STO '↑Lim'  0 STO '↓Lim'  then  ∫f d 'x'  integrates the variable x.
+  ACC has no other route: a program carrying a bare ACC step stops there, so the quoted store is how the integration accuracy is set:  1E-4 STO 'ACC'.  A loose
+  accuracy is what makes a nested integral finish in a usable time.
+  There is no plain command to delete a variable. CLV (also spelt DELITM) needs a TAM argument, so it only works as a program step, not on the --exec line, where it
+  reads "invalid command name". Delete one from inside a short program, the step being  CLV 'cvb'  between an  LBL 'DEL'  and its  RTN.
+  Unsure how an operand should be written? Decode a shipped program and copy the glyphs it prints:  ./rejig docs/appnotes/sources/AN0022/func.p47 -o out.txt  (look for
+  lines such as  RCL ‘x’).
+  The indirect forms are the arrow with no space after it:  →05  is the register that register 05 names and  →'var'  the register the variable var names. They work on
+  any step taking a register, so  RCL →05,  PGMPLT →01  and  FOR →'var'  all encode, and both forms are resolved again every time the step runs. res/PROGRAMS/INTDEMO.p47u
+  is a shipped listing using them.
+
+A program named as an operand needs a named label:
+  PGMSLV, PGMPLT, PGMINT and PGMDRV take the program they are to run as their operand, and that program has to be reached by a name: a global label in quotes,
+  PGMSLV 'FX', or a local named label, PGMSLV :FX:. A numeric label is not refused when you write it, by the editor or by rejig, but the engine will not run it. The
+  run stops with "unexpected parameter 1" and returns nothing at all. Measured on the same function both ways: solving x² - 2 between 0 and 2 returns
+  1.414... when the function is named :FX: and leaves 0 when it is named  01. GTO 01 and XEQ 01 are unaffected. It is only these four commands, the ones whose
+  operand is a whole program.
+
+A plain space finds a built-in command name that displays with a fancy gap:
+  Some built-in command names carry a narrow gap that is not a plain space: PLT f has a four-per-em (U+2005). Type one plain space and it is found anyway, so you never
+  need an exotic space, but two spaces are not one gap and fail. The plain space and the em, three-per-em, four-per-em, six-per-em, figure, punctuation and hair spaces
+  all count as one space, but only when a built-in command name is matched. A name you create yourself is untouched: a label or variable is matched exactly as written,
+  so one stored with a four-per-em is a different name from one with a plain space. Example, PLT f driven with a plain space:
+  ./t47 --reset --exec 'readp res/PROGRAMS/FFX.p47; pgmplt FFX; nim 1e-50; nim 2e-50; xeq "PLT f" xx; snap'
+
+Export a loaded program to RTF (GUI XPORTP needs a file chooser, the DSL does not):
+  ./t47 --reset --exec 'readp res/PROGRAMS/GudrmPL.p47; xportp GudrmPL res/PROGRAMS/GudrmPL.rtf'
+  (xportp <global label> <filename>.)
+
+Export / import a register data file (.d47) (GUI EXPreg / IMPORTr need a file chooser):
+  ./t47 --reset --exec 'nim 3; nim 4; ÷; expreg X quot.d47'        (export register X)
+  ./t47 --reset --exec 'impreg quot.d47; puts "X=[reg X]"'         (import, then read X: 0.75)
+  ./t47 --reset --exec 'nim 7; sto 00; expnrg 100 regs.d47'        (export the block R00..R99, EXPnrg)
+  (expnrg <n> <file> exports R00..R(n-1), n up to 126; same filename-override rules as expreg.)
+  (expreg <reg> <file>; impreg <file>; reg name as for reg, e.g. X, 00, A. The filename is verbatim, so the folder must exist; the GUI keeps .d47 in DATA/.)
+  (Headless there is no chooser to open, so a file function reached without a filename stops with a cannot-read/write error and a note on stderr. Always name the file.)
+
+Name the file for a keyboard-driven file function (iofile):
+  readp, impreg, expreg, expnrg, xportp and savest name their own file, but a file function reached by a key press or by  item  has no name to work from and stops
+  headless with  no file chooser without a GUI.  iofile <filename>  sets that name and calls nothing, so the next file function takes it. It is one shot: whichever
+  file call comes first consumes it. That is what lets the keyboard path itself be tested rather than the DSL twin of it. READP by key, from the I/O menu, f row, key one:
+  ./t47 --reset --exec 'iofile av.p47; menu {I/O}; press @f; press F1; snap'    (Program file loaded, and the program is in memory)
+  The same three presses with no iofile in front of them stop at the chooser note, which is the way to tell the two paths apart in a test.
+
+Write your own TSV from a running program (⎙xy, flag ⎙ACT clear):
+  With  ⎙ACT  clear, which is how a fresh sim starts,  ⎙xy  writes one tab separated line to a dated  DATA\*.REGS.TSV  instead of printing it: register X in
+  the first column, register Y in the second. Push the value first and the label second, so the label lands in X:  RCL 00 'MY CASE' ⎙xy DROPX DROPX.  A running program
+  can therefore log a row per step of a long test and you read the file afterwards. Send the rows where you want them with  tsvfn <name>  before the run.
+  That name takes a full path, exactly as snap does, so  tsvfn /Users/me/work/tbl  writes /Users/me/work/tbl.T47.TSV and nothing lands in the folder the sim was
+  started from. Delete the file first: tsvfn appends to whatever is there.
+  The printer glyph is U+2399 ⎙, the print screen symbol, not the U+1F5A8 🖨 printer emoji. Typed with the emoji the run stops at "system flag not found".
+  The file is opened, written and closed for each line, so a row already written survives whatever a later step does. Nothing is written while the calculator is on the
+  graph screen, so a program that has just plotted needs  CLSTK  first, which leaves the graph without stopping the run (CLRMOD and EXIT leave it too but both stop the
+  program, and EXITALL only closes menus).
+  A real is written as its stored value with trailing zeros dropped, not as the display shows it: under FIX 2, 2.345678 is written 2.345678, and 7080 as a real
+  comes out 7.08E+3. Store a count as a long integer and it is written as its digits.
+
+HP 82240 IR print-out capture (prttext / prtsnap), with ⎙ACT set:
+  IR print ops such as 42pra send bytes into the built-in 82240 decoder whether or not the print-out window is open. With ⎙ACT clear they do nothing, so set the
+  flag first:  flag ⎙ACT 1.  Alpha for 42PRA is register K by default, so a string there is enough:  reg K HI; 42pra.
+  prttext returns the UTF-8 characters of the print-out (graphic ESC columns are excluded).  prttext clear  empties the paper and the text buffer.
+  prtsnap [<basename>] writes the paper roll as a 1-bit BMP at one pixel per printer dot (glyphs and graphic data). With a name it produces basename.bmp; without
+  one a dated *-prt.bmp name is used. Unlike snap it does not touch the LCD and writes no TSV.
+  ./t47 --reset --exec 'flag ⎙ACT 1; reg K HI; 42pra; puts "got=[prttext]"'
+  ./t47 --reset --exec 'flag ⎙ACT 1; reg K HI; 42pra; prtsnap /tmp/prt-hi'
+  ./t47 --reset --script res/SCRIPTS/prttext.t47
+
+Jim Tcl scripting (the DSL is Jim: set, expr, while, if, for and puts all work):
+  ./t47 --reset --exec 'set s 0; set n 0; while {$n < 5} {set n [expr {$n + 1}]; set s [expr {$s + $n}]}; puts "sum=$s"'   (sum=15)
+  Step a script variable with  set n [expr {$n + 1}]  and never with Jim's incr. The calculator's INCR is registered under that name, so  incr n
+  adds one to a register called n and leaves the script variable where it was, and a loop stepped that way never ends. The calculator's own
+  INCR is the point of the name:  incr 01  adds one to register 01.
+  The names Jim keeps are +, -, *, /, %, if, while and for, because a script cannot be written without them and the calculator's IF, WHILE and FOR
+  are still reached with  xeq {IF}  and the rest. Every other calculator name is registered as itself.
+
+Register / named variable / flag write and read (complex values in braces; strings and more forms in values.t47):
+  ./t47 --reset --exec 'reg 05 3.5; var myv 2.5; flag SPCRES 1; puts "R05=[reg 05] myv=[var myv] SPCRES=[flag SPCRES]"'
+  ./t47 --reset --exec 'reg 10 {1 + ix2}; puts "R10=[reg 10]"'
+  A one-letter name given to var is the lettered register, not a variable of that name:  var x 5  writes stack register X, the same rule as  STO A  in a program. Name
+  a variable with two letters or more and it is unambiguous. The single letter reads as the named variable on the solver and integrator operands only, so  xeq SOLVE x
+  and  ∫f d x  do reach a variable called x.
+  reg decides the type from the text, so a value that reads as a number is stored as one and never as a string:  reg X 0123456789  gives a long integer and reads back
+  123456789, the leading zero gone. Text a number parser refuses is stored as a string:  reg X ABCDEFGHIJ  gives a 10 glyph string and  +  on two of them concatenates.
+  Write a string test with letters or glyphs, never with digits, or the case silently tests arithmetic instead:
+  ./t47 --reset -e 'reg X 0123456789; puts "X=[reg X]"'                                  (123456789, a long integer)
+  ./t47 --reset -e 'reg X ABCDEFGHIJ; puts "X=[reg X]"'                                  (ABCDEFGHIJ, a string)
+
+The as-displayed rounded number of a real X (disprealx), where reg X returns the stored value:
+  reg X returns register X as stored, all 34 digits, so a format set with DSP, FIX, SCI or ENG is not visible in it. disprealx returns the X line as the screen shows it
+  under the format in force. snapx captures that same line as a picture; disprealx returns it as text. It takes no argument and uses register X only. A non-real X, a long
+  integer or a complex among them, returns nothing.
+  ./t47 --reset -e 'fix 2; nim 1; nim 3; ÷; puts "disp=[disprealx] reg=[reg X]"'         (disp=0.33, reg=0.3333333333333333333333333333333333)
+  ./t47 --reset -e 'sci 4; nim 1; nim 3; ÷; puts "disp=[disprealx]"'                     (disp=3.3333e-1, the same value under SCI 4)
+  A pending temporary screen, the --reset splash among them, is kept off the X line for the reading, so disprealx called first after a reset returns 0. and not the splash.
+  Use the .d function to convert any convertable number to real, prior to using disprealx.
+  Use disprealx to assert what the user sees for a real X after a format change, and reg X to assert the stored value to 34 digits.
+
+Complex values (braces do NOT make one: reg X {1 + ix2} and var xx {1 + ix2} both store the TEXT; no command builds a complex matrix):
+  ./t47 --reset -e 'nim 0; nim 1; cc'                                                    (0 + ix1, CC takes Y as the real part and X as the imaginary)
+  ./t47 --reset -e 'nim 1; chs; xeq √Ϳ'                                                  (0 + ix1, the root of minus one; COMPLEX is NOT the imaginary unit)
+  ./t47 --reset -e 'press i'                                                             (0 + ix1, the i key)
+  ./t47 --reset -e 'nim 2; nim 2; m.dim 00; rcl 00; press i; xeq +'                      (adding i to a real matrix makes the whole matrix a CxMa of [0 i1])
+  ./t47 --reset -e 'xeq op_A'                                                            (the ELEC key [A], a ready 3 by 3 CxMa; bare op_a is the scalar a, so xeq)
+
+Distribution functions take their parameters from the stat registers, not from the stack:
+  Only the value goes in X. The Weibull pdf reads the shape from Q and the scale from S, so a scripted call writes those two with reg and keys in the value alone.
+  The normal pdf reads the mean from M and the standard deviation from S. Which registers a distribution uses differs from one distribution to the next.
+  ./t47 --reset --exec 'reg S 1.5; reg Q 2.5; nim 2; weibl⒫; puts "f=[reg X]"'          (0.3294099600746249339120285341074746)
+  ./t47 --reset --exec 'reg S 1; reg Q 0.5; nim 1e-30; weibl⒫; puts "f=[reg X]"'        (499999999999999.5000000000000002500)
+  ./t47 --reset --exec 'reg M 10; reg S 2; nim 12; norml⒫; puts "f=[reg X]"'            (0.1209853622595716748989150964677803)
+  The p in Weibl⒫ is a parenthesised letter that no keyboard types, so copy the name out of --dslcommands, typed with a subscript p the run stops
+  at invalid command name. reg X returns all 34 digits of the result, which is what a comparison against an independently computed value needs.
+
+Progress-monitor paths (MONIT) under a multi-second load, with a marker telling "ran and returned" from "hung" (markers: see Notes):
+  ./t47 --reset --exec 'flag MONIT 1; reg 01 -1; nim 2000000000000095000000000000777; xeq FACTORS; reg 01 1; puts "R01=[reg 01]"'
+  (the 31-digit semiprime = 1000000000000037 x 2000000000000021 runs tens of seconds in the sim, so the 1.024 s monitor tick fires throughout; R01=1 proves
+   FACTORS returned, and the factor matrix prints as ReMa rows on stdout. Two ~15-digit primes give seconds of load; small factors finish in microseconds.)
+
+Range screening:
+  equal limits:  ./t47 --exec 'readp ./res/PROGRAMS/FFX.p47; pgmplt FFX; nim 5; nim 5; xeq "PLT f" "xx"'
+                 (stdout: "plot range limits must be finite and distinct")
+  NaN or infinity into a plot limit is refused, and refused SILENTLY: nothing is printed and the run carries on, so read the limit back to see it:
+                 ./t47 --exec 'flag SPCRES 1; nim 1; nim 0; ÷; sto "↓Y"; nim 0; rcl "↓Y"; puts "downY=[reg X]"'    (0, where a finite value reads back)
+  (↑Y and ↓Y are the plot y-limit reserved vars, set by quoted STO such as  sto "↓Y";  ÷ is divide.)
+
+State save/load and register assertions (savest/loadst take a filename):
+  save a state:    ./t47 --reset --exec 'nim 2; nim 2; m.dim 00; savest good.sav'
+  load and check:  ./t47 --reset --exec 'loadst good.sav; rcl 00; 42dim#; puts "rows=[reg Y] cols=[reg X]"'
+  (m.dim dims a register to Y x X reals, rcl recalls it, 42dim# drops the X-matrix dimensions to Y=rows, X=cols.
+   reg <name> reads a register's display string but returns <unsupported> for a matrix, so assert dimensions via 42DIM#.
+   Register data also moves through hand-written .d47 files; format in AN0025.)
+
+Build a 3D vector, tag it spherical, and capture it under the VECTOR menu:
+  ./t47 --reset --exec 'flag BOLD 1; flag TRL0 0; sig 2; nim 1; nim 2; nim 3; xeq "zyx↔ ΁₃"; →sph; openm VECTOR; snap'
+  (nim fills Z, Y then X. →sph tags the display, the stored value stays rectangular. openm and menu VECTOR give byte-identical captures.
+   flag reaches BOLD and TRL0; the bold and trl0 commands toggle. Defaults are BOLD clear, TRL0 set. Screen: [ρθᵢⱼφₖ]M [ 3.74  63.4°  36.7° ]S.)
+
+A function a softmenu starts, headless (the equation derivative):
+  menu <name> officially opens the menu and works on headless too. Use braces because an apostrophe is not Jim quoting, and a script file because
+  that same apostrophe would close --exec quote pair. Skip the menu and the item still runs, but it reads "no variable selected for the derivative" and hands back 0,
+  so a missing menu shows up as a wrong answer rather than a failure.
+  Encode the formula loader with  ./rejig listing.txt -o eqr.p47 :
+    LBL 'EQR' '1/vv' X.EDIT RTN
+  and the script, one line, run as  ./t47 --reset --script deriv.t47 :
+    readp eqr.p47; xeq EQR; menu {f'}; var vv 1; xeq {Calc f'}; puts "deriv=[reg X]"
+  (d/dvv of 1/vv at vv = 1 is -1. Opening the menu selects the single variable and stops there, so put the point in that variable and then run the Calc f' softkey.
+   That key is Calc f', and the braces round it are for the apostrophe, exactly as they are round the menu name. The reading carries the finite difference error.)
+  A PROGRAM derivative is driven like SOLVE and ∫f d: PGMDRV names the program, then f' or f" names the variable. The point comes off the stack and the answer
+  replaces it:  nim 3; xeq PGMDRV FX2; xeq {f'} zz  answers 6 for a program squaring zz. The program MUST declare the variable with MVAR: leave the MVAR out and the
+  answer is 0 with nothing said, because the engine has no variable to move. The legacy >f'(x)< and >f"(x)< take a program label there instead.
+  What a script cannot do is open a program's MVAR menu. f' takes a variable, so a program name given to it becomes a variable and the run stops with "No program
+  specified"; that prompt is on the keyboard only, where it is f', the program name, ENTER, then the variable key to store the point and the same key again to
+  differentiate, with F1..F6 the variables in declaration order and the last softkey the step. An EQUATION does open its menu headless, which is the example above.
+
+Keyboard path (press): F1..F6 softkeys, @f/@g shifts, @k NN physical key (NN = 00..36), single ASCII, ENTER, R/S. Bare commands and xeq call the function direct,
+so TAM and softmenu decode need press. Matrix editor, cursor to 2;2:
+
+  press gives a key a press and a release. F1..F6, @f, @g and @k NN go into the key buffer, the buffer PAUSE and KEY? take a key from, and the buffer is
+  processed at once, as the calculator processes a key from its keyboard. F1..F6 take the path a softkey click takes, and the single press, which waits for a
+  second one, runs at once. @f and @g press the f and the g key of the layout. The C47 has one key for both, pressed once for f and twice for g, so press @f
+  twice gives g there. A single ASCII char, ENTER and R/S go in as Gtk key events in the GUI c47 and to the PC keyboard handlers headless. What press cannot
+  give a key is any duration, so neither long press ladder steps under it: use hold, below.
+  SHOW paging runs on the press and scripts fine.
+
+  A key kept down (hold): hold <key> <ms> presses the key, services the timers for that many milliseconds, then releases it. It takes "@k NN" and F1..F6
+  only, the two forms that have a press and a release of their own. A long press works through a ladder of stages, one stage per timeout while the key stays
+  down, and the stage the key is on when it is let go is the one that runs. That is what the readings below distinguish:
+  ./t47 --reset -e 'nim 5; nim 7; hold "@k 16" 200'       X=0 Y=5, the plain BACKSPACE, no stage reached
+  ./t47 --reset -e 'nim 5; nim 7; hold "@k 16" 1000'      X=0 Y=0, the first stage, CLSTK at 800 ms
+  ./t47 --reset -e 'nim 5; nim 7; hold "@k 16" 3200'      X=7 Y=5, past the last stage, so the release does nothing at all
+  ./t47 --reset -e 'nim 12; menu "Temp:"; hold F1 600'    -447.67, softkey 7, the f stage of the softkey ladder at 476 ms
+  ./t47 --reset -e 'nim 12; menu "Temp:"; hold F1 1400'   12, past the last stage of that ladder as well
+  Below the first stage a softkey runs its plain function, as press does: hold F1 at 0, 100 and 300 ms all give 53.6 on the same menu. The release leaves
+  that single press waiting for a second one, and hold runs it at once.
+  The stage times are JM_TO_CL_LONG, 800 ms per stage for a normal key, and the TIME_FN_* set for a softkey, all in defines.h. Which stages a key offers
+  depends on the M and F long press settings, so a reading taken under one setting does not transfer to another.
+  hold takes a third word, a capture name, the same optional name snap takes, and it captures while the key is still down, not after the release.
+  Only a capture taken during the press shows which stage the key is on, because the release repaints that line:
+  ./t47 --reset --snapskiprefresh -e 'nim 0.5; hold "@k 09" 3000 nopcap'   nopcap.bmp has NOP on the T line, the stage a run out lands on
+  A script never runs the main loop, which configures the timer callbacks, and that leaves the array with pointers that were never set, and the first timeout
+  would end the run. press and hold install the same list the GUI installs before they press, so no script needs to do it.
+
+  A name taking a TAM argument is not scriptable at all: m.editn answers "'M.EDITN' not scriptable". Reach it with press.
+
+  ./t47 --reset --exec 'nim 3; nim 3; m.dim 00; rcl 00; m.edit; press F6; press @f; press F6; snap'
+  (m.edit; M_EDIT F5/F6 = left/right, f-shifted = up/down; snap shows "2;2=".)
+  M.EDIT indexes X, so a later nim pushes the matrix out of X: index a numbered register instead where the test needs the stack. A program stops at M.EDIT: a marker
+  stored after that step never gets written.
+
+  XEQ a function by name from the keyboard: press XEQ, then alpha, type the letters, Enter. Alpha is f-shift on the XEQ key and raises the ' name prompt.
+  ./t47 --reset --exec 'nim 30; press "@k 05"; press @f; press "@k 05"; press "@k 21"; press "@k 08"; press "@k 14"; press ENTER; snap'
+  (@k 05 = XEQ; @f @k 05 = alpha; then @k NN types that key's letter, here 21 8 14 = S I N = SIN, so 30deg -> 0.5. Lowercase = @f first.)
+
+  A name with a special glyph takes it from an alpha softmenu. i ℂ (set complex input) needs ℂ off the αMath number-sets page:
+  ./t47 --reset --exec 'press "@k 05"; press @f; press "@k 05"; press @f; press "@k 08"; press " "; press F2; press "@k 22"; press "@k 22";
+     press "@k 22"; press @g; press F1; press ENTER; press 1; press ENTER'
+  (a long --exec breaks anywhere inside the quotes and still copies: the newline separates commands exactly as ; does, and leading spaces are ignored.)
+  (lowercase i = @f @k 08; F2 opens αMath, @k 22 x3 pages to the ℂ ℐ ℕ ℚ ℝ ℤ row, @g F1 = ℂ. After i ℂ a typed 1 is complex; ℝ = @g F5 for i ℝ.)
+
+SHOW (all-digit view). With the default snap one show is enough. Under --snapskiprefresh nothing repaints, so the capture holds the screen from before and you need a
+second show, or a page key, to paint the first. A capture no longer ends the view, so one run takes as many pages as you ask for, each after its own R/S:
+  long int, big font:    ./t47 --reset --exec 'nim 123456789012345678901234567890; show; snap'
+  long int, small font:  ./t47 --reset --exec 'nim 2; nim 1500; yˣ; show; snap'   (over 170 glyphs)
+  real, 34 digits:       ./t47 --reset --exec 'nim 1; nim 3; ÷; show; snap'
+  XY+Z exact (XFN):      ./t47 --reset --exec 'nim 1; nim 3; ÷; nim 7; nim 11; ÷; nim 13; nim 17; ÷; menu XFCNS; show; snap'
+  page 2:                ./t47 --reset --exec 'nim 2; nim 1500; yˣ; show; press R/S; snap'
+  tiny font:             ./t47 --reset --exec 'nim 2; nim 1500; yˣ; show; press R/S; press R/S; snap'
+  other register:        ./t47 --reset --exec 'nim 7; nim 9; show; press "@k 17"; snap'   ("@k 17" up and "@k 22" down step to another register)
+  every page, one run:   ./t47 --reset --exec 'nim 2; nim 1500; yˣ; show; snap p1; press R/S; snap p2; press R/S; snap p3; press R/S; snap p4'
+  (R/S cycles small-font pages of 10 lines, then tiny, then back to page 1; a page count over 2 needs a longer number.)
+  A string pages the same way: big font up to four lines, then standard pages, then tiny, then back. A page with more to come ends in an ellipsis and the next one starts
+  on the glyph it replaced, so nothing is dropped or repeated:
+  ./t47 --reset --exec 'reg X ABCDEFGHIJ; show; snap s1; press R/S; snap s2; press R/S; snap s3'      (s1 big font, s2 standard, s3 tiny)
+
+EXIT inside SHOW runs on the key release, not the press, so it is driven with hold, not press (press has no release, as the keyboard-path note above states). A short
+tap of EXIT closes SHOW: hold "@k 32" 200, where "@k 32" is the EXIT key. Held longer, EXIT cycles a two-stage ladder over the SHOW page, SNAP at the first stage and
+NOP at the second, and the SHOW page is repainted on release either way, so the box a stage leaves on the T line does not spoil it:
+  ./t47 --reset --snapskiprefresh -e 'nim 1; nim 3; ÷; show; show; hold "@k 32" 200 tap'     tap exits to the stack on release
+  ./t47 --reset --snapskiprefresh -e 'nim 1; nim 3; ÷; show; show; hold "@k 32" 900 snp'     snp.bmp shows SNAP on the T line, the SHOW page repainted behind it
+  ./t47 --reset --snapskiprefresh -e 'nim 1; nim 3; ÷; show; show; hold "@k 32" 2000 nop'    nop.bmp shows NOP on the T line, the SHOW page repainted behind it
+  (stages come at ~800 ms and ~1600 ms, the JM_TO_CL_LONG step of defines.h; hold captures while the key is down, so the box shows which stage was reached.)
+
+A function on a key, run from USER mode: ASN, resolve the name, press the target to-assign key, then set USER mode. Example SNAP onto key 00, then pressed over a SHOW:
+  ./t47 --reset --snapskiprefresh -e 'asn; asn resolve SNAP; press "@k 00"; flag USER 1; nim 2; nim 1500; yˣ; show; show; press "@k 00"; snap'
+  (asn enters assign mode, asn resolve SNAP sets the item, the press assigns it to key 00 and leaves assign mode, flag USER 1 turns USER on and the U indicator shows.)
+
+Temporary information screens (WHO, VERS, STO/RCL and the rest of the TI_ set): a plain snap captures these on its own.
+  ./t47 --reset --exec 'who; snap'
+  Under --snapskiprefresh nothing repaints, so there put one more harmless command after the one under test, else the capture holds the start-up splash:
+  ./t47 --reset --snapskiprefresh --exec 'who; nim 1; snap'
+
+Date and time in a capture: every capture carries the status bar date and time. A screen the program cleared with CLLCD, or drew on with PIXEL, POINT or AGRAPH, keeps
+its blank status bar instead.
+
+Conversions have no command name: the CONV menu items are outside the catalog, so none is registered and xeq answers "not found as label or function". Drive a
+conversion as a program step:  1  stone→kg  gives 6.35029318.
+  The other route needs no program: menu opens the conversion softmenu headless and its softkeys run the items. bottom row F1..F6 are items 1 to 6, middle row
+  (fF1..fF6) @f F1..F6 items 7 to 12, top row (gF1..gF6) @g F1..F6 items 13 to 18, and "@k 22" pages on to item 19. The menu name is the label on the softkey that
+  opens it, colon and all: Temp: for temperature, Mass: for mass.
+  ./t47 --reset -e 'nim 12; menu "Temp:"; press F1; puts "F=[reg X]"'      (12 °C -> 53.6 °F, the first item of Temp:)
+  ./t47 --reset -e 'nim 12; menu "Temp:"; press F5; puts "K=[reg X]"'      (12 °F -> 262.0388888888888888888888888888889 K, the fifth)
+  ./t47 --reset -e 'nim 1; menu "Mass:"; press @f; press F1'               (1 stone -> 6.35029318 kg, the seventh, so the f shift and F1)
+
+Setting CONVhp, the flag that lays a conversion softkey out the HP way round. Every CONV capture depends on it, so a bmp comparison must state which way it was:
+  The flag is named CONVⓗⓟ, the two letters being the circled h U+24D7 and the circled p U+24DF. flag takes the name as UTF-8 and converts it internally, so those
+  are the two characters to type. The tidy subscript pair ₕₚ is a different pair of glyphs and the run stops at "system flag not found". There is no number route
+  either: the flag is 0x8042, above the range flag reads as a digit string, so a bare number answers "flag number out of range".
+  ./t47 --reset -e 'puts "hp=[flag CONVⓗⓟ]"'                                (1, the factory setting, so an untouched --reset capture is always the HP layout)
+  ./t47 --reset -e 'flag CONVⓗⓟ 0; menu "Volume:"; snap'                    (cleared, the first key reads flozUK ->|<- galUK instead of galUK <-|-> flozUK)
+  The flag moves the units from one side of the key to the other and turns the arrows round with them; it changes nothing else. The same softkey runs the same
+  conversion either way, measured on Volume: F1, which gives 16.387064 with the flag set and with it clear.
+
+Menu names menu cannot reach, and names needing braces:
+  menu finds a softmenu by the name on the key that opens it, so a name carrying punctuation needs quoting or braces exactly as a command does:
+  menu {I/O} for the I/O menu, menu {P.FN3} for that one. A slash or a colon unquoted splits the line or reads as another word.
+  A DYNAMIC menu has no name to find. P.FN is built at the moment it is shown and carries -MNU_DYNAMIC in the menu table, so  menu {P.FN}  answers
+  'P.FN' not found however it is spelled, and the same holds for any other menu built that way. Reach those with keys: they are where the calculator
+  already is, or a softkey away from it. P.FN is the base menu of the program editor, so entering PEM opens it with no menu command at all.
+
+The program editor from the keyboard, and reading where the cursor ended up:
+  PRGM is the f shift on R/S, so PEM is entered with  press @f; press "@k 35".  The cursor moves on "@k 17" and "@k 22", and the editor's own bottom row is
+  LBL GTO XEQ RTN END P.FN1, so F5 keys an END. Nothing in the DSL reports which program the editor is in. Write the state and read it back instead: off writes
+  backup.cfg in the folder the sim was started from, and currentProgramNumber, currentLocalStepNumber and numberOfPrograms are plain lines in it. Copy t47 into a
+  scratch folder and run it there, or the run overwrites the backup.cfg you already have.
+    ./t47 --reset --exec 'readp av.p47; gto AAA; press @f; press "@k 35"; press "@k 22"; off'
+    grep -E '^(currentProgramNumber|currentLocalStepNumber|numberOfPrograms):' backup.cfg
+  Two facts a test of the editor depends on, both measured 2026-08-31. readp ADDS a program rather than replacing one, so a fresh sim that loads one program contains two
+  and the editor opens in the loaded one. GTO inside PEM does not move: GTO, then the PROG softkey, then the label softkey, entered a GTO 'AAA' step into the listing
+  and left the cursor where it was. Reach another program with  gto  before entering PEM, never from inside it.
+  An END keyed in PEM splits the open program at the cursor, and with AVALID set an END between an opening command and its closing command is refused with
+  Structure invalid and nothing inserted. Assert on the program size, which the editor prints on its step 0000 line, and capture it.
+
+Power cycle (backup.cfg; savest above is a SAVE file, no calcMode in it):
+  ./c47 --reset --exec '<setup>; off'   (off: writes backup.cfg, exits)
+  ./c47 --exec 'puts "R07=[reg 07]"'    (no --reset: restores it)
+  Writes the backup.cfg in the executable's folder: to spare your own, copy c47 to a scratch dir and symlink res/ beside it.
+
+Output: newest ./YYYYMMDD-HHMMSS00.bmp in the folder you ran the sim from (time is the sim clock).
+
+Notes:
+  ;              separates commands.
+  negative num   type the value then  chs   (nim 240; chs -> -240).
+  stack order    first nim -> Y, second nim -> X.
+  script file    ./t47 --headless --script file.t47   (instead of --exec).
+  snap           saves a screenshot; default redraws the whole screen first.
+  --snapskiprefresh  snap saves the screen as-is. A drawn or plotted screen is protected either way, so this only matters where nothing has painted.
+  item <n>       fallback only, see the top note.
+  --dslcommands  ./t47 --dslcommands writes t47-op-commands.txt: item number, command name, catalog name. Copy untypable names from it.
+  markers        set a register before the run (reg 01 -1) and read it after, to tell "the step ran and did nothing" from "the step never ran".
+  stale binary   a t47 older than the source fails silently, with a NaN result or a run that never returns, never an error. Check ls -l t47 against your last
+                 edit and rebuild before believing a reading.
+  snap <name>    writes <name>.bmp plus <name>.REGS.TSV.T47.TSV (stack as TSV) instead of the timestamp name.
+  snapmenu <name>  captures the softkey menu band only, 400 by 69. Same two files, same path rules, same optional name as snap.
+  snapx <name>     captures the register X line only, 400 by 39, the big bold numericFont band above the menu.
+  prttext        returns the HP 82240 print-out text;  prttext clear  empties it. Needs  flag ⎙ACT 1  before the print op.
+  prtsnap <name> writes the paper roll to <name>.bmp (1 pixel per printer dot). No LCD, no TSV.
+  menu <name>    opens the real softmenu headless, so menu-open side effects fire without keys (e.g. menu XFCNS above).
+  error mid-run  a calculator error makes every later step do nothing: put the step under test last, or markers lie.
+  tsvfn <file>   redirects TSV output; it APPENDS, delete the old .T47.TSV first.
+  one END only   a program file carries ONE program and therefore ONE END, at the very bottom. Routines are LBL blocks ending in RTN, one after another,
+                 with no END between them. A file with an END in the middle is several programs, and that is not allowed anywhere in this project: only
+                 the last program of such a file is checked as it loads, its structure numbers restart, and a listing of it reads as separate pieces.
+
+The same keystroke through each front end: GTK or non-GTK: See in brackets below:
+  Each block gives the same input to ./t47, to ./c47 --headless and to ./c47, then repeats it by the other route. The tag says whether that run made a Gtk
+  key event. A single ASCII char, ENTER and R/S make one in the GUI c47 and nowhere else. @f, @g, @k NN and F1..F6 never make one anywhere: they go into
+  the key buffer as calculator keys. Two routes reach most keys, one of each kind, and both give the same reading. Readings are shown to FIX 3; reg X returns 34 digits.
+
+  Typed digits. The characters 1, 2 and ENTER against the same three physical keys, 28, 29 and 12:
+    ./t47            --reset -e 'press 1; press 2; press ENTER'                    gives  12                    (non-GTK)
+    ./c47 --headless --reset -e 'press 1; press 2; press ENTER'                    gives  12                    (non-GTK)
+    ./c47            --reset -e 'press 1; press 2; press ENTER'                    gives  12                    (GTK)
+    ./c47            --reset -e 'press "@k 28"; press "@k 29"; press "@k 12"'      gives  12                    (non-GTK)
+    by name:         --reset -e 'nim 12'                                           gives  12                    (no key at all)
+
+  Polar number entry. k is i_pol, so this types 2 angle 30:
+    ./t47            --reset -e 'press 2; press k; press 3; press 0; press ENTER'  gives  1.732 + ix1.000       (non-GTK)
+    ./c47 --headless --reset -e 'press 2; press k; press 3; press 0; press ENTER'  gives  1.732 + ix1.000       (non-GTK)
+    ./c47            --reset -e 'press 2; press k; press 3; press 0; press ENTER'  gives  1.732 + ix1.000       (GTK)
+    The k shortcut is the route, by design. i_pol has no key on the C47 layout, so there is no @k twin, and the angle belongs to number entry, so no
+    command name reaches it either.
+
+  The LN key. The character l and physical key 04 are the same key:
+    ./t47            --reset -e 'nim 1; press l'                                   gives  0                     (non-GTK)
+    ./c47 --headless --reset -e 'nim 1; press l'                                   gives  0                     (non-GTK)
+    ./c47            --reset -e 'nim 1; press l'                                   gives  0                     (GTK)
+    ./c47            --reset -e 'nim 1; press "@k 04"'                             gives  0                     (non-GTK)
+    by name:         --reset -e 'nim 1; ln'                                        gives  0                     (no key at all)
+
+  f shift, then the LN key, so e to the x. The character f and the token @f both reach the shift:
+    ./t47            --reset -e 'nim 1; press f; press "@k 04"'                    gives  2.718                 (non-GTK)
+    ./c47 --headless --reset -e 'nim 1; press f; press "@k 04"'                    gives  2.718                 (non-GTK)
+    ./c47            --reset -e 'nim 1; press f; press "@k 04"'                    gives  2.718                 (GTK)
+    ./c47            --reset -e 'nim 1; press @f; press "@k 04"'                   gives  2.718                 (non-GTK)
+    by name:         --reset -e 'nim 1; ⅇˣ'                                        gives  2.718                 (no key at all)
+
+  g shift, then the R down key, so the xth root. Same pairing, the character g against the token @g:
+    ./t47            --reset -e 'nim 8; nim 3; press g; press "@k 08"'             gives  2                     (non-GTK)
+    ./c47 --headless --reset -e 'nim 8; nim 3; press g; press "@k 08"'             gives  2                     (non-GTK)
+    ./c47            --reset -e 'nim 8; nim 3; press g; press "@k 08"'             gives  2                     (GTK)
+    ./c47            --reset -e 'nim 8; nim 3; press @g; press "@k 08"'            gives  2                     (non-GTK)
+    by name:         --reset -e 'nim 8; nim 3; ∜Ȳ'                                 gives  2                     (no key at all)
+
+  Softkey. F1 of the STK menu is DROP, so the 8 goes and the 3 lands in X. Read all four registers: a roll down would have left the 8 in T.
+    ./t47            --reset -e 'nim 3; nim 8; menu STK; press F1'                 gives  X=3 Y=0 Z=0 T=0       (non-GTK)
+    ./c47 --headless --reset -e 'nim 3; nim 8; menu STK; press F1'                 gives  X=3 Y=0 Z=0 T=0       (non-GTK)
+    ./c47            --reset -e 'nim 3; nim 8; menu STK; press F1'                 gives  X=3 Y=0 Z=0 T=0       (non-GTK)
+    No second route: F1..F6 go into the key buffer in every front end, so there is no Gtk form of a softkey.
+    by name:         --reset -e 'nim 3; nim 8; dropx'                              gives  X=3 Y=0 Z=0 T=0       (no key at all)
+
+  R/S restarting a halted program. The program stores 1 in R00, halts on STOP, then stores 2, so R00 says which happened:
+    LBL 'RS1'  1  STO 00  STOP  2  STO 00  RTN
+    ./t47            --reset -e 'readp rs1.p47; reg 00 -1; xeq RS1'                gives  R00=1, the control, still halted
+    ./t47            --reset -e 'readp rs1.p47; reg 00 -1; xeq RS1; press R/S'     gives  R00=2                 (non-GTK)
+    ./c47 --headless --reset -e 'readp <abs>/rs1.p47; ...; press R/S'              gives  R00=2                 (non-GTK)
+    ./c47            --reset -e 'readp <abs>/rs1.p47; ...; press R/S'              gives  R00=2                 (GTK)
+    ./c47            --reset -e 'readp <abs>/rs1.p47; ...; press "@k 35"'          gives  R00=2                 (non-GTK)
+    by name:         --reset -e 'readp rs1.p47; ...; xeq RS1; stop'                gives  R00=1, no restart     (no key at all)
+  That last line is the point of press. The R/S FUNCTION and the R/S KEY are different things: stop by name leaves the program halted, only the key
+  restarts it. The same split is why SHOW pages from the key alone.
+
+snap takes a path:
+  The capture name holds a full path, so a script can write straight into the folder it wants without changing folder first. Both files follow the name.
+    ./t47 --reset -e 'nim 5; snap _Project_Improvements/_scratch/mywork/case1'
+  writes case1.bmp and case1.REGS.TSV.T47.TSV in that folder. The path is used verbatim and is relative to the folder you ran the sim from, so a c47 run
+  needs an absolute one. The folder must already exist: a missing folder prints ">>> SNAP: cannot open" and the script carries on.
+  Sim only. On the calculator the name stays short, for the DMCP DATA\ folder.
+
+snapmenu and snapx, the two part-screen captures:
+  snapmenu writes the softkey menu band alone, the three rows at the bottom of the screen. snapx writes the band above it, the register X line drawn in the big bold
+  numericFont. Both take the same optional name as snap and write the same two files, so  snapmenu case1  gives case1.bmp and case1.REGS.TSV.T47.TSV. Everything
+  else is snap as well: the redraw, --snapskiprefresh, a path in the name, and the stack written to the TSV.
+    ./t47 --reset -e 'press ENTER; nim 2; nim 3; xeq +; menu STK; snapmenu mnu; snapx xln'
+  mnu.bmp comes out 400 by 69 and xln.bmp 400 by 39, against 400 by 240 for a plain snap. The two bands are screen rows 171 to 239 and 132 to 170, and each one is
+  byte for byte those rows of a full snap taken in the same run.
+  snapmenu writes the band --dumpMenus1 writes: on the STK menu the capture is byte for byte the Menu_075_p1_STK.bmp of a --dumpMenus1 run.
+  A --reset run opens on the start-up splash and the register lines keep it until a key is pressed, which is what the press above is for. The menu band is painted
+  from the start, so snapmenu needs no key.
+
+The f or g shift in a capture (--snapkeepshift):
+  snap clears a pending f or g before it captures, so after  press @f  a plain snap shows no shift glyph and the next key is no longer shifted either.
+  --snapkeepshift leaves the shift in place: the glyph is in the capture and the next key still takes the shift.
+    ./t47 --reset --snapkeepshift -e 'press ENTER; press @f; snap fk'                             (fk.bmp has the f at the top left; without the option, none)
+    ./t47 --reset --snapkeepshift -e 'nim 1; press @f; snap fk; press "@k 04"; puts "X=[reg X]"'  (2.718, eˣ, so f survived the snap; without the option 0, ln 1)
+  The marker in the second line is what tells a kept shift from a cleared one, so a test of the shift glyph needs no picture viewer to be decisive.
+
+The ←ENG and ENG→ keys scale the power of ten shown for X and leave the global format alone:
+  They are on the DISP menu g row, ←ENG at @g F1 and ENG→ at @g F2, with CLENG at @g F3, and all three also answer to the bare commands ←eng, eng→ and cleng.
+  The first press brings X to the nearest multiple of three at or below its own power of ten, and steps one further, in the key's direction, when X already sits
+  on a multiple of three. Each press after that steps by three, ←ENG up and ENG→ down. Only X is scaled, the other registers keep the set format, and CLENG
+  clears the scaling. A complex number is scaled on both rectangular parts or on the polar magnitude, with the angle left alone.
+  A long integer of 34 digits or fewer, or a base ten short integer, is converted to a real first and then scaled. A longer long integer, or a short
+  integer in another base, is refused with Out of range and X is left unchanged.
+    ./t47 --reset --exec 'nim 1500000.; press ENTER; menu DISP; press @g; press F1; snapx x1'                                            (0.001 5×10⁹; 1500000 is on 10⁶, so ←ENG steps up off it)
+    ./t47 --reset --exec 'pfx 2; nim 123456.; menu DISP; press @g; press F1; snapx x2'                                                  (123.456 k, PFX shows the SI prefix)
+    ./t47 --reset --exec 'all 0; nim 123456.; nim 123456.; cc; menu CPX; press @g; press F2; menu DISP; press @g; press F1; snapx x3'     (174.593 1×10³ ∡ 45.000 00°, magnitude scaled, angle left)
+    ./t47 --reset --exec 'reg X 1500000; ←eng; puts "X=[reg X]"'                                       (real34 1500000, the long integer converted, then ←ENG scales it)
+    ./t47 --reset --exec 'reg X 99999999999999999999999999999999999; ←eng; puts "X=[reg X]"'          (35 digits, Out of range, X the long integer left unchanged)
+  snapx captures the X line alone, 400 by 39.
+
+Driving the TVM solver by key (menu TVM, store then solve):
+  The bottom row is F1 n, F2 I/a, F3 PV, F4 PMT, F5 FV, and the f row adds @f F2 i%, @f F4 pp/a, @f F5 cp/a. Enter a value and press a variable's key to store it, which arms
+  the solver. Press a variable's key with nothing entered to solve for it. A solve with no answer stops on an error and the X it leaves is not a result.
+    ./t47 --reset --exec 'menu TVM; nim 10; press F2; nim 1000; chs; press F3; nim 200; press F4; nim 0; press F5; nim 1; press @f; press F4; nim 1; press @f; press F5; press F1; puts "n=[reg X]"'
+    (7.272540897341719083319903674960022, ln2/ln1.1, for I/a 10, PV -1000, PMT 200, FV 0, pp/a cp/a 1; store the five knowns, then press the sixth to solve it)
+  The same by name, no menu and no key. Each TVM variable is a command: n, i/a, pv, pmt, fv, pp/a, cp/a and i%. It stores after a number is entered and solves
+  otherwise, as the key does and as the variable's own step does in a program (ENDP PMT in res/PROGRAMS/tvm/P1.p47u).
+    ./t47 --reset --exec 'nim 360; n; nim 15; i/a; nim 100000; pv; nim 0; fv; pmt; puts "PMT=[reg X]"'
+    (-1264.444021565043387690640169724623, the softkey route gives the same 34 digits)

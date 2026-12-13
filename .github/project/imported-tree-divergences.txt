@@ -48,12 +48,6 @@ tools/pgemu
 # .p47 reproductions of the bugs found in it. They patch a Go program outside
 # this tree; nothing here builds or reads them.
 tools/rejig
-# The Jim Tcl interpreter of upstream's T47 DSL, a submodule there, and the T47
-# scripts and command-line automation guide that run on it. z47 has no T47 DSL
-# yet, not ruled out, so nothing in z47 could build the one or run the other;
-# its simulator answers a script switch as upstream's build without Jim does.
-dep/jimtcl
-res/SCRIPTS
 # The generator of src/testSuite/tests/conversions.txt, which upstream's meson
 # build reruns before its testSuite. z47 runs the imported corpus as it is: the
 # testSuite is upstream's, unmodified.
