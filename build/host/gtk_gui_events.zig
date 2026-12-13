@@ -226,18 +226,133 @@ fn keyReleasedNow(widget: ?*anyopaque, event: *const GdkEventKey) c_int {
 }
 
 // Closing the window switches the calculator off: the main loop takes the
-// request, and the simulator saves and closes when the main loop ends. A second
-// close leaves at once.
+// request, and the simulator saves and closes when the main loop ends. A script
+// run saves nothing, and a second close leaves at once.
 var quitPushed: bool = false;
 pub fn deleteCalc(widget: ?*anyopaque, event: ?*anyopaque, data: ?*anyopaque) callconv(.c) c_int {
     _ = widget;
     _ = event;
     _ = data;
-    if (quitPushed) {
+    if (scriptingActive or quitPushed) {
         exit(0);
     }
     quitPushed = true;
     keyPushQuit();
+    return 1;
+}
+
+// Set by the T47 DSL while a script runs.
+pub export var scriptingActive: bool = false;
+
+const GDK_KEY_PRESS: c_int = 8;
+const GDK_KEY_RELEASE: c_int = 9;
+const GDK_CURRENT_TIME: u32 = 0;
+
+// The key scriptInjectGtkKey hands the GTK thread, which guiRunSync waits for,
+// and whether the window received it.
+const ScriptKey = struct {
+    keyval: u32,
+    injected: c_int,
+};
+var scriptKey: ScriptKey = .{ .keyval = 0, .injected = 0 };
+
+extern var frmCalc: ?*anyopaque;
+extern fn gtk_widget_get_realized(widget: ?*anyopaque) c_int;
+extern fn gtk_widget_get_window(widget: ?*anyopaque) ?*anyopaque;
+extern fn gtk_widget_has_focus(widget: ?*anyopaque) c_int;
+extern fn gtk_widget_grab_focus(widget: ?*anyopaque) void;
+extern fn gtk_events_pending() c_int;
+extern fn gtk_main_iteration() c_int;
+extern fn gdk_window_get_display(window: ?*anyopaque) ?*anyopaque;
+extern fn gdk_display_get_default_seat(display: ?*anyopaque) ?*anyopaque;
+extern fn gdk_seat_get_keyboard(seat: ?*anyopaque) ?*anyopaque;
+extern fn g_object_ref(object: ?*anyopaque) ?*anyopaque;
+// GdkEvent is a union whose key member starts it, so the events are bound as
+// that member. gdk_event_new sets every field to 0.
+extern fn gdk_event_new(event_type: c_int) ?*GdkEventKey;
+extern fn gdk_event_set_device(event: *GdkEventKey, device: ?*anyopaque) void;
+extern fn gdk_event_put(event: *const GdkEventKey) void;
+extern fn gdk_event_free(event: *GdkEventKey) void;
+extern fn guiRunSync(func: *const fn (data: ?*anyopaque) callconv(.c) void, data: ?*anyopaque) void;
+extern fn keyDispatchNow() void;
+
+// Fills a new key event the way a press on the window would: the window, sent,
+// at the current time, no modifier, the key. The other fields stay 0.
+fn fillScriptKeyEvent(key: *GdkEventKey, window: ?*anyopaque, keyval: u32) void {
+    key.window = g_object_ref(window);
+    key.send_event = 1;
+    key.time = GDK_CURRENT_TIME;
+    key.state = 0;
+    key.keyval = keyval;
+}
+
+// Puts a press and a release of the key to the window, on the GTK thread, and
+// has GTK deliver them: keyPressed and keyReleased push them to the key buffer.
+fn injectGtkKey(data: ?*anyopaque) callconv(.c) void {
+    _ = data;
+    const keyval = scriptKey.keyval;
+    scriptKey.injected = 0;
+    if (frmCalc == null or gtk_widget_get_realized(frmCalc) == 0) {
+        return;
+    }
+
+    const window = gtk_widget_get_window(frmCalc) orelse return;
+
+    if (gtk_widget_has_focus(frmCalc) == 0) {
+        gtk_widget_grab_focus(frmCalc);
+    }
+
+    const display = gdk_window_get_display(window);
+    const seat = if (display != null) gdk_display_get_default_seat(display) else null;
+    const keyboard = if (seat != null) gdk_seat_get_keyboard(seat) else null;
+    const press_event = gdk_event_new(GDK_KEY_PRESS);
+    const release_event = gdk_event_new(GDK_KEY_RELEASE);
+    const press = press_event orelse {
+        if (release_event) |release| gdk_event_free(release);
+        return;
+    };
+    const release = release_event orelse {
+        gdk_event_free(press);
+        return;
+    };
+
+    fillScriptKeyEvent(press, window, keyval);
+    fillScriptKeyEvent(release, window, keyval);
+
+    if (keyboard != null) {
+        gdk_event_set_device(press, keyboard);
+        gdk_event_set_device(release, keyboard);
+    }
+    gdk_event_put(press);
+    gdk_event_put(release);
+    gdk_event_free(press);
+    gdk_event_free(release);
+
+    while (gtk_events_pending() != 0) {
+        _ = gtk_main_iteration();
+    }
+    scriptKey.injected = 1;
+}
+
+// A key press of the T47 DSL with the window up. The script is the main loop
+// that empties the key buffer.
+pub export fn scriptInjectGtkKey(keyval: u32) callconv(.c) c_int {
+    scriptKey = .{ .keyval = keyval, .injected = 0 };
+    guiRunSync(&injectGtkKey, null);
+    keyDispatchNow();
+    return scriptKey.injected;
+}
+
+// Headless twin of scriptInjectGtkKey: no window to receive an event, so the
+// key goes to the key buffer directly. The key handlers read keyval and state
+// only, and the release clears event_keyval and SHIFT_State. The script is the
+// main loop that empties the buffer.
+pub export fn scriptInjectKeyHeadless(keyval: u32) callconv(.c) c_int {
+    const keyEvent: GdkEventKey = .{ .type = 0, .window = null, .send_event = 0, .time = 0, .state = 0, .keyval = keyval };
+    keyPushPcEvent(&keyEvent, true);
+    keyDispatchNow();
+    keyPushPcEvent(&keyEvent, false);
+    keyDispatchNow();
     return 1;
 }
 
