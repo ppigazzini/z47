@@ -7,6 +7,7 @@ build/tools/translate_c/generate_catalogs.h
 build/tools/translate_c/generate_testpgms.h
 build/tools/translate_c/ttf2_raster_fonts.h
 build/tools/translate_c/abi_layout_oracle.h
+build/tools/translate_c/jim_boundary.h
 
 [extern-symbols]
 build/firmware_audio_runtime.zig

@@ -4,6 +4,7 @@ const abi_host = @import("../abi_host.zig");
 const build_common = @import("../common.zig");
 const host_builders = @import("builders.zig");
 const host_platform = @import("platform.zig");
+const jim = @import("jim.zig");
 const shortint = @import("../shortint/shortint.zig");
 const calc_state = @import("../state/calc_state.zig");
 const constants = @import("../constants/constants.zig");
@@ -1224,6 +1225,22 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const run_ringbuffer_test = b.addRunArtifact(ringbuffer_test);
     const ringbuffer_test_step = b.step("keyboard_ringbuffer_test", "Run the key ring-buffer mechanics tests");
     ringbuffer_test_step.dependOn(&run_ringbuffer_test.step);
+
+    // Jim Tcl as the T47 DSL will link it, through z47's binding. Jim's C and
+    // the test both take UBSan, Jim with the vendored-C exclusions, so the lane
+    // runs the interpreter under the same checks as the sanitizing lanes.
+    const jim_test_module = b.createModule(.{
+        .root_source_file = b.path("build/tests/jim/jim_test.zig"),
+        .target = context.host_target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    jim_test_module.sanitize_c = .full;
+    jim_test_module.addImport("jim", jim.addBinding(b, context.host_target, optimize, .full));
+    const jim_test = b.addTest(.{ .root_module = jim_test_module });
+    const run_jim_test = b.addRunArtifact(jim_test);
+    const jim_test_step = b.step("jim_test", "Run Jim Tcl through z47's binding, as the T47 DSL will");
+    jim_test_step.dependOn(&run_jim_test.step);
 
     // The idiomatic-refactor colocated `test {}` blocks. These
     // are hermetic (no C runtime) -- the L1 abi ABI-contract asserts and, as the

@@ -111,7 +111,7 @@ upstream C47 itself. z47's pages do not restate them; see the page map in
 | `docs/` | z47 | maintained developer documentation |
 | everything under `upstream/` (`src/`, `dep/`, `res/`, `LIBRARY/`, `docs/`, `subprojects/`, `Makefile`, `meson.build`, `tools/`) | imported upstream | original calculator C sources, assets, legacy build graph, and helper tools -- read-only audit and parity reference |
 | `upstream/dep/DMCP_SDK` and `upstream/dep/DMCP5_SDK` | imported SwissMicros SDKs | hardware build inputs used by the Zig-owned firmware flow |
-| `upstream/dep/jimtcl` | imported Jim Tcl, the submodule upstream pins | the interpreter of upstream's T47 DSL; no z47 build compiles it yet |
+| `upstream/dep/jimtcl` | imported Jim Tcl, the submodule upstream pins | the interpreter of upstream's T47 DSL; the `jim_test` lane compiles it, and no product links it |
 
 ## Port Boundary Summary
 
@@ -122,7 +122,7 @@ upstream C47 itself. z47's pages do not restate them; see the page map in
 | GTK host layer (`upstream/src/c47-gtk`) | ported to Zig under `build/host/gtk_*.zig`; the ported C files are filtered out of the build (`filterGtkSources`) |
 | DMCP/DMCP5 firmware HAL (`upstream/src/c47-dmcp*`) | audio, file-I/O, print-IR, and console HAL ported to Zig under `build/firmware_*_runtime.zig`; firmware core is the Zig owners |
 | testSuite HAL (`upstream/src/testSuite/hal/*.c`) | ported to Zig (`build/tests/testsuite_hal.zig`) and linked instead of the C HAL |
-| T47 DSL (`upstream/src/t47`, `upstream/dep/jimtcl`, `upstream/res/SCRIPTS`) | not ported: no z47 build compiles the DSL or Jim, and the simulator answers `--script`, `--exec` and a bare `--headless` as upstream's build without Jim does |
+| T47 DSL (`upstream/src/t47`, `upstream/dep/jimtcl`, `upstream/res/SCRIPTS`) | not ported: no z47 build compiles the DSL, only the `jim_test` lane compiles Jim, and the simulator answers `--script`, `--exec` and a bare `--headless` as upstream's build without Jim does |
 | `upstream/dep/decNumberICU` | retained vendored C, compiled by Zig for the host and the generators, and by `arm-none-eabi-gcc` for the firmware |
 | GTK 3, GMP, FreeType 2, optional PulseAudio | retained external C libraries linked from Zig (host) |
 | SwissMicros DMCP/DMCP5 SDKs and GMP | retained external C compiled and linked by `arm-none-eabi-gcc` (firmware); GMP is cross-built from source by `addArmGmpBuild` in `build/firmware.zig`, with upstream's `upstream/subprojects/packagefiles/gmp-6.2.1/` overlay laid over the staged source (see [firmware-and-distribution.md](firmware-and-distribution.md)) |

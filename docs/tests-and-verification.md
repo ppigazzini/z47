@@ -173,6 +173,7 @@ See [official-references.md](official-references.md).
 | abi struct-layout parity | `../build/tests/abi_layout/` | `zig build abi-layout-parity --summary none` |
 | per-owner behavioral parity | `../src/<domain>/`, `../build/tests/<owner>/` | `zig build <owner>_parity --summary none` (see below) |
 | native Zig unit tests (no C oracle) | `../build/`, `src` module tests | `zig build test:unit --summary none` |
+| Jim Tcl as z47 builds it, run through the Zig binding | `../build/host/jim.zig`, `../build/tests/jim/` | `zig build jim_test --summary none` (needs the `jimtcl` submodule) |
 | every `test` block is a test root (one only imported is never run) | `../.github/project/check-test-reachability.py` | `python3 .github/project/check-test-reachability.py --repo-root .` |
 | host simulator build | `../build/host/` | `zig build sim --summary none` |
 | host live-behavior smoke | `../build/host/simulator_smoke.sh` | `zig build simulator_smoke --summary none` (non-blocking; known Xvfb pixman over-read) |

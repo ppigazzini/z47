@@ -57,6 +57,8 @@ build-registration slices shared by the host and firmware domains.
 | `../build/host/builders.zig` | simulator and host test/parity executable builders |
 | `../build/host/steps.zig` | public host, generator, docs, clean, and verification steps |
 | `../build/host/platform.zig` | GTK, FreeType, Windows pkg-config, and system path glue |
+| `../build/host/jim.zig` | Jim Tcl as a static library, from upstream's Meson source list and its per-OS `jimautoconf` header, and `addBinding`, the module that carries the translated `jim.h` and links the library |
+| `../build/host/jim_runtime.zig` | z47's binding over Jim's API, in `jim.h`'s spellings, for the T47 DSL |
 | `../build/host/gtk_*.zig` | Zig GTK 3 host layer that replaces the imported `../upstream/src/c47-gtk` C |
 | `../build/firmware.zig` | firmware orchestration, SDK integration, CRC helper, cross-GMP bootstrap, and the DM42 per-package `OPTION_*` table (`dm42Package`) |
 | `../build/firmware_*_runtime.zig` | Zig DMCP/DMCP5 HAL (audio, file I/O, print IR, console) that replaces the upstream firmware C; the console owner's part in the firmware RAM budget is on [firmware-and-distribution.md](firmware-and-distribution.md) |

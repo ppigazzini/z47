@@ -9,7 +9,10 @@
     "decNumberICU/",
     "dep/DMCP_SDK/",
     "dep/DMCP5_SDK/",
-    "dep/forcecrc32.c"
+    "dep/forcecrc32.c",
+    "dep/jimtcl/",
+    "jimtcl/",
+    "src/t47/jimgen/"
   ],
   "first_party_prefixes": [
     "src/"

@@ -21,7 +21,7 @@ counts are all checkable in seconds, and a plausible wrong one survives review.
 ## Setup
 
 ```sh
-git submodule update --init   # required before any dmcp* target
+git submodule update --init   # required before any dmcp* target and jim_test
 uv sync                       # repo Python tooling into .venv
 ```
 

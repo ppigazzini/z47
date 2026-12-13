@@ -97,6 +97,9 @@ zig build tone_parity
 zig build keyboard_ringbuffer_test
 zig build state-progmem-test
 zig build idiom-test
+# Jim Tcl, the T47 DSL's interpreter, built as upstream's meson builds it and
+# run through z47's binding under UBSan.
+zig build jim_test
 zig build both
 # The headless GUI smoke. simulator_smoke.sh itself tolerates exactly one end:
 # the simulator dying of SIGSEGV, the pixman SSE2 composite over-read under Xvfb
