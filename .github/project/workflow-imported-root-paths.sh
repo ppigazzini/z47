@@ -15,6 +15,7 @@ generated_artifact_paths=(
 
 host_package_common_paths=(
     "res/PROGRAMS"
+    "res/SCRIPTS"
     "res/STATE"
     "res/c47_pre.css"
     "res/C47.png"
@@ -24,7 +25,7 @@ host_package_common_paths=(
     "res/fonts/C47__StandardFont.ttf"
 )
 
-workflow_direct_ref_pattern='docs/code/requirements\.txt|src/generated/|res/PROGRAMS|res/STATE|res/c47_pre\.css|res/C47\.png|res/C47short\.png|res/R47\.png|res/R47short\.png|res/c47\.xpm|res/fonts/C47__StandardFont\.ttf|res/testPgms/|res/tone|res/c47\.reg|res/r47\.reg'
+workflow_direct_ref_pattern='docs/code/requirements\.txt|src/generated/|res/PROGRAMS|res/SCRIPTS|res/STATE|res/c47_pre\.css|res/C47\.png|res/C47short\.png|res/R47\.png|res/R47short\.png|res/c47\.xpm|res/fonts/C47__StandardFont\.ttf|res/testPgms/|res/tone|res/c47\.reg|res/r47\.reg'
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -159,6 +160,7 @@ stage_host_package_common() {
 
     mkdir -p "$stage_dir"
     copy_required_relative "res/PROGRAMS" "$stage_dir"
+    copy_required_relative "res/SCRIPTS" "$stage_dir"
     copy_required_relative "res/STATE" "$stage_dir"
     copy_required_relative "res/c47_pre.css" "$stage_dir"
     copy_required_relative "res/C47.png" "$stage_dir"
@@ -182,7 +184,7 @@ stage_host_package_windows() {
 validate_static_path_lists() {
     local expected_count actual_count
 
-    expected_count=8
+    expected_count=9
     actual_count="${#host_package_common_paths[@]}"
     if [[ "$actual_count" -ne "$expected_count" ]]; then
         fail "host_package_common_paths drifted from the staged common package mapping"

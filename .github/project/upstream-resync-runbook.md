@@ -164,6 +164,36 @@ What still needs attention on a resync:
    copy: use `build/tests/c43_oracle.zig`'s `addUpstreamHeaderRoots` and include c43's
    own headers.
 
+### 2c. A Jim bump
+
+Upstream pins Jim Tcl as the `dep/jimtcl` submodule, and regenerates what it
+bakes from Jim under `src/t47/` with `src/t47/regen-jim-baked` when it moves
+it: the Tcl libraries and static-extension loaders in `src/t47/jimgen`, the
+per-OS `jimautoconf` headers and `jim-config.h`. The import carries the gitlink
+and those files with the pin, and `check-imported-tree-pin.py` holds the gitlink
+at upstream's commit, so z47 regenerates nothing. The worklist's JIM section
+names a range that moves either.
+
+After the import:
+
+1. `git submodule update --init upstream/dep/jimtcl`, so the build reads the
+   new sources.
+2. Diff `src/t47/meson.build` across the range. `build/host/jim.zig` lists
+   Jim's core, extension, platform and baked sources and its C flags in
+   meson's order, and follows any change by hand.
+3. Diff `jim.h` across the two Jim commits. `build/host/jim_runtime.zig`
+   re-derives the header's macros and inline functions over its struct fields
+   (`Jim_IncrRefCount`, `Jim_SetResult`, `Jim_CmdPrivData` and the rest), so a
+   change to either is ported there; the rest of the binding is translated from
+   `build/tools/translate_c/jim_boundary.h` on every build.
+4. If upstream's `.gitmodules` changed Jim's URL, reconcile z47's root
+   `.gitmodules` by hand: the import leaves that file out and names it. The
+   package notices read the URL from it and the commit from the gitlink, and
+   copy Jim's `LICENSE`, so they need no edit.
+
+The lanes that reach Jim are `jim_test`, `t47_spec`, `t47_value_parity`,
+`t47_dsl_parity` and `t47_trace_spec`.
+
 ## 3. THE GATE — run the full local gate before every push
 
 **`PATH="$PWD/.venv/bin:$PATH" bash .github/project/run-local-gate.sh`**

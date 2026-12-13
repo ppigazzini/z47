@@ -201,9 +201,11 @@ being cached.
   (`build_common.Board`: host, the DM42, DMCP5) and a `linkage`
   (`build_common.Linkage`: product, testSuite, fake-runtime harness); OLD_HW,
   DMCP_BUILD, TESTSUITE_BUILD, EXTRA_INFO_ON_CALC_ERROR and the fake surfaces all
-  derive from those two, and an object's name is a label. The host context builds
-  one set of its shared objects per linkage, and a builder asserts the set it was
-  given.
+  derive from those two, and an object's name is a label. The frontier,
+  keyboard-state and GTK options also take `t47`, upstream's `-DT47`, from which
+  MONITOR_IRPRINT and VERBOSE_MINIMUM derive with the linkage. The host context
+  builds one set of its shared objects per linkage, and one more for `t47`, and a
+  builder asserts the set it was given.
 - Take a value an imported header defines from the `build_common` reader for it
   (`upstreamVersion1`, `libraryFnBase`, `systemDataBlockBase`,
   `ramSizeInBlocks`), never from a copy. The readers parse the pinned header at

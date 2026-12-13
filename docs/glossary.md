@@ -50,7 +50,8 @@ cost time in this repo too:
 The terms z47's own pages lean on hardest, so you know what to look up: `item`
 and the item table, `softmenu`, `calcMode`, `real34`/`complex34`/long integer,
 `TAM`, `HAL`, `QSPI`/`TO_QSPI`, `DMCP`/`DMCP5`, `DMCP_PACKAGE`, `OLD_HW`/
-`NEW_HW`, the `.p47`/`.s47`/`.d47` file extensions, and upstream's own coverage
+`NEW_HW`, the `.p47`/`.s47`/`.d47`/`.t47` file extensions, the T47 DSL and Jim
+Tcl, its interpreter, and upstream's own coverage
 cases: a **cov test** or **`*Cov` function** is a C coverage case inside
 `upstream/src/testSuite/testSuite.c`, driven from a `*_cov.txt` corpus file, for
 behaviour no keystroke sequence can reach.
@@ -99,3 +100,4 @@ Each of these has cost someone time here.
 | **test** | `zig build test`, the corpus run | `zig build test:unit`, native Zig unit tests with no C oracle |
 | **c43** | the upstream repository name | the local clone the differential builds from |
 | **drawer** | a dumping-ground file the filename gate bans | one build-object directory, carved by dependencies, not by file count |
+| **T47** | upstream's scripting DSL: Tcl, run by Jim Tcl, with the calculator's commands added, which every simulator that carries Jim runs with `--script` and `--exec` | `t47`, the R47 simulator built with `-DT47`, which leaves out the simulator's traces (`zig build t47`) |

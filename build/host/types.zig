@@ -34,6 +34,9 @@ pub const StackStateObjects = stack.RuntimeObjects;
 /// one linkage's keyboard object beside another's stack object.
 pub const SharedObjects = struct {
     linkage: build_common.Linkage,
+    /// Upstream's -DT47, the `make t47` build. The set's objects are compiled
+    /// with it, and a builder passes it to the objects it compiles itself.
+    t47: bool,
     shortint: ShortIntObjects,
     keyboard_state: KeyboardStateObjects,
     stack_state: StackStateObjects,
@@ -53,6 +56,9 @@ pub const Context = struct {
     /// The shared objects every executable whose C half is compiled with
     /// TESTSUITE_BUILD links.
     testsuite_objects: SharedObjects,
+    /// The shared objects the t47 executable links: the product's, but for a
+    /// keyboard-state object compiled with T47.
+    t47_objects: SharedObjects,
 };
 
 pub const SimulatorOutputs = struct {

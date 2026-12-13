@@ -672,6 +672,29 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     both_step.dependOn(&sim_install.step);
     both_step.dependOn(&simr47_install.step);
 
+    // Upstream's `make t47`: the R47 simulator built with -DT47, which leaves out
+    // its MONITOR_IRPRINT and VERBOSE_MINIMUM traces, installed as t47.
+    // Upstream's packages do not carry it.
+    const t47 = host_builders.addSimulator(
+        b,
+        context.host_target,
+        "r47",
+        "t47",
+        optimize,
+        context.core_sources,
+        context.gtk_sources,
+        context.common,
+        context.version_headers_dir,
+        context.generated,
+        context.t47_objects,
+        "USER_R47",
+        null,
+        product_dsl,
+    );
+    const t47_install = b.addInstallArtifact(t47, .{});
+    const t47_step = b.step("t47", "Build the R47 simulator as upstream's make t47 builds it, installed as t47");
+    t47_step.dependOn(&t47_install.step);
+
     const simulator_smoke_cmd = build_common.addBashCommandFmt(b,
         \\bash build/host/simulator_smoke.sh zig-out/bin/c47 C47
         \\bash build/host/simulator_smoke.sh zig-out/bin/r47 R47
@@ -1010,6 +1033,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.generated,
         .{
             .linkage = .testsuite,
+            .t47 = false,
             .shortint = context.testsuite_objects.shortint,
             .keyboard_state = cov_keyboard_state_objects,
             .stack_state = cov_stack_state_objects,
@@ -1341,39 +1365,54 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const t47_value_parity_step = b.step("t47_value_parity", "Run the T47 value differential against upstream's own value.c");
     t47_value_parity_step.dependOn(&run_t47_value_parity.step);
 
-    // The DSL differential: upstream's C DSL in t47_c_oracle against z47's in the
-    // product r47, which is otherwise built from the same sources. Each runs the
-    // spec scripts, upstream's res/SCRIPTS except the benchmark (it prints
-    // timings), a command corpus and the --dslcommands table, in a sandbox that
-    // holds a copy of res/. Linux needs a display here too.
+    // Two simulators on the same T47 inputs: the spec scripts, upstream's
+    // res/SCRIPTS except the benchmark (it prints timings), a command corpus and
+    // the --dslcommands table, each side in a sandbox that holds a copy of res/.
+    // Linux needs a display here too.
+    //
+    // t47_dsl_parity is the DSL differential: upstream's C DSL in t47_c_oracle
+    // against z47's in the product r47, which is otherwise built from the same
+    // sources. t47_trace_spec runs the product r47 against t47, which must print
+    // the same less the lines -DT47 switches off.
     const t47_dsl_parity_step = b.step("t47_dsl_parity", "Run upstream's C T47 DSL and z47's Zig DSL on the same scripts and commands, and compare");
+    const t47_trace_spec_step = b.step("t47_trace_spec", "Run the R47 simulator and t47 on the same T47 scripts and commands, and check t47 prints the same less the traces -DT47 switches off");
     if (t47_dsl) {
-        const t47_dsl_parity = b.addExecutable(.{
-            .name = "t47DslParity",
+        const t47_differential = b.addExecutable(.{
+            .name = "t47Differential",
             .root_module = b.createModule(.{
                 .root_source_file = b.path("build/tests/t47/t47_dsl_parity.zig"),
                 .target = context.host_target,
                 .optimize = optimize,
             }),
         });
-        const run_t47_dsl_parity = b.addRunArtifact(t47_dsl_parity);
-        // GTK's accessibility bridge finds no AT-SPI bus under a virtual display,
-        // and warns on stderr with the process's name and pid and the time, which
-        // no two runs share. The simulator smoke run turns it off the same way.
-        run_t47_dsl_parity.setEnvironmentVariable("NO_AT_BRIDGE", "1");
-        run_t47_dsl_parity.addArtifactArg(t47_c_oracle);
-        run_t47_dsl_parity.addArtifactArg(simr47);
-        run_t47_dsl_parity.addDirectoryArg(build_common.upstreamPath(b, "res"));
-        _ = run_t47_dsl_parity.addOutputDirectoryArg("sandboxes");
-        run_t47_dsl_parity.addFileArg(b.path("build/tests/t47/dsl_commands.txt"));
-        run_t47_dsl_parity.addFileArg(b.path("build/tests/t47/press.t47"));
-        run_t47_dsl_parity.addFileArg(b.path("build/tests/t47/registers.t47"));
-        for ([_][]const u8{ "args", "example", "opamp-mymenu", "prttext", "values" }) |script| {
-            run_t47_dsl_parity.addFileArg(build_common.upstreamPath(b, b.fmt("res/SCRIPTS/{s}.t47", .{script})));
+        const T47Lane = struct { step: *std.Build.Step, mode: []const u8, first: *std.Build.Step.Compile, second: *std.Build.Step.Compile };
+        const t47_lanes = [_]T47Lane{
+            .{ .step = t47_dsl_parity_step, .mode = "same", .first = t47_c_oracle, .second = simr47 },
+            .{ .step = t47_trace_spec_step, .mode = "t47", .first = simr47, .second = t47 },
+        };
+        for (t47_lanes) |lane| {
+            const run = b.addRunArtifact(t47_differential);
+            // GTK's accessibility bridge finds no AT-SPI bus under a virtual display,
+            // and warns on stderr with the process's name and pid and the time, which
+            // no two runs share. The simulator smoke run turns it off the same way.
+            run.setEnvironmentVariable("NO_AT_BRIDGE", "1");
+            run.addArg(lane.mode);
+            run.addArtifactArg(lane.first);
+            run.addArtifactArg(lane.second);
+            run.addDirectoryArg(build_common.upstreamPath(b, "res"));
+            _ = run.addOutputDirectoryArg("sandboxes");
+            run.addFileArg(b.path("build/tests/t47/dsl_commands.txt"));
+            run.addFileArg(b.path("build/tests/t47/press.t47"));
+            run.addFileArg(b.path("build/tests/t47/registers.t47"));
+            for ([_][]const u8{ "args", "example", "opamp-mymenu", "prttext", "values" }) |script| {
+                run.addFileArg(build_common.upstreamPath(b, b.fmt("res/SCRIPTS/{s}.t47", .{script})));
+            }
+            lane.step.dependOn(&run.step);
         }
-        t47_dsl_parity_step.dependOn(&run_t47_dsl_parity.step);
     } else {
-        t47_dsl_parity_step.dependOn(&b.addFail("t47_dsl_parity measures the simulators' DSL, and this build carries none: check out dep/jimtcl, or drop -Dt47-dsl=false").step);
+        const reason = "measures the simulators' DSL, and this build carries none: check out dep/jimtcl, or drop -Dt47-dsl=false";
+        t47_dsl_parity_step.dependOn(&b.addFail("t47_dsl_parity " ++ reason).step);
+        t47_trace_spec_step.dependOn(&b.addFail("t47_trace_spec " ++ reason).step);
     }
 
     // The idiomatic-refactor colocated `test {}` blocks. These

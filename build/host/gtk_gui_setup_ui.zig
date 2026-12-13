@@ -8,6 +8,7 @@
 
 const display = @import("gtk_gui_display.zig");
 const events = @import("gtk_gui_events.zig");
+const opts = @import("host_gtk_options");
 const g_signal_connect_data = @import("gtk_gui_host_decls.zig").g_signal_connect_data;
 const CSSFILE = "res/c47_pre.css";
 const SCREEN_WIDTH = 400;
@@ -1457,7 +1458,9 @@ fn checkWidget(widget: ?*anyopaque, name: [*:0]const u8) void {
 }
 
 fn checkAllBtnWidgetsForConsistency() void {
-    _ = printf("Checking all btn widgets for consistency...\n");
+    if (comptime opts.verbose_minimum) {
+        _ = printf("Checking all btn widgets for consistency...\n");
+    }
     checkWidget(btn11, "btn11");
     checkWidget(btn12, "btn12");
     checkWidget(btn13, "btn13");
@@ -1533,5 +1536,7 @@ fn checkAllBtnWidgetsForConsistency() void {
     checkWidget(btn83A, "btn83A");
     checkWidget(btn84A, "btn84A");
     checkWidget(btn85A, "btn85A");
-    _ = printf("Consistency check complete - none found.\n");
+    if (comptime opts.verbose_minimum) {
+        _ = printf("Consistency check complete - none found.\n");
+    }
 }

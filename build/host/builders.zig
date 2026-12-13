@@ -130,7 +130,7 @@ pub fn addSimulator(
     // save-file identity line and the calcModel global cannot disagree about
     // which calculator this binary is.
     const calc_model_id: u8 = if (std.mem.eql(u8, calc_model, "USER_R47")) 66 else 46;
-    gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, dsl != null);
+    gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, dsl != null, shared.t47);
     if (dsl) |with| {
         switch (with.implementation) {
             .c => |sources| {
@@ -158,7 +158,7 @@ pub fn addSimulator(
     // The frontier calcModel seed makes the R47 sim boot isR47FAM()=true (correct
     // window title + keyboard layout) at startup, matching upstream's -DCALCMODEL
     // static init of calcModel.
-    frontier.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, false, shared.linkage);
+    frontier.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, false, shared.linkage, shared.t47);
     constants.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
     tone.addToModule(b, exe.root_module, host_target, optimize, artifact_name);
     exe.root_module.addCSourceFile(.{ .file = generated.raster_fonts_data, .flags = core_c_flags });
@@ -331,7 +331,7 @@ pub fn addTestSuite(
     flags.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     math_command_wrappers.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     solve.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
-    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, false, shared.linkage); // testSuite is the C47 model
+    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, false, shared.linkage, shared.t47); // testSuite is the C47 model
     constants.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     tone.addToModule(b, exe.root_module, host_target, optimize, name);
     exe.root_module.addCSourceFile(.{ .file = generated.raster_fonts_data, .flags = core_c_flags });
@@ -402,7 +402,7 @@ pub fn addFullCoreHarness(
     flags.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     math_command_wrappers.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     solve.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
-    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, coverage, shared.linkage); // C47 model
+    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, coverage, shared.linkage, shared.t47); // C47 model
     constants.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     tone.addToModule(b, exe.root_module, host_target, optimize, name);
     exe.root_module.addCSourceFile(.{ .file = generated.raster_fonts_data, .flags = core_c_flags });

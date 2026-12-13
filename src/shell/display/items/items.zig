@@ -38,15 +38,17 @@
 // macros are never defined), the VERBOSE_LEVEL/DEBUG_*/DEBUGUNDO/INLINE_TEST
 // diagnostics (#undef'd upstream), /* */-commented bodies. PC_BUILD-only
 // printf/jm_show_* telltale is host-only (gated on !dmcp_build); the
-// VERBOSE_MINIMUM block also excludes the testSuite, which undefines that macro.
+// MONITOR_IRPRINT and VERBOSE_MINIMUM blocks also read those switches.
 // EXTRA_INFO_ON_CALC_ERROR moreInfoOnError hints use the extra_info build option.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
-// TESTSUITE_BUILD undefines VERBOSE_MINIMUM but leaves MONITOR_IRPRINT defined.
-const is_testsuite_build: bool = frontier_build_options.is_testsuite_build;
+// MONITOR_IRPRINT: defined for the simulator and the testSuite, undefined for t47.
+const monitor_irprint: bool = frontier_build_options.monitor_irprint;
+// VERBOSE_MINIMUM: defined for the simulator, undefined for the testSuite and t47.
+const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 const old_hw: bool = frontier_build_options.old_hw;
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 const ir_printing: bool = frontier_build_options.ir_printing;
@@ -790,12 +792,11 @@ pub export fn reallyRunFunction(func: i16, param: u16) callconv(.c) void {
         }
     }
 
-    // PC_BUILD && VERBOSE_MINIMUM: defined for the simulator, undefined for the
-    // testSuite. Both names are decoded to ASCII, which reports a glyph the
+    // PC_BUILD && VERBOSE_MINIMUM. Both names are decoded to ASCII, which reports a glyph the
     // decoder cannot name, and stdout is flushed; the decoded text itself is not
     // printed. The C buffers are 30 bytes; nothing reads them, so these are sized
     // for the longest expansion a 16-byte name can take instead.
-    if (comptime !dmcp_build and !is_testsuite_build) {
+    if (comptime !dmcp_build and verbose_minimum) {
         var ss1: [512]u8 = undefined;
         var ss2: [512]u8 = undefined;
         frontier_char_string.stringToASCII(&indexOfItems[@intCast(@abs(func))].itemCatalogName, &ss1);
@@ -838,9 +839,8 @@ pub export fn reallyRunFunction(func: i16, param: u16) callconv(.c) void {
         if (comptime ir_printing) {
             ext_printTraceTI();
             if (getSystemFlag(@intCast(FLAG_TRACE)) != 0 and (indexOfItems[@intCast(func)].status & RESULT_IN_X) != 0) {
-                // PC_BUILD && MONITOR_IRPRINT: both are defined for the simulator
-                // and for the testSuite.
-                if (comptime !dmcp_build) {
+                // PC_BUILD && MONITOR_IRPRINT
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** reallyRunFunction printTraceX func %d\n", @as(c_int, func));
                     _ = fflush(null);
                 }

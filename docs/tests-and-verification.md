@@ -181,6 +181,7 @@ See [official-references.md](official-references.md).
 | T47 DSL spec: upstream's C DSL in an R47 simulator built on z47's host layer, running scripts that check their own results | `../build/tests/t47/` | `zig build t47_spec --summary none` (needs a display: `xvfb-run` on Linux) |
 | T47 DSL value parsing: the Zig owner of upstream's `value.c` against `value.c` itself, in one full core and one Jim interpreter | `../build/host/t47_value.zig`, `../build/tests/t47/` | `zig build t47_value_parity --summary none` (needs the `jimtcl` submodule) |
 | T47 DSL: the product R47 simulator's Zig DSL against upstream's C DSL in the `t47_spec` simulator, on the same scripts and commands | `../build/host/t47_dsl.zig`, `../build/tests/t47/` | `zig build t47_dsl_parity --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
+| `t47`: the R47 simulator built with `-DT47` against the product R47 simulator, on the same inputs: the same output less the traces `-DT47` switches off | `../build/frontier/frontier.zig`, `../build/tests/t47/` | `zig build t47_trace_spec --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
 | native C-sanitizer lane | `../build/host/steps.zig` | `zig build both_asan --summary none` then `zig build test_asan --summary none` |
 | malformed-input load fuzz (untrusted `.p47`) | `../build/tests/pgm_run/malformed/`, `../build/tests/pgm_run/run-pgm-load-fuzz.sh` | `zig build pgm_load_fuzz --summary none` |
 | malformed-input load fuzz (untrusted `.sav`; `.d47` data-file import has no malformed-input lane) | `../build/tests/calc_state/malformed/`, `../build/tests/calc_state/state_load_harness.c`, `../build/tests/calc_state/run-state-load-fuzz.sh` | `zig build state_load_fuzz --summary none` |
@@ -230,6 +231,14 @@ touched, for example:
   what each run prints on both streams, less the elapsed time a status line
   starts with, how it ends and the files it leaves, and fails when the corpus
   never runs one of the DSL's commands.
+- `zig build t47_trace_spec` (`t47`). It runs the same inputs through the
+  product R47 simulator and `t47`, and holds `t47` to the R47 simulator's output
+  less the lines `MONITOR_IRPRINT` and `VERBOSE_MINIMUM` print, and to its files
+  and its end. A saved state is compared less `TEMP_REGISTER_1`, which the
+  refresh trace formats through, so upstream's `r47` and `t47` save different
+  values there too. It fails when the R47 simulator printed no line of either
+  switch, since the run could not then tell a switch left on from one turned
+  off.
 - `zig build constants_parity`, `zig build tone_parity`,
   `zig build format_spec`, `zig build distribution_spec`,
   `zig build eigen_golden`
@@ -298,7 +307,8 @@ code, and the ratchet does not go back up.
 These lanes are not differentials against c43, and their names say so:
 `eigen_golden` checks hand-verified values, `distribution_spec` the closed forms,
 `keyboard_entry_spec` hand-written expectations, `format_spec` libc's `printf`,
-and `t47_spec` the checks its scripts make of their own results. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
+`t47_spec` the checks its scripts make of their own results, and
+`t47_trace_spec` what `-DT47` switches off. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
 `.github/project/lane_vocabulary.py`, so the battery and the negative control
 still see them.
 

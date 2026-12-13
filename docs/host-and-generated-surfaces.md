@@ -38,6 +38,7 @@ emit. Be honest about the split:
 | calculator core | ported to Zig (the `../src/` owners) |
 | `../upstream/src/c47-gtk/*.c` (the C the Zig host replaces) | filtered out of the build |
 | `../upstream/dep/decNumberICU` | retained vendored C, compiled by Zig |
+| `../upstream/dep/jimtcl` (Jim Tcl) and upstream's baked `../upstream/src/t47/jimgen` | retained third-party C, compiled by Zig into the simulators that carry the T47 DSL |
 | generated `rasterFontsData.c`, `constantPointers.c`, `constantPointers2.c` | generator-emitted C, compiled by Zig into the simulator |
 | GTK 3 | retained external C library, linked from Zig |
 | GMP | retained external C library, linked from Zig |
@@ -46,7 +47,8 @@ emit. Be honest about the split:
 
 The presence of a Zig-owned host build graph does not make the host simulator a
 pure-Zig application: it still links GTK 3, GMP, and (optionally) PulseAudio, and
-it still compiles the vendored `../upstream/dep/decNumberICU`.
+it still compiles the vendored `../upstream/dep/decNumberICU` and, when it carries
+the T47 DSL, Jim Tcl.
 
 ## The GTK Filter Boundary
 
@@ -85,8 +87,30 @@ parity reference; they are not compiled.
 | `sim` (or bare `zig build`) | the C47 simulator |
 | `simr47` | the R47 simulator |
 | `both` | both host simulators |
+| `t47` | the R47 simulator built as upstream's `make t47` builds it, with `-DT47`, installed as `t47`; the host packages do not carry it, as upstream's do not |
 | `both_asan` | both host simulators built with UBSan instrumentation (build only, never run); the name says ASan and means UBSan -- see [debugging.md](debugging.md) |
 | `simulator_smoke` | both simulators plus the Xvfb-backed LCD, keyboard, and pointer smoke probe |
+
+### Scripting The Simulators
+
+A simulator that carries the T47 DSL runs Tcl scripts against the calculator.
+`-Dt47-dsl` decides whether it does, and defaults to whether
+`upstream/dep/jimtcl` is checked out. The switches are upstream's, and `--help`
+lists them:
+
+| Switch | What it does |
+| --- | --- |
+| `--script <file>` | runs a script from a file, or from standard input for `-` |
+| `--exec <commands>`, `-e` | runs the commands given |
+| `--headless` | starts no GTK window |
+| `--dslcommands` | writes the table of the calculator's operations the DSL registers to `t47-op-commands.txt` |
+
+A simulator without the DSL answers `--script`, `--exec` and a bare
+`--headless` as upstream's build without Jim does. Scripts read and write paths
+relative to the directory that holds `res/`, which the simulator makes its
+working directory. `t47` is the R47 simulator without the `**[DL]**` traces and
+the screen-refresh, number-entry and menu traces the simulators print, which
+`-DT47` switches off; `t47_trace_spec` holds it to that.
 
 ## Host Regression And Parity Lanes
 

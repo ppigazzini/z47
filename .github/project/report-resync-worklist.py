@@ -21,6 +21,12 @@ change set produces that the steady-state gate cannot see:
 This is the "which owners changed" step of the resync runbook, mechanised. It reads
 only; it does not touch the tree or the pin.
 
+The host C, src/c47-gtk and src/t47, has no symbol join: its owners under
+build/host replace it whole. Each names the upstream file it ports in its header,
+which is the `comment` provenance the correspondence builder reads, so a changed
+host file maps to the owners whose first lines name it. src/t47/jimgen and
+dep/jimtcl are Jim Tcl's, and a change to either is a Jim bump.
+
 Usage:
   report-resync-worklist.py <oldpin> <newpin> [--repo-root .] [--sibling ../c43]
 """
@@ -36,6 +42,12 @@ import subprocess
 import sys
 
 C_PREFIX = "src/c47/"
+HOST_PREFIXES = ("src/c47-gtk/", "src/t47/")
+JIM_PATHS = ("src/t47/jimgen/", "dep/jimtcl")
+HOST_OWNER_DIR = "build/host"
+# The header lines an owner names its upstream file in, as the correspondence
+# builder reads them.
+HEADER_LINES = 12
 MANIFEST = ".github/project/upstream-correspondence.tsv"
 HERE = pathlib.Path(__file__).resolve().parent
 # git prints the enclosing C function on each hunk header after the second @@.
@@ -93,6 +105,18 @@ def load_owners(repo: pathlib.Path) -> dict[str, list[str]]:
         if len(parts) >= 2 and parts[0] != "-":
             owners.setdefault(parts[0], []).extend(parts[1].split(";"))
     return owners
+
+
+def host_owners(repo: pathlib.Path, path: str) -> list[str]:
+    """The build/host owners whose header names `path`, with or without its src/."""
+    name = path.removeprefix("src/")
+    found = []
+    for owner in sorted((repo / HOST_OWNER_DIR).glob("*.zig")):
+        with owner.open(errors="ignore") as fh:
+            header = "".join(fh.readline() for _ in range(HEADER_LINES))
+        if name in header:
+            found.append(str(owner.relative_to(repo)))
+    return found
 
 
 def git(sibling: str, *args: str) -> str:
@@ -210,6 +234,27 @@ def main() -> int:
                 f"    {p[len(C_PREFIX) :]}"
                 + ("  -> " + ", ".join(sorted(set(ow))) if ow else "  (no owner)")
             )
+
+    host = []
+    for line in git(
+        sibling, "diff", "--numstat", args.oldpin, args.newpin, "--", *HOST_PREFIXES
+    ).splitlines():
+        a, d, path = ([*line.split("\t"), "", "", ""])[:3]
+        if path.endswith(".c") and not path.startswith(JIM_PATHS):
+            lines = int(a) + int(d) if a.isdigit() and d.isdigit() else 0
+            host.append((path, lines))
+    if host:
+        print("\nHOST -- re-port the build/host owners whose header names the file:")
+        for p, ch in sorted(host, key=lambda x: -x[1]):
+            ow = host_owners(repo, p)
+            print(f"  {ch:>5}  {p}" + ("" if ow else "  (no owner names it)"))
+            for o in ow:
+                print(f"         -> {o}")
+    jim = git(sibling, "diff", "--name-only", args.oldpin, args.newpin, "--", *JIM_PATHS)
+    if jim.strip():
+        print("\nJIM -- Jim Tcl moved; follow the runbook's Jim bump:")
+        for p in jim.splitlines():
+            print(f"    {p}")
 
     return 0
 

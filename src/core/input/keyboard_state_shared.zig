@@ -1884,8 +1884,8 @@ pub fn implementation(comptime runtime: type) type {
 
                         if (comptime runtime.ir_printing) {
                             // PC_BUILD && MONITOR_IRPRINT: both are defined for the simulator
-                            // and for the testSuite.
-                            if (comptime !runtime.is_dmcp_build) {
+                            // and for the testSuite; t47 undefines MONITOR_IRPRINT.
+                            if (comptime !runtime.is_dmcp_build and runtime.monitor_irprint) {
                                 _ = runtime.printf("**[DL]** fnKeyEnter printTraceX\n");
                                 _ = runtime.fflush(null);
                             }

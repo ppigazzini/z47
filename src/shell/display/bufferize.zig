@@ -17,8 +17,8 @@
 //     the sibling error owner; the sprintf-into-errorMessage that precedes them is
 //     gated the same way (it only feeds moreInfoOnError's split-string form).
 //   * PC_BUILD-only debug printf and jm_show_calc_state blocks are host-only
-//     (gated on !dmcp_build); the VERBOSE_MINIMUM one also excludes the testSuite,
-//     which undefines that macro.
+//     (gated on !dmcp_build); the MONITOR_IRPRINT and VERBOSE_MINIMUM ones also
+//     read those switches, which defines.h sets per build.
 //   * DEBUGUNDO is never defined; those printf lines are skipped.
 //   * INTEGERSHORTCUTS / isR47FAM / GROUPWIDTH_* / SEPARATOR_* / RADIX34_MARK /
 //     COMPLEX_UNIT / PRODUCT_SIGN are runtime macros over globals, reproduced
@@ -40,8 +40,10 @@ const dmcp_build: bool = frontier_build_options.dmcp_build;
 // OPTION_IR_PRINTING guards more than printing here: the region also carries the
 // lastItem writes keyboard.c reads on key release.
 const ir_printing: bool = frontier_build_options.ir_printing;
-// TESTSUITE_BUILD undefines VERBOSE_MINIMUM but leaves MONITOR_IRPRINT defined.
-const is_testsuite_build: bool = frontier_build_options.is_testsuite_build;
+// MONITOR_IRPRINT: defined for the simulator and the testSuite, undefined for t47.
+const monitor_irprint: bool = frontier_build_options.monitor_irprint;
+// VERBOSE_MINIMUM: defined for the simulator, undefined for the testSuite and t47.
+const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 // OPTION_DRG_CFG: DRG during number entry chooses the unit of the number, and a
 // D.MS entry shows and closes as degrees, minutes and seconds.
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
@@ -2480,9 +2482,8 @@ pub export fn closeNim() callconv(.c) void {
 
         if (comptime ir_printing) {
             if ((lastItem != ITM_ms) and (lastItem != ITM_dotD) and (lastItem != ITM_DRG)) { // avoid double tracing for functions changing X after closeNim
-                // PC_BUILD && MONITOR_IRPRINT: both are defined for the simulator
-                // and for the testSuite.
-                if (comptime !dmcp_build) {
+                // PC_BUILD && MONITOR_IRPRINT
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** closeNim printTraceX lastItem %d\n", @as(c_int, lastItem));
                     _ = fflush(null);
                 }
@@ -3624,9 +3625,8 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                 }
             }
         } else if (item != ITM_NOP) {
-            // PC_BUILD && VERBOSE_MINIMUM: defined for the simulator, undefined for
-            // the testSuite.
-            if (comptime !dmcp_build and !is_testsuite_build) {
+            // PC_BUILD && VERBOSE_MINIMUM
+            if (comptime !dmcp_build and verbose_minimum) {
                 _ = printf("addItemToNimBuffer: delayCloseNim=%u\n", @as(c_uint, delayCloseNim));
                 _ = fflush(null);
             }

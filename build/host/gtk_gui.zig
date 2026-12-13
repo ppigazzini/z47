@@ -36,6 +36,7 @@ pub fn addToModule(
     name_prefix: []const u8,
     calcmodel: u8,
     t47_dsl: bool,
+    t47: bool,
 ) void {
 
     // Options consumed by gtk_c47_main.zig (the ported main()): the
@@ -51,6 +52,9 @@ pub fn addToModule(
     // HAVE_T47_DSL: main runs --script and --exec through the T47 DSL the
     // executable links.
     gtk_options.addOption(bool, "t47_dsl", t47_dsl);
+    // VERBOSE_MINIMUM: defines.h defines it and undefines it under T47, the
+    // `make t47` build; the testSuite, which also undefines it, has no GUI.
+    gtk_options.addOption(bool, "verbose_minimum", !t47);
     // res/ is an imported-upstream path, so in the dev layout it sits under
     // UPSTREAM_ROOT rather than beside build.zig. relocateToResourceDir() probes
     // this subdirectory as well when walking up from the executable; a packaged

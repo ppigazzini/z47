@@ -1,21 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The T47 DSL differential. One simulator carries upstream's dsl.c and value.c
-//! compiled as C; the product simulator carries z47's owners of them and is
-//! otherwise built from the same sources. Both run the same scripts and the same
-//! commands from a reset calculator, so a difference in what a run prints, how
-//! it ends or which files it leaves can only come from the DSL.
+//! Two simulators run the same T47 scripts and commands from a reset calculator,
+//! and what each run prints, how it ends and which files it leaves are compared.
+//!
+//! In `same` mode, the T47 DSL differential: the first simulator carries
+//! upstream's dsl.c and value.c compiled as C, the second z47's owners of them,
+//! and both are otherwise built from the same sources, so any difference can only
+//! come from the DSL.
+//!
+//! In `t47` mode, the R47 simulator against the t47 executable, which is the
+//! same simulator built as upstream's `make t47` builds it. -DT47 undefines
+//! MONITOR_IRPRINT and VERBOSE_MINIMUM, so t47 must print what the R47 simulator
+//! prints less the lines those two switches guard, and match it in all else
+//! but one register: the refresh trace VERBOSE_MINIMUM guards formats through
+//! TEMP_REGISTER_1, so a state the R47 simulator saves holds a value there that
+//! t47's does not, as upstream's do. A run that removes no line of either switch
+//! fails, since it could not tell a switch left on from one turned off.
 //!
 //! Each side runs in a sandbox of its own: a copy of its simulator with
 //! upstream's res/ beside it. The simulator makes the directory that holds res/
 //! its working directory, so a script that writes a relative path writes into
 //! the sandbox. The files a case leaves there are compared, then removed.
 //!
-//! Arguments: <c-simulator> <zig-simulator> <res> <sandbox-root> <commands>
-//! <script>... <commands> holds one --exec command per line. A line that starts
-//! with # is a comment. The files a command after "names-only " leaves are
-//! compared by name and not by content: a full-screen snap paints the status
-//! bar's clock, which can move between the two runs. For the same reason, a
-//! status line's elapsed time is not compared, and the rest of it is.
+//! Arguments: same|t47 <first-simulator> <second-simulator> <res> <sandbox-root>
+//! <commands> <script>... <commands> holds one --exec command per line. A line
+//! that starts with # is a comment. The files a command after "names-only "
+//! leaves are compared by name and not by content: a full-screen snap paints the
+//! status bar's clock, which can move between the two runs. For the same reason,
+//! a status line's elapsed time is not compared, and the rest of it is.
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -39,6 +50,27 @@ const dsl_commands = [_][]const u8{
 /// --dslcommands writes its table here, in the working directory.
 const command_table = "t47-op-commands.txt";
 const names_only_prefix = "names-only ";
+
+const Mode = enum { same, t47 };
+
+/// The lines the R47 simulator prints and t47 does not, by the text each starts
+/// with: every MONITOR_IRPRINT line, and the VERBOSE_MINIMUM lines z47 prints.
+const monitor_irprint_lines = [_][]const u8{"**[DL]** "};
+const verbose_minimum_lines = [_][]const u8{
+    "addItemToNimBuffer: delayCloseNim=",
+    "   refrsh(",
+    "----------- ############################ CREATING ",
+    "Checking all btn widgets for consistency...",
+    "Consistency check complete - none found.",
+};
+
+/// The refresh trace (screen.c's refreshScreen) writes screenUpdatingMode into
+/// TEMP_REGISTER_1 to format it, and a saved state lists every global register,
+/// so in t47 mode a state file is compared less that register's type and value.
+/// defines.h numbers TEMP_REGISTER_1 135, and the next record is 136.
+const trace_scratch_record = "\nR135\n";
+const after_trace_scratch_record = "\nR136\n";
+const state_file_suffix = ".s47";
 
 const Side = struct {
     name: []const u8,
@@ -68,16 +100,24 @@ const Case = struct {
 
 const Differential = struct {
     io: Io,
+    mode: Mode,
+    title: []const u8,
     sides: [2]Side,
     cases: usize = 0,
     files: usize = 0,
     failures: usize = 0,
+    /// In t47 mode, the lines removed from the first side's output, for
+    /// MONITOR_IRPRINT and for VERBOSE_MINIMUM.
+    monitor_irprint_removed: usize = 0,
+    verbose_minimum_removed: usize = 0,
+    /// In t47 mode, the state files that differ only in TEMP_REGISTER_1.
+    trace_scratch_differed: usize = 0,
 
     fn fail(self: *Differential, comptime format: []const u8, args: anytype) void {
         std.debug.print("FAIL: " ++ format ++ "\n", args);
         self.failures += 1;
         if (self.failures >= max_failures) {
-            std.debug.print("T47 DSL PARITY: stopping after {d} failures\n", .{self.failures});
+            std.debug.print("{s}: stopping after {d} failures\n", .{ self.title, self.failures });
             std.process.exit(1);
         }
     }
@@ -89,24 +129,49 @@ const Differential = struct {
         for (self.sides, &runs) |side, *run| {
             run.* = try self.runSide(arena, side, case);
         }
-        const c = runs[0];
-        const zig = runs[1];
+        const first = runs[0];
+        const second = runs[1];
 
         for (self.sides, runs) |side, run| {
             if (run.term != .exited) {
                 self.fail("{s}: the {s} side ended with {any}", .{ case.label, side.name, run.term });
             }
         }
-        if (!std.meta.eql(c.term, zig.term)) {
-            self.fail("{s}: C ended with {any}, Zig with {any}", .{ case.label, c.term, zig.term });
+        if (!std.meta.eql(first.term, second.term)) {
+            self.fail("{s}: {s} ended with {any}, {s} with {any}", .{ case.label, self.sides[0].name, first.term, self.sides[1].name, second.term });
         }
         const banner = if (case.table) "Registered commands written to " else "Registered ";
-        if (std.mem.indexOf(u8, c.stdout, banner) == null) {
-            self.fail("{s}: the C side printed no '{s}': its DSL did not start", .{ case.label, banner });
+        if (std.mem.indexOf(u8, first.stdout, banner) == null) {
+            self.fail("{s}: the {s} side printed no '{s}': its DSL did not start", .{ case.label, self.sides[0].name, banner });
         }
-        compareText(self, case.label, "stdout", c.stdout, zig.stdout);
-        compareText(self, case.label, "stderr", c.stderr, zig.stderr);
-        self.compareFiles(case, c.files, zig.files);
+        const expected_stdout = switch (self.mode) {
+            .same => first.stdout,
+            .t47 => try self.withoutSwitchedLines(arena, first.stdout),
+        };
+        compareText(self, case.label, "stdout", expected_stdout, second.stdout);
+        compareText(self, case.label, "stderr", first.stderr, second.stderr);
+        self.compareFiles(case, first.files, second.files);
+    }
+
+    /// The first side's output less the lines t47 does not print.
+    fn withoutSwitchedLines(self: *Differential, arena: Allocator, text: []const u8) ![]const u8 {
+        var kept: std.ArrayList(u8) = .empty;
+        var lines = std.mem.splitScalar(u8, text, '\n');
+        var first_line = true;
+        while (lines.next()) |line| {
+            if (startsWithAny(line, &monitor_irprint_lines)) {
+                self.monitor_irprint_removed += 1;
+                continue;
+            }
+            if (startsWithAny(line, &verbose_minimum_lines)) {
+                self.verbose_minimum_removed += 1;
+                continue;
+            }
+            if (!first_line) try kept.append(arena, '\n');
+            try kept.appendSlice(arena, line);
+            first_line = false;
+        }
+        return kept.items;
     }
 
     fn runSide(self: *Differential, arena: Allocator, side: Side, case: Case) !Run {
@@ -122,11 +187,11 @@ const Differential = struct {
             .timeout = .{ .duration = .{ .raw = .fromSeconds(run_budget_seconds), .clock = .awake } },
         }) catch |err| switch (err) {
             error.Timeout => {
-                std.debug.print("T47 DSL PARITY: BUDGET EXCEEDED: the {s} side of {s} ran past {d} seconds\n", .{ side.name, case.label, run_budget_seconds });
+                std.debug.print("{s}: BUDGET EXCEEDED: the {s} side of {s} ran past {d} seconds\n", .{ self.title, side.name, case.label, run_budget_seconds });
                 std.process.exit(1);
             },
             error.StreamTooLong => {
-                std.debug.print("T47 DSL PARITY: BUDGET EXCEEDED: the {s} side of {s} printed more than {d} bytes\n", .{ side.name, case.label, output_limit });
+                std.debug.print("{s}: BUDGET EXCEEDED: the {s} side of {s} printed more than {d} bytes\n", .{ self.title, side.name, case.label, output_limit });
                 std.process.exit(1);
             },
             else => return err,
@@ -174,35 +239,67 @@ const Differential = struct {
         return files.items;
     }
 
-    fn compareFiles(self: *Differential, case: Case, c: []const LeftFile, zig: []const LeftFile) void {
+    fn compareFiles(self: *Differential, case: Case, first: []const LeftFile, second: []const LeftFile) void {
+        const names = .{ self.sides[0].name, self.sides[1].name };
         if (case.table) {
-            const table = for (c) |file| {
+            const table = for (first) |file| {
                 if (std.mem.eql(u8, file.path, command_table)) break file;
             } else {
-                self.fail("{s}: the C side wrote no {s}", .{ case.label, command_table });
+                self.fail("{s}: the {s} side wrote no {s}", .{ case.label, names[0], command_table });
                 return;
             };
             if (std.mem.count(u8, table.data, "\n") < 100) {
-                self.fail("{s}: the C side's {s} lists fewer than 100 commands", .{ case.label, command_table });
+                self.fail("{s}: the {s} side's {s} lists fewer than 100 commands", .{ case.label, names[0], command_table });
             }
         }
-        if (c.len != zig.len) {
-            self.fail("{s}: C left {d} files, Zig {d}", .{ case.label, c.len, zig.len });
-            for (c) |file| std.debug.print("  C:   {s}\n", .{file.path});
-            for (zig) |file| std.debug.print("  Zig: {s}\n", .{file.path});
+        if (first.len != second.len) {
+            self.fail("{s}: {s} left {d} files, {s} {d}", .{ case.label, names[0], first.len, names[1], second.len });
+            for (first) |file| std.debug.print("  {s}: {s}\n", .{ names[0], file.path });
+            for (second) |file| std.debug.print("  {s}: {s}\n", .{ names[1], file.path });
             return;
         }
-        for (c, zig) |c_file, zig_file| {
+        for (first, second) |first_file, second_file| {
             self.files += 1;
-            if (!std.mem.eql(u8, c_file.path, zig_file.path)) {
-                self.fail("{s}: C left {s} where Zig left {s}", .{ case.label, c_file.path, zig_file.path });
-            } else if (!case.names_only and !std.mem.eql(u8, c_file.data, zig_file.data)) {
-                const at = std.mem.indexOfDiff(u8, c_file.data, zig_file.data).?;
-                self.fail("{s}: {s} differs at byte {d} ({d} and {d} bytes)", .{ case.label, c_file.path, at, c_file.data.len, zig_file.data.len });
+            std.debug.print("  left {s}, {d} bytes\n", .{ first_file.path, first_file.data.len });
+            if (!std.mem.eql(u8, first_file.path, second_file.path)) {
+                self.fail("{s}: {s} left {s} where {s} left {s}", .{ case.label, names[0], first_file.path, names[1], second_file.path });
+            } else if (!case.names_only and !std.mem.eql(u8, first_file.data, second_file.data)) {
+                if (self.mode == .t47 and std.mem.endsWith(u8, first_file.path, state_file_suffix) and
+                    sameButTraceScratch(first_file.data, second_file.data))
+                {
+                    self.trace_scratch_differed += 1;
+                    continue;
+                }
+                const at = std.mem.indexOfDiff(u8, first_file.data, second_file.data).?;
+                self.fail("{s}: {s} differs at byte {d} ({d} and {d} bytes)", .{ case.label, first_file.path, at, first_file.data.len, second_file.data.len });
             }
         }
     }
 };
+
+fn startsWithAny(line: []const u8, prefixes: []const []const u8) bool {
+    for (prefixes) |prefix| {
+        if (std.mem.startsWith(u8, line, prefix)) return true;
+    }
+    return false;
+}
+
+/// A saved state as the text up to TEMP_REGISTER_1's type and the text from the
+/// next register on, or null when it lists neither.
+fn aroundTraceScratch(state: []const u8) ?[2][]const u8 {
+    const record = std.mem.indexOf(u8, state, trace_scratch_record) orelse return null;
+    const value = record + trace_scratch_record.len;
+    const next = std.mem.indexOfPos(u8, state, value, after_trace_scratch_record) orelse return null;
+    return .{ state[0..value], state[next..] };
+}
+
+/// Two saved states are the same but for TEMP_REGISTER_1 if both list it and
+/// all else is equal.
+fn sameButTraceScratch(first: []const u8, second: []const u8) bool {
+    const first_parts = aroundTraceScratch(first) orelse return false;
+    const second_parts = aroundTraceScratch(second) orelse return false;
+    return std.mem.eql(u8, first_parts[0], second_parts[0]) and std.mem.eql(u8, first_parts[1], second_parts[1]);
+}
 
 /// printStatus starts each status line with the microseconds since the first,
 /// a time no two runs share, printed %10u, so 10 characters wide.
@@ -220,22 +317,24 @@ fn sameLine(first: []const u8, second: []const u8) bool {
 }
 
 /// Names the first line that differs, which is where a reader starts.
-fn compareText(self: *Differential, label: []const u8, stream: []const u8, c: []const u8, zig: []const u8) void {
-    if (std.mem.eql(u8, c, zig)) return;
-    var c_lines = std.mem.splitScalar(u8, c, '\n');
-    var zig_lines = std.mem.splitScalar(u8, zig, '\n');
+fn compareText(self: *Differential, label: []const u8, stream: []const u8, first: []const u8, second: []const u8) void {
+    if (std.mem.eql(u8, first, second)) return;
+    var first_lines = std.mem.splitScalar(u8, first, '\n');
+    var second_lines = std.mem.splitScalar(u8, second, '\n');
     var line: usize = 1;
     while (true) : (line += 1) {
-        const c_line = c_lines.next();
-        const zig_line = zig_lines.next();
-        if (c_line == null and zig_line == null) break;
-        if (c_line != null and zig_line != null and sameLine(c_line.?, zig_line.?)) continue;
-        self.fail("{s}: {s} differs at line {d}\n  C:   {s}\n  Zig: {s}", .{
+        const first_line = first_lines.next();
+        const second_line = second_lines.next();
+        if (first_line == null and second_line == null) break;
+        if (first_line != null and second_line != null and sameLine(first_line.?, second_line.?)) continue;
+        self.fail("{s}: {s} differs at line {d}\n  {s}: {s}\n  {s}: {s}", .{
             label,
             stream,
             line,
-            if (c_line) |text| text[0..@min(text.len, 200)] else "<end>",
-            if (zig_line) |text| text[0..@min(text.len, 200)] else "<end>",
+            self.sides[0].name,
+            if (first_line) |text| text[0..@min(text.len, 200)] else "<end>",
+            self.sides[1].name,
+            if (second_line) |text| text[0..@min(text.len, 200)] else "<end>",
         });
         return;
     }
@@ -284,8 +383,9 @@ pub fn main(init: std.process.Init) !void {
     defer args.deinit();
     _ = args.next();
     const usage = error.Usage;
-    const c_simulator = args.next() orelse return usage;
-    const zig_simulator = args.next() orelse return usage;
+    const mode = std.meta.stringToEnum(Mode, args.next() orelse return usage) orelse return usage;
+    const first_simulator = args.next() orelse return usage;
+    const second_simulator = args.next() orelse return usage;
     const res_path = args.next() orelse return usage;
     const sandbox_path = args.next() orelse return usage;
     const commands_path = args.next() orelse return usage;
@@ -315,11 +415,20 @@ pub fn main(init: std.process.Init) !void {
     var root = try Io.Dir.cwd().openDir(io, sandbox_path, .{});
     defer root.close(io);
 
+    const side_names: [2][]const u8 = switch (mode) {
+        .same => .{ "C", "Zig" },
+        .t47 => .{ "r47", "t47" },
+    };
     var differential: Differential = .{
         .io = io,
+        .mode = mode,
+        .title = switch (mode) {
+            .same => "T47 DSL PARITY",
+            .t47 => "T47 TRACE SPEC",
+        },
         .sides = .{
-            try makeSandbox(io, arena, root, "C", c_simulator, res),
-            try makeSandbox(io, arena, root, "Zig", zig_simulator, res),
+            try makeSandbox(io, arena, root, side_names[0], first_simulator, res),
+            try makeSandbox(io, arena, root, side_names[1], second_simulator, res),
         },
     };
 
@@ -350,12 +459,26 @@ pub fn main(init: std.process.Init) !void {
         });
     }
 
+    if (mode == .t47) {
+        if (differential.monitor_irprint_removed == 0) {
+            differential.fail("the R47 simulator printed no MONITOR_IRPRINT line, so the run cannot show t47 leaves them out", .{});
+        }
+        if (differential.verbose_minimum_removed == 0) {
+            differential.fail("the R47 simulator printed no VERBOSE_MINIMUM line, so the run cannot show t47 leaves them out", .{});
+        }
+    }
     if (differential.failures != 0) {
-        std.debug.print("T47 DSL PARITY: {d} differences\n", .{differential.failures});
+        std.debug.print("{s}: {d} differences\n", .{ differential.title, differential.failures });
         std.process.exit(1);
     }
     std.debug.print(
         "t47 dsl: {d} cases on both sides ({d} scripts, {d} commands and the command table), {d} files compared, no differences\n",
         .{ differential.cases, scripts.items.len, command_count, differential.files },
     );
+    if (mode == .t47) {
+        std.debug.print(
+            "t47 trace: t47 printed the R47 simulator's output less {d} MONITOR_IRPRINT and {d} VERBOSE_MINIMUM lines; {d} saved states differ only in TEMP_REGISTER_1\n",
+            .{ differential.monitor_irprint_removed, differential.verbose_minimum_removed, differential.trace_scratch_differed },
+        );
+    }
 }

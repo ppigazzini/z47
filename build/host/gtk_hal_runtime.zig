@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// The simulator's sound and IR printer timing: upstream's c47-gtk/hal/audio.c
+// and most of c47-gtk/hal/print_ir.c.
 const std = @import("std");
 
 const NOVAL_U16: u16 = 65410;

@@ -61,6 +61,7 @@ pub fn prepareContext(
         },
     };
 
+    const product_objects = addSharedObjects(b, host_target, optimize, .product, "host", keyboard_config);
     return .{
         .host_target = host_target,
         .common = common,
@@ -70,8 +71,15 @@ pub fn prepareContext(
         .test_sources = try build_common.collectRelativeCFiles(b, build_common.upstreamPathString(b, "src/testSuite")),
         .version_headers_dir = version_headers_dir,
         .generated = generated,
-        .product_objects = addSharedObjects(b, host_target, optimize, .product, "host", keyboard_config),
+        .product_objects = product_objects,
         .testsuite_objects = addSharedObjects(b, host_target, optimize, .testsuite, "testSuite", keyboard_config),
+        .t47_objects = .{
+            .linkage = .product,
+            .t47 = true,
+            .shortint = product_objects.shortint,
+            .keyboard_state = keyboard_state.addHostRuntimeObjectsWithOptions(b, host_target, optimize, "t47", keyboard_config, .{ .linkage = .product, .t47 = true }),
+            .stack_state = product_objects.stack_state,
+        },
     };
 }
 
@@ -88,6 +96,7 @@ fn addSharedObjects(
 ) host_types.SharedObjects {
     return .{
         .linkage = linkage,
+        .t47 = false,
         .shortint = shortint.addRuntimeObjectsWithOptions(b, host_target, optimize, name_prefix, .{ .linkage = linkage }),
         .keyboard_state = keyboard_state.addHostRuntimeObjectsWithOptions(b, host_target, optimize, name_prefix, keyboard_config, .{ .linkage = linkage }),
         .stack_state = stack.addRuntimeObjectsWithOptions(b, host_target, optimize, name_prefix, .{ .linkage = linkage }),

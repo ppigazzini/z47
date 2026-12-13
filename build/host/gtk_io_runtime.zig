@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// The simulator's file I/O: upstream's c47-gtk/hal/io.c.
 const gtk_io_owned = @import("gtk_io.zig");
 
 const STATE_FILE_NAME_VAR_LENGTH: usize = 20;

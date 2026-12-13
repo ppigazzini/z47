@@ -29,8 +29,8 @@ const frontier_screen_snap = @import("screen_snap.zig");
 //   * Dead/omitted: DISCRIMINANT, GENERATE_CATALOGS,
 //     VERBOSE_SCREEN/MONITOR_*/ANALYSE_REFRESH/FN_TIME_DEBUG1/DEBUG_SHOWNAME
 //     (DEBUGSFN=false)/INLINE_TEST. get_binary_bits is a PC-only export. The
-//     VERBOSE_MINIMUM refresh trace is host-only and excluded from the testSuite,
-//     which undefines that macro.
+//     VERBOSE_MINIMUM refresh trace is host-only and reads that switch, which the
+//     testSuite and t47 undefine.
 //
 // DMCP ROM function-table entries, reached only under dmcp_build: lcd_fill_rect,
 // lcd_refresh, lcd_refresh_lines, lcd_refresh_dma, LCD_write_line, bitblt24 (via
@@ -60,6 +60,8 @@ const option_lp_dp_timing: bool = frontier_build_options.option_lp_dp_timing;
 const option_atext: bool = frontier_build_options.option_atext;
 const option_atext_fonts: bool = frontier_build_options.option_atext_fonts;
 const testsuite_build: bool = frontier_build_options.is_testsuite_build;
+// VERBOSE_MINIMUM: defined for the simulator, undefined for the testSuite and t47.
+const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 // OPTION_TVM_AMORT gates screen.c's amort temporary-information branches. It is
 // defined for DMCP5 and host and set per DM42 package.
 const option_tvm_amort: bool = frontier_build_options.option_tvm_amort;
@@ -6419,7 +6421,8 @@ comptime {
 // The simulator's one-line trace of each refresh: its source, the update mode
 // in binary and spelled out, the calc mode, the TI, the alpha case, the TAM
 // mode and the menu. The binary form goes through TEMP_REGISTER_1, which the
-// trace overwrites. PC_BUILD && VERBOSE_MINIMUM, which the testSuite undefines.
+// trace overwrites. PC_BUILD && VERBOSE_MINIMUM, which the testSuite and t47
+// undefine.
 fn refreshScreenTrace(source: u16) void {
     var ttt: [500]u8 = @splat(0);
     var sss: [500]u8 = @splat(0);
@@ -6461,7 +6464,7 @@ pub export fn refreshScreen(source: u16) callconv(.c) void {
         }
     }
 
-    if (comptime !dmcp_build and !testsuite_build) {
+    if (comptime !dmcp_build and verbose_minimum) {
         refreshScreenTrace(source);
     }
 

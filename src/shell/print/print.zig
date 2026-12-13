@@ -32,7 +32,8 @@ const print_register = @import("print_register.zig");
 // VERBOSE_LEVEL is -1 for every z47 build, so the VERBOSE_LEVEL>=1
 // print_linestr diagnostic blocks are dead and omitted; INCLUDE_FONT_ESCAPE is
 // not defined, so that pixel_length escape block is dead and omitted; the
-// PC_BUILD printf trace diagnostics are host-only via `if (comptime !dmcp_build)`.
+// PC_BUILD && MONITOR_IRPRINT printf trace diagnostics are host-only and off in
+// t47, via `if (comptime !dmcp_build and monitor_irprint)`.
 //
 // print.c is reached from the testSuite only indirectly; verification is by
 // build/link across every target plus the boundary gates.
@@ -40,6 +41,8 @@ const print_register = @import("print_register.zig");
 const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
 pub const is_dmcp_build = dmcp_build;
+// MONITOR_IRPRINT: defined for the simulator and the testSuite, undefined for t47.
+const monitor_irprint: bool = frontier_build_options.monitor_irprint;
 const old_hw: bool = frontier_build_options.old_hw;
 pub const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 
@@ -1611,7 +1614,7 @@ pub export fn printTraceErrorFunction(func: i16, errorString: [*c]u8) callconv(.
         _ = strcat(tmpString, errorString);
         printJustifiedImpl(tmpString);
         frontier_tam.leaveTamModeIfEnabled();
-        if (comptime !dmcp_build) {
+        if (comptime !dmcp_build and monitor_irprint) {
             _ = printf("**[DL]** Trace: %s\n", tmpString);
             _ = fflush(null);
         }
@@ -1622,7 +1625,7 @@ pub export fn printTraceError(errorString: [*c]u8) callconv(.c) void {
     if (comptime !ir_printing) return;
     if (getSystemFlag(FLAG_TRACE) and getSystemFlag(FLAG_PRTACT)) {
         printLineImpl(errorString, 1);
-        if (comptime !dmcp_build) {
+        if (comptime !dmcp_build and monitor_irprint) {
             _ = printf("**[DL]** Trace: %s\n", errorString);
             _ = fflush(null);
         }
@@ -1638,7 +1641,7 @@ pub export fn printTraceX(where: u16) callconv(.c) void {
         } else {
             printRegImpl(@bitCast(REGISTER_X), null, false, @intCast(where), false);
         }
-        if (comptime !dmcp_build) {
+        if (comptime !dmcp_build and monitor_irprint) {
             _ = printf("**[DL]** Trace: %s\n", tmpString);
             _ = fflush(null);
         }
@@ -1664,7 +1667,7 @@ pub export fn printTraceMatElement(where: u16) callconv(.c) void {
             complex34Copy(&matrix.matrixElements.?[@as(usize, @intCast(i)) * matrix.header.matrixColumns + @as(usize, @intCast(j))], abi.registerComplex34(TEMP_REGISTER_1));
         }
         printRegImpl(@bitCast(TEMP_REGISTER_1), null, false, @intCast(where), false);
-        if (comptime !dmcp_build) {
+        if (comptime !dmcp_build and monitor_irprint) {
             _ = printf("**[DL]** printTraceMatElement where %d Trace: %s\n", @as(c_int, @intCast(where)), tmpString);
             _ = fflush(null);
         }
@@ -1682,7 +1685,7 @@ pub export fn printTraceString(string: [*c]u8, where: u16) callconv(.c) void {
         _ = reallocateRegister(TEMP_REGISTER_1, dtString, toBlocks(@intCast(lenInBytes)), amNone);
         _ = frontier_char_string.xcopy(regString(TEMP_REGISTER_1), string, @intCast(lenInBytes));
         printRegImpl(@bitCast(TEMP_REGISTER_1), null, false, @intCast(where), false);
-        if (comptime !dmcp_build) {
+        if (comptime !dmcp_build and monitor_irprint) {
             _ = printf("**[DL]** printTraceString Trace: %s\n", tmpString);
             _ = fflush(null);
         }
@@ -1707,7 +1710,7 @@ pub export fn printTraceTI() callconv(.c) void {
             }
             if (tmpString[0] != 0) {
                 printLineImpl(tmpString, 1);
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", tmpString);
                     _ = fflush(null);
                 }
@@ -1723,7 +1726,7 @@ pub export fn printInputPrompt(func: u16, regist: u16) callconv(.c) void {
             if (func == ITM_PROMPT) {
                 printRegImpl(regist, null, false, LINE_ASIS, false);
                 print_lfImpl();
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", tmpString);
                     _ = fflush(null);
                 }
@@ -1736,7 +1739,7 @@ pub export fn printInputPrompt(func: u16, regist: u16) callconv(.c) void {
                 label[len] = 0;
                 printRegImpl(regist, &label, false, LINE_ASIS, false);
                 print_lfImpl();
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", tmpString);
                     _ = fflush(null);
                 }
@@ -1755,14 +1758,14 @@ pub export fn printViewAview(func: u16, regist: u16) callconv(.c) void {
                 _getRegisterLabel(regist, &label);
                 printRegImpl(regist, &label, true, LINE_ASIS, false);
                 print_lfImpl();
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s=%s\n", &label, tmpString);
                     _ = fflush(null);
                 }
             } else {
                 printRegImpl(regist, null, false, LINE_ASIS, false);
                 print_lfImpl();
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", tmpString);
                     _ = fflush(null);
                 }
@@ -1790,13 +1793,13 @@ pub export fn printTrace(func: i16, param_in: u16) callconv(.c) void {
             if (func < 0) {
                 if (func == -@as(i16, @intCast(MNU_DYNAMIC))) {
                     printJustifiedImpl(&userMenus[currentUserMenu].menuName);
-                    if (comptime !dmcp_build) {
+                    if (comptime !dmcp_build and monitor_irprint) {
                         _ = printf("**[DL]** Trace: %s\n", &userMenus[currentUserMenu].menuName);
                         _ = fflush(null);
                     }
                 } else {
                     printJustifiedImpl(&indexOfItems[@intCast(-func)].itemSoftmenuName);
-                    if (comptime !dmcp_build) {
+                    if (comptime !dmcp_build and monitor_irprint) {
                         _ = printf("**[DL]** Trace: %s\n", &indexOfItems[@intCast(-func)].itemSoftmenuName);
                         _ = fflush(null);
                     }
@@ -1913,7 +1916,7 @@ pub export fn printTrace(func: i16, param_in: u16) callconv(.c) void {
                     printAdvance(0);
                 }
                 printJustifiedImpl(tmpString);
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", tmpString);
                     _ = fflush(null);
                 }
@@ -1926,13 +1929,13 @@ pub export fn printTrace(func: i16, param_in: u16) callconv(.c) void {
                 _ = strcat(&traceBuffer, STD_BLACK_RIGHTSMALLTRIANGLE);
                 _ = strcat(&traceBuffer, tmpString);
                 printJustifiedImpl(&traceBuffer);
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", &traceBuffer);
                     _ = fflush(null);
                 }
             } else if (func >= 0) {
                 printJustifiedImpl(tmpString);
-                if (comptime !dmcp_build) {
+                if (comptime !dmcp_build and monitor_irprint) {
                     _ = printf("**[DL]** Trace: %s\n", tmpString);
                     _ = fflush(null);
                 }

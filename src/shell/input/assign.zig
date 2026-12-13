@@ -28,8 +28,8 @@ const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
 const old_hw: bool = frontier_build_options.old_hw;
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
-// TESTSUITE_BUILD undefines VERBOSE_MINIMUM.
-const is_testsuite_build: bool = frontier_build_options.is_testsuite_build;
+// VERBOSE_MINIMUM: defined for the simulator, undefined for the testSuite and t47.
+const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 const option_xfn_1000: bool = frontier_build_options.option_xfn_1000;
 
 // Pure int16 tables: executable QSPI region on flash-limited old_hw DM42.
@@ -1105,9 +1105,8 @@ pub export fn createUserMenuFromList(menuName: [*c]const u8, menuItems: [*c]cons
             return false;
         }
     }
-    // PC_BUILD && VERBOSE_MINIMUM: defined for the simulator, undefined for the
-    // testSuite.
-    if (comptime !dmcp_build and !is_testsuite_build) {
+    // PC_BUILD && VERBOSE_MINIMUM
+    if (comptime !dmcp_build and verbose_minimum) {
         _ = printf("----------- ############################ CREATING %s #########################\n", menuName);
     }
     bulkAssign = true;

@@ -82,6 +82,11 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // T47: the simulator built as upstream's `make t47` builds it, with -DT47,
+    // whose defines.h block undefines MONITOR_IRPRINT and VERBOSE_MINIMUM.
+    // Every other macro that block names is already off in a simulator. Set by
+    // the caller that builds the t47 executable; false everywhere else.
+    t47: bool = false,
     // OPTION_ELEC gates the ELEC functions (fnJM body in c47Extensions/jm.c).
     // Upstream defines.h enables it by default and #undef's it for some DM42
     // packages (build/firmware.zig's dm42Package table); DMCP5 keeps it.
@@ -322,6 +327,12 @@ pub fn addBuildOptions(
     // every full-core harness -- all of which define the macro for their C -- on
     // the product's answer.
     build_options.addOption(bool, "is_testsuite_build", options.linkage == .testsuite);
+    // MONITOR_IRPRINT and VERBOSE_MINIMUM, as defines.h leaves them: both
+    // defined, both undefined under T47, and VERBOSE_MINIMUM undefined under
+    // TESTSUITE_BUILD as well. Every site also tests PC_BUILD, which the owners
+    // read from dmcp_build.
+    build_options.addOption(bool, "monitor_irprint", !options.t47);
+    build_options.addOption(bool, "verbose_minimum", !options.t47 and options.linkage != .testsuite);
 
     // versionStr / versionStr2: assembled here the same way generated.zig builds
     // version.h, so the ported owner needs no C preprocessor stamp.
@@ -398,7 +409,8 @@ pub fn addToModule(
     calcmodel: u8,
     coverage: bool,
     linkage: build_common.Linkage,
+    t47: bool,
 ) void {
-    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .calcmodel = calcmodel, .coverage = coverage, .linkage = linkage });
+    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .calcmodel = calcmodel, .coverage = coverage, .linkage = linkage, .t47 = t47 });
     module.addObject(runtime_object);
 }

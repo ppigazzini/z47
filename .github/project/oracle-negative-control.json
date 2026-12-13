@@ -381,6 +381,15 @@
       "find": "                exponentNeg = true;",
       "replace": "                exponentNeg = false;",
       "why": "nim types a number as the keys would, so a '-' after the E becomes a CHS after the exponent's digits. The corpus enters -4.5e-5, whose X the session prints at its end; an exponent left positive prints -4.5e5 against the C's -4.5e-5."
+    },
+    {
+      "lane": "t47_trace",
+      "step": "t47_trace_spec",
+      "what": "closeNim's trace ignores MONITOR_IRPRINT",
+      "file": "src/shell/display/bufferize.zig",
+      "find": "                if (comptime !dmcp_build and monitor_irprint) {",
+      "replace": "                if (comptime !dmcp_build) {",
+      "why": "-DT47 undefines MONITOR_IRPRINT, so t47 leaves out the **[DL]** closeNim line each closed number entry prints in the R47 simulator. The corpus closes number entries in nearly every command; a guard that stops reading the switch prints the line in t47 too, which the R47 simulator's filtered output does not have."
     }
   ]
 }

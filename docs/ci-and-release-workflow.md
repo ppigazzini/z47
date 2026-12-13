@@ -163,8 +163,10 @@ runs, in order:
 - the keyboard, char-string, constants-command and tone lanes, then the Zig test
   roots that have their own step (`keyboard_ringbuffer_test`,
   `state-progmem-test`, `idiom-test`, `jim_test`), `t47_spec` under the
-  display prefix, the `t47_value_parity` differential, and the
-  `t47_dsl_parity` differential under the display prefix
+  display prefix, the `t47_value_parity` differential, the
+  `t47_dsl_parity` differential under the display prefix, and
+  `t47_trace_spec` under it, on Linux only, since `-DT47` switches nothing
+  that depends on the OS
 - `both` (both host simulators), then the non-blocking `simulator_smoke`, then
   `testPgms`, `${XVFB} test` (the shared testSuite -- the run prints its own case
   count), and `generated`
