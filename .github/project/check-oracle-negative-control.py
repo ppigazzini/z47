@@ -103,7 +103,7 @@ def uncovered_lanes(repo: Path, entries: list[dict]) -> list[str] | None:
     return [lane for lane in declared if lane not in covered]
 
 
-def run_lane(repo: Path, step: str) -> int:
+def run_lane(repo: Path, step: str, options: list[str] | None = None) -> int:
     """Build and run one lane; return its exit status.
 
     The build and the run are one `zig build <step>` because the step already
@@ -116,12 +116,28 @@ def run_lane(repo: Path, step: str) -> int:
     nothing for a lane that does not start GTK.
     """
     completed = subprocess.run(
-        [*shlex.split(os.environ.get("XVFB", "")), "zig", "build", step],
+        [*shlex.split(os.environ.get("XVFB", "")), "zig", "build", step, *(options or [])],
         cwd=repo,
         capture_output=True,
         text=True,
     )
     return completed.returncode
+
+
+def lane_options(entry: dict) -> list[str]:
+    """The `-D` options an entry's lane takes from the environment, as the
+    battery passes them. A lane whose reference is built outside `zig build`
+    names it in `options_from_env`, option to variable; an unset variable is a
+    LookupError, since the lane would be red before any mutation."""
+    options = []
+    for option, variable in entry.get("options_from_env", {}).items():
+        value = os.environ.get(variable)
+        if not value:
+            raise LookupError(
+                f"lane {entry['step']} takes -D{option} from ${variable}, which is not set"
+            )
+        options.append(f"-D{option}={value}")
+    return options
 
 
 def apply_mutation(path: Path, find: str, replace: str) -> str:
@@ -189,9 +205,15 @@ def main() -> int:
                 problems.append(f"{name}: {entry['file']} does not exist")
                 continue
 
+            try:
+                options = lane_options(entry)
+            except LookupError as exc:
+                problems.append(f"{name}: {exc}")
+                continue
+
             # A lane must be GREEN before it is mutated. Mutating an already-red
             # lane and observing red proves nothing.
-            if run_lane(repo, entry["step"]) != 0:
+            if run_lane(repo, entry["step"], options) != 0:
                 problems.append(f"{name}: lane {entry['step']} is red BEFORE mutation")
                 continue
 
@@ -200,7 +222,7 @@ def main() -> int:
             except LookupError as exc:
                 problems.append(f"{name}: {exc}")
                 continue
-            status = run_lane(repo, entry["step"])
+            status = run_lane(repo, entry["step"], options)
             restore(path, original)
 
             if status != 0:

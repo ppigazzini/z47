@@ -183,6 +183,7 @@ See [official-references.md](official-references.md).
 | T47 DSL value parsing: the Zig owner of upstream's `value.c` against `value.c` itself, in one full core and one Jim interpreter | `../build/host/t47_value.zig`, `../build/tests/t47/` | `zig build t47_value_parity --summary none` (needs the `jimtcl` submodule) |
 | T47 DSL: the product R47 simulator's Zig DSL against upstream's C DSL in the `t47_spec` simulator, on the same scripts and commands | `../build/host/t47_dsl.zig`, `../build/tests/t47/` | `zig build t47_dsl_parity --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
 | `t47`: the R47 simulator built with `-DT47` against the product R47 simulator, on the same inputs: the same output less the traces `-DT47` switches off | `../build/frontier/frontier.zig`, `../build/tests/t47/` | `zig build t47_trace_spec --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
+| `t47` against upstream's own, built by upstream's `make t47` at the pin, on the same inputs | `../.github/project/build-upstream-t47.sh`, `../build/tests/t47/` | `bash .github/project/build-upstream-t47.sh <dir>`, then `zig build t47_product_parity -Dupstream-t47=<dir>/t47 --summary none` (needs meson, ninja, `xlsxio_xlsx2csv` and network for the build, and a display: `xvfb-run` on Linux) |
 | native C-sanitizer lane | `../build/host/steps.zig` | `zig build both_asan --summary none` then `zig build test_asan --summary none` |
 | malformed-input load fuzz (untrusted `.p47`) | `../build/tests/pgm_run/malformed/`, `../build/tests/pgm_run/run-pgm-load-fuzz.sh` | `zig build pgm_load_fuzz --summary none` |
 | malformed-input load fuzz (untrusted `.sav`; `.d47` data-file import has no malformed-input lane) | `../build/tests/calc_state/malformed/`, `../build/tests/calc_state/state_load_harness.c`, `../build/tests/calc_state/run-state-load-fuzz.sh` | `zig build state_load_fuzz --summary none` |
@@ -240,6 +241,14 @@ touched, for example:
   values there too. It fails when the R47 simulator printed no line of either
   switch, since the run could not then tell a switch left on from one turned
   off.
+- `zig build t47_product_parity` (`t47` against upstream's). It runs the same
+  inputs through upstream's `t47` and z47's and compares them as
+  `t47_dsl_parity` does. `.github/project/build-upstream-t47.sh` builds the
+  reference: it fetches upstream at `UPSTREAM_COMMIT` with its submodules and
+  runs upstream's own `make t47`, so the reference shares no build step, header
+  or host layer with z47. The build takes its path as `-Dupstream-t47`, and
+  without one the step fails naming the script. Linux only: CI caches the
+  reference by the pin, and the gate builds it into `.zig-cache/upstream-t47`.
 - `zig build jim_suite` (Jim Tcl's own tests). It builds `jimsh` over Jim as the
   products link it, with the `Jim_initjimshInit` Jim's build generates from
   `initjimsh.tcl` written by `../build/tools/make_c_ext.zig`, z47's port of

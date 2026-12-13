@@ -861,10 +861,38 @@ jobs:
           sudo apt-get install -qq -y unzip
           sudo apt-get install -qq -y libfreetype6-dev libgmp-dev libgtk-3-dev
           sudo apt-get install -qq -y xvfb xdotool x11-utils imagemagick libpulse-dev
+          # meson and ninja for upstream's own make t47 (build-upstream-t47.sh)
+          sudo apt-get install -qq -y meson ninja-build
           # llvm-symbolizer for the owner-coverage floor (report-zig-coverage.sh)
           sudo apt-get install -qq -y llvm
           # memcheck for memcheck_suite
           sudo apt-get install -qq -y valgrind
+      - id: upstream-pin
+        name: Record the pinned upstream commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          . ./.github/project/upstream-pin.env
+          echo "commit=$UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
+      - id: upstream-t47-cache
+        name: Restore upstream's t47 at the pin
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/upstream-t47/t47
+            ${{ runner.temp }}/upstream-t47/commit
+          key: upstream-t47-${{ runner.os }}-${{ runner.arch }}-${{ steps.upstream-pin.outputs.commit }}
+      - name: Build upstream's t47 as upstream's make t47 builds it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Upstream's font generator converts its sorting table with xlsxio,
+          # as z47's does in the battery.
+          export PATH="$RUNNER_TEMP/xlsxio-prefix/bin:$PATH"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/xlsxio-prefix/lib:$RUNNER_TEMP/xlsxio-prefix/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          # The reference t47_product_parity measures z47's t47 against. With the
+          # cache restored, the script finds t47 built at the pin and keeps it.
+          bash .github/project/build-upstream-t47.sh "$RUNNER_TEMP/upstream-t47"
       - name: Run Linux host build, tests, and generated artifacts
         shell: bash
         run: |
@@ -874,6 +902,7 @@ jobs:
           # The full battery lives in a committed script so CI and the local
           # pre-push gate (run-local-gate.sh) run IDENTICAL steps and cannot drift.
           export XVFB="xvfb-run --auto-servernum"
+          export UPSTREAM_T47="$RUNNER_TEMP/upstream-t47/t47"
           bash .github/project/run-host-parity-battery.sh
       - name: Enforce every softmenu table was actually judged
         shell: bash

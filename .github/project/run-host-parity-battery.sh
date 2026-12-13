@@ -16,9 +16,13 @@
 #   bash .github/project/run-host-parity-battery.sh
 # Environment:
 #   XVFB   command prefix for the lanes that need a display, `zig build test`,
-#          `zig build t47_spec`, `zig build t47_dsl_parity` and
-#          `zig build t47_trace_spec` (default none).
+#          `zig build t47_spec`, `zig build t47_dsl_parity`,
+#          `zig build t47_trace_spec` and `zig build t47_product_parity`
+#          (default none).
 #          CI and headless Linux set XVFB="xvfb-run --auto-servernum".
+#   UPSTREAM_T47
+#          upstream's t47, as .github/project/build-upstream-t47.sh builds it
+#          at the pin (required).
 set -euo pipefail
 
 zig build logical_shortint_parity
@@ -116,6 +120,8 @@ ${XVFB:-} zig build t47_dsl_parity
 # t47 against the R47 simulator on the same inputs: the same output less the
 # traces -DT47 switches off. Platform-independent, so Linux runs it alone.
 ${XVFB:-} zig build t47_trace_spec
+# z47's t47 against upstream's own, built by upstream's make t47 at the pin.
+${XVFB:-} zig build t47_product_parity -Dupstream-t47="${UPSTREAM_T47:?is not set: bash .github/project/build-upstream-t47.sh builds it}"
 zig build both
 # The headless GUI smoke. simulator_smoke.sh itself tolerates exactly one end:
 # the simulator dying of SIGSEGV, the pixman SSE2 composite over-read under Xvfb

@@ -166,7 +166,9 @@ runs, in order:
   under the display prefix, the `t47_value_parity` differential, the
   `t47_dsl_parity` differential under the display prefix, and
   `t47_trace_spec` under it, on Linux only, since `-DT47` switches nothing
-  that depends on the OS
+  that depends on the OS, then `t47_product_parity` under it, against the
+  upstream `t47` the job restores from its cache or builds with
+  `build-upstream-t47.sh` before the battery
 - `both` (both host simulators), then the non-blocking `simulator_smoke`, then
   `testPgms`, `${XVFB} test` (the shared testSuite -- the run prints its own case
   count), and `generated`

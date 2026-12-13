@@ -1,6 +1,6 @@
 {
   "_why": "One deliberate behavioural change per lane, applied to z47's own Zig owner, that the lane MUST detect. A mutant that survives is a hole in the lane, not a bug in the owner. Never mutate the imported c43 tree: it is the reference, and editing it inverts what the lane measures.",
-  "_how": "check-oracle-negative-control.py applies each `find` -> `replace` (which must match exactly once), rebuilds and runs `step`, requires a non-zero exit, then restores the file. A mutant that fails to COMPILE counts as killed: the lane refused the change.",
+  "_how": "check-oracle-negative-control.py applies each `find` -> `replace` (which must match exactly once), rebuilds and runs `step`, requires a non-zero exit, then restores the file. A mutant that fails to COMPILE counts as killed: the lane refused the change. An entry whose lane reads a reference built outside `zig build` names it in `options_from_env`, build option to environment variable, and runs with that option as the battery passes it.",
   "_survivors": "A survivor that is genuinely equivalent to the original gets `expected_survivor` with the reason and stops failing the gate. A survivor without one fails it. Do not delete an entry to make this pass.",
   "mutants": [
     {
@@ -399,6 +399,18 @@
       "find": "                if (comptime !dmcp_build and monitor_irprint) {",
       "replace": "                if (comptime !dmcp_build) {",
       "why": "-DT47 undefines MONITOR_IRPRINT, so t47 leaves out the **[DL]** closeNim line each closed number entry prints in the R47 simulator. The corpus closes number entries in nearly every command; a guard that stops reading the switch prints the line in t47 too, which the R47 simulator's filtered output does not have."
+    },
+    {
+      "lane": "t47_product",
+      "step": "t47_product_parity",
+      "what": "nim drops the exponent's sign",
+      "file": "build/host/t47_dsl.zig",
+      "find": "                exponentNeg = true;",
+      "replace": "                exponentNeg = false;",
+      "options_from_env": {
+        "upstream-t47": "UPSTREAM_T47"
+      },
+      "why": "The corpus enters -4.5e-5, whose X the session prints at its end. Upstream's t47 prints -4.5e-5 whatever z47 does, so z47's t47 printing -4.5e5 must differ from it. The reference is upstream's own build, which .github/project/build-upstream-t47.sh writes and the gate passes in UPSTREAM_T47."
     },
     {
       "lane": "jim_suite",

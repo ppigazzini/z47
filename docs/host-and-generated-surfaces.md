@@ -110,7 +110,8 @@ A simulator without the DSL answers `--script`, `--exec` and a bare
 relative to the directory that holds `res/`, which the simulator makes its
 working directory. `t47` is the R47 simulator without the `**[DL]**` traces and
 the screen-refresh, number-entry and menu traces the simulators print, which
-`-DT47` switches off; `t47_trace_spec` holds it to that.
+`-DT47` switches off; `t47_trace_spec` holds it to that, and
+`t47_product_parity` to upstream's own `t47`.
 
 ## Host Regression And Parity Lanes
 

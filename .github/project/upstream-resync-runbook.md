@@ -163,6 +163,11 @@ What still needs attention on a resync:
    constant that is not already in its recorded backlog. The fix is never to edit the
    copy: use `build/tests/c43_oracle.zig`'s `addUpstreamHeaderRoots` and include c43's
    own headers.
+4. `t47_product_parity` measures z47's `t47` against upstream's own, which
+   `build-upstream-t47.sh` builds with upstream's `make t47` at `UPSTREAM_COMMIT`.
+   A pin advance moves that reference too: the gate rebuilds it when the commit
+   it records differs, and CI's cache is keyed by the pin. Its first run on the
+   new pin shows every change the range made to `t47` that z47 has not ported.
 
 ### 2c. A Jim bump
 
@@ -200,7 +205,8 @@ After the import:
    passes comes out of the list.
 
 The lanes that reach Jim are `jim_test`, `jim_suite`, `t47_spec`,
-`t47_value_parity`, `t47_dsl_parity` and `t47_trace_spec`.
+`t47_value_parity`, `t47_dsl_parity`, `t47_trace_spec` and
+`t47_product_parity`.
 
 ## 3. THE GATE — run the full local gate before every push
 

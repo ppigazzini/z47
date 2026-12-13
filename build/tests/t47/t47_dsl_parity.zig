@@ -16,12 +16,16 @@
 //! t47's does not, as upstream's do. A run that removes no line of either switch
 //! fails, since it could not tell a switch left on from one turned off.
 //!
+//! In `product` mode, upstream's t47, built by upstream's own make t47 at the
+//! pin, against z47's t47. Neither side shares a build with the other, so a
+//! difference can come from anything z47 ports, the host layer included.
+//!
 //! Each side runs in a sandbox of its own: a copy of its simulator with
 //! upstream's res/ beside it. The simulator makes the directory that holds res/
 //! its working directory, so a script that writes a relative path writes into
 //! the sandbox. The files a case leaves there are compared, then removed.
 //!
-//! Arguments: same|t47 <first-simulator> <second-simulator> <res> <sandbox-root>
+//! Arguments: same|t47|product <first-simulator> <second-simulator> <res> <sandbox-root>
 //! <commands> <script>... <commands> holds one --exec command per line. A line
 //! that starts with # is a comment. The files a command after "names-only "
 //! leaves are compared by name and not by content: a full-screen snap paints the
@@ -38,6 +42,9 @@ const run_budget_seconds = 120;
 /// hold.
 const output_limit = 16 * 1024 * 1024;
 const max_failures = 20;
+/// How much of a differing file's line is printed on either side of the first
+/// byte that differs.
+const diff_context = 60;
 
 /// The commands initDSL creates. The corpus must reach every one of them.
 const dsl_commands = [_][]const u8{
@@ -51,7 +58,7 @@ const dsl_commands = [_][]const u8{
 const command_table = "t47-op-commands.txt";
 const names_only_prefix = "names-only ";
 
-const Mode = enum { same, t47 };
+const Mode = enum { same, t47, product };
 
 /// The lines the R47 simulator prints and t47 does not, by the text each starts
 /// with: every MONITOR_IRPRINT line, and the VERBOSE_MINIMUM lines z47 prints.
@@ -145,7 +152,7 @@ const Differential = struct {
             self.fail("{s}: the {s} side printed no '{s}': its DSL did not start", .{ case.label, self.sides[0].name, banner });
         }
         const expected_stdout = switch (self.mode) {
-            .same => first.stdout,
+            .same, .product => first.stdout,
             .t47 => try self.withoutSwitchedLines(arena, first.stdout),
         };
         compareText(self, case.label, "stdout", expected_stdout, second.stdout);
@@ -272,10 +279,22 @@ const Differential = struct {
                 }
                 const at = std.mem.indexOfDiff(u8, first_file.data, second_file.data).?;
                 self.fail("{s}: {s} differs at byte {d} ({d} and {d} bytes)", .{ case.label, first_file.path, at, first_file.data.len, second_file.data.len });
+                for (self.sides, [_][]const u8{ first_file.data, second_file.data }) |side, data| {
+                    std.debug.print("  {s}: \"{f}\"\n", .{ side.name, std.zig.fmtString(lineAround(data, at)) });
+                }
             }
         }
     }
 };
+
+/// The line of `data` that holds byte `at`, or its end when `at` is past it,
+/// cut to `diff_context` bytes on either side of `at`.
+fn lineAround(data: []const u8, at: usize) []const u8 {
+    const from = @min(at, data.len);
+    const line_start = if (std.mem.findScalarLast(u8, data[0..from], '\n')) |newline| newline + 1 else 0;
+    const line_end = std.mem.findScalarPos(u8, data, from, '\n') orelse data.len;
+    return data[@max(line_start, from -| diff_context)..@min(line_end, from + diff_context)];
+}
 
 fn startsWithAny(line: []const u8, prefixes: []const []const u8) bool {
     for (prefixes) |prefix| {
@@ -418,6 +437,7 @@ pub fn main(init: std.process.Init) !void {
     const side_names: [2][]const u8 = switch (mode) {
         .same => .{ "C", "Zig" },
         .t47 => .{ "r47", "t47" },
+        .product => .{ "upstream", "z47" },
     };
     var differential: Differential = .{
         .io = io,
@@ -425,6 +445,7 @@ pub fn main(init: std.process.Init) !void {
         .title = switch (mode) {
             .same => "T47 DSL PARITY",
             .t47 => "T47 TRACE SPEC",
+            .product => "T47 PRODUCT PARITY",
         },
         .sides = .{
             try makeSandbox(io, arena, root, side_names[0], first_simulator, res),

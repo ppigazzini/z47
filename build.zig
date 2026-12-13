@@ -37,8 +37,13 @@ fn buildImpl(b: *std.Build) !void {
     // dep/jimtcl is checked out, and so does the default here.
     const t47_dsl = b.option(bool, "t47-dsl", "Carry the T47 DSL in the simulators (default: when dep/jimtcl is checked out)") orelse host_steps.jimPresent(b);
 
+    // The reference t47_product_parity measures z47's t47 against: upstream's
+    // t47 as upstream's make t47 builds it at the pin, which
+    // .github/project/build-upstream-t47.sh writes.
+    const upstream_t47 = b.option([]const u8, "upstream-t47", "Path to upstream's t47, as .github/project/build-upstream-t47.sh builds it at the pin");
+
     const host_context = try host_steps.prepareContext(b, optimize, raspberry, decnumber_fastmul);
-    const host_outputs = host_steps.registerSteps(b, host_context, optimize, t47_dsl);
+    const host_outputs = host_steps.registerSteps(b, host_context, optimize, t47_dsl, upstream_t47);
 
     const firmware_bundle = firmware_steps.registerSteps(
         b,

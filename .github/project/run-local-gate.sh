@@ -22,6 +22,10 @@
 # Environment:
 #   XVFB   GUI wrapper for `zig build test` (default "xvfb-run --auto-servernum"
 #          if xvfb-run is on PATH, else empty). Override to "" on a real display.
+#   UPSTREAM_T47
+#          upstream's t47 for t47_product_parity (default: built at the pin into
+#          .zig-cache/upstream-t47 by build-upstream-t47.sh, which needs meson,
+#          ninja, xlsxio_xlsx2csv and network).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -224,6 +228,13 @@ step "[9b/11] extern declarations match their definitions"
 # runs. ROM calls are judged against the SDK header that names their offset.
 quiet python3 .github/project/check-extern-signatures.py --self-test
 python3 .github/project/check-extern-signatures.py --repo-root .
+step "[9c/11] upstream's t47, as upstream's make t47 builds it at the pin"
+# The reference t47_product_parity measures z47's t47 against. The battery and
+# the negative control both read it from UPSTREAM_T47.
+if [[ -z "${UPSTREAM_T47:-}" ]]; then
+  bash .github/project/build-upstream-t47.sh .zig-cache/upstream-t47
+  export UPSTREAM_T47="$PWD/.zig-cache/upstream-t47/t47"
+fi
 step "[10/11] host-parity build/test/oracle battery"
 bash .github/project/run-host-parity-battery.sh
 step "[10c/11] every softmenu table was actually judged"

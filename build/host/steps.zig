@@ -613,7 +613,7 @@ fn addMathCircularTrigOracle(
     exe.root_module.linkSystemLibrary("m", .{});
     return exe;
 }
-pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.lang.Optimize, t47_dsl: bool) host_types.SimulatorOutputs {
+pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.lang.Optimize, t47_dsl: bool, upstream_t47: ?[]const u8) host_types.SimulatorOutputs {
     // The products carry z47's DSL when the build carries one at all; the
     // sanitized simulators build their Jim sanitized too.
     const product_dsl: ?host_builders.Dsl = if (t47_dsl) .{
@@ -1401,9 +1401,12 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     // t47_dsl_parity is the DSL differential: upstream's C DSL in t47_c_oracle
     // against z47's in the product r47, which is otherwise built from the same
     // sources. t47_trace_spec runs the product r47 against t47, which must print
-    // the same less the lines -DT47 switches off.
+    // the same less the lines -DT47 switches off. t47_product_parity runs
+    // upstream's own t47, built by upstream's make t47 at the pin, against
+    // z47's: the one T47 lane whose reference shares nothing with z47's build.
     const t47_dsl_parity_step = b.step("t47_dsl_parity", "Run upstream's C T47 DSL and z47's Zig DSL on the same scripts and commands, and compare");
     const t47_trace_spec_step = b.step("t47_trace_spec", "Run the R47 simulator and t47 on the same T47 scripts and commands, and check t47 prints the same less the traces -DT47 switches off");
+    const t47_product_parity_step = b.step("t47_product_parity", "Run upstream's t47, built by upstream's make t47 at the pin, and z47's t47 on the same T47 scripts and commands, and compare");
     if (t47_dsl) {
         const t47_differential = b.addExecutable(.{
             .name = "t47Differential",
@@ -1413,20 +1416,34 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
                 .optimize = optimize,
             }),
         });
-        const T47Lane = struct { step: *std.Build.Step, mode: []const u8, first: *std.Build.Step.Compile, second: *std.Build.Step.Compile };
-        const t47_lanes = [_]T47Lane{
-            .{ .step = t47_dsl_parity_step, .mode = "same", .first = t47_c_oracle, .second = simr47 },
-            .{ .step = t47_trace_spec_step, .mode = "t47", .first = simr47, .second = t47 },
-        };
-        for (t47_lanes) |lane| {
+        const Simulator = union(enum) { artifact: *std.Build.Step.Compile, path: std.Build.LazyPath };
+        const T47Lane = struct { step: *std.Build.Step, mode: []const u8, first: Simulator, second: Simulator };
+        var t47_lanes: std.ArrayList(T47Lane) = .empty;
+        t47_lanes.appendSlice(b.allocator, &.{
+            .{ .step = t47_dsl_parity_step, .mode = "same", .first = .{ .artifact = t47_c_oracle }, .second = .{ .artifact = simr47 } },
+            .{ .step = t47_trace_spec_step, .mode = "t47", .first = .{ .artifact = simr47 }, .second = .{ .artifact = t47 } },
+        }) catch @panic("OOM");
+        if (upstream_t47) |reference| {
+            t47_lanes.append(b.allocator, .{
+                .step = t47_product_parity_step,
+                .mode = "product",
+                .first = .{ .path = .{ .cwd_relative = reference } },
+                .second = .{ .artifact = t47 },
+            }) catch @panic("OOM");
+        } else {
+            t47_product_parity_step.dependOn(&b.addFail("t47_product_parity measures z47's t47 against upstream's, and this build was given none: build it with `bash .github/project/build-upstream-t47.sh <dir>` and pass -Dupstream-t47=<dir>/t47").step);
+        }
+        for (t47_lanes.items) |lane| {
             const run = b.addRunArtifact(t47_differential);
             // GTK's accessibility bridge finds no AT-SPI bus under a virtual display,
             // and warns on stderr with the process's name and pid and the time, which
             // no two runs share. The simulator smoke run turns it off the same way.
             run.setEnvironmentVariable("NO_AT_BRIDGE", "1");
             run.addArg(lane.mode);
-            run.addArtifactArg(lane.first);
-            run.addArtifactArg(lane.second);
+            for ([_]Simulator{ lane.first, lane.second }) |simulator| switch (simulator) {
+                .artifact => |artifact| run.addArtifactArg(artifact),
+                .path => |executable| run.addFileArg(executable),
+            };
             run.addDirectoryArg(build_common.upstreamPath(b, "res"));
             _ = run.addOutputDirectoryArg("sandboxes");
             run.addFileArg(b.path("build/tests/t47/dsl_commands.txt"));
@@ -1441,6 +1458,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         const reason = "measures the simulators' DSL, and this build carries none: check out dep/jimtcl, or drop -Dt47-dsl=false";
         t47_dsl_parity_step.dependOn(&b.addFail("t47_dsl_parity " ++ reason).step);
         t47_trace_spec_step.dependOn(&b.addFail("t47_trace_spec " ++ reason).step);
+        t47_product_parity_step.dependOn(&b.addFail("t47_product_parity " ++ reason).step);
     }
 
     // The idiomatic-refactor colocated `test {}` blocks. These
