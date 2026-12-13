@@ -494,6 +494,11 @@ jobs:
           git fetch --no-tags --depth=1 "$UPSTREAM_REPOSITORY_URL" "$UPSTREAM_COMMIT" || \
             git fetch --no-tags "$UPSTREAM_REPOSITORY_URL" "$UPSTREAM_BRANCH"
           python3 .github/project/check-imported-tree-pin.py --repo-root .
+      - name: Enforce the upstream import still carries and drops what it is told
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .github/project/test-import-upstream-pin.sh
       - name: Enforce destructive steps do not target z47-owned roots
         shell: bash
         run: |

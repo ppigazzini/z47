@@ -19,10 +19,17 @@ It never commits. The import and the Zig port land together as the resync
 commit, on a linear history: no merge commit, and the filtered trees are not
 stored anywhere.
 
-WHAT IT REFUSES. A dirty tracked tree, an imported tree that is not at its
-current pin (check-imported-tree-pin.py's condition), a pin that is not present
-locally (`git fetch upstream` first), and any merge result that touches a path
-outside UPSTREAM_ROOT. On a conflict it lists the paths and changes nothing.
+A CHANGE TO WHAT IS CARRIED. Edit imported-tree-divergences.txt and run the
+script, at the current pin or a new one. The old pin is filtered by HEAD's
+lists and the new pin by the working tree's, so the merge carries exactly the
+paths the edit takes out of [not-carried], drops the ones it adds, and stages
+the edited file with them.
+
+WHAT IT REFUSES. A dirty tracked file other than imported-tree-divergences.txt,
+an imported tree that is not at its current pin (check-imported-tree-pin.py's
+condition), a pin that is not present locally (`git fetch upstream` first), and
+any merge result that touches a path outside UPSTREAM_ROOT. On a conflict it
+lists the paths and changes nothing.
 
 Usage: import-upstream-pin.py <newpin> [--repo-root .] [--dry-run]
 """
@@ -37,7 +44,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-from upstream_paths import PIN_FILE_RELATIVE, covered, read_divergences, read_pin, upstream_root
+from upstream_paths import (
+    DIVERGENCES_FILE_RELATIVE,
+    PIN_FILE_RELATIVE,
+    covered,
+    parse_divergences,
+    read_divergences,
+    read_pin,
+    upstream_root,
+)
 
 # merge-tree needs commits; these exist only for the merge and are never referenced.
 _SCRATCH_IDENTITY = {
@@ -156,11 +171,17 @@ def main() -> int:
         raise SystemExit(
             "import-upstream-pin: needs the imported tree under its own UPSTREAM_ROOT."
         )
+    # The working tree's lists say what the new pin carries; HEAD's say what the
+    # imported tree carries now.
     not_carried, patched = read_divergences(repo)
+    old_not_carried, old_patched = parse_divergences(
+        git(repo, "show", f"HEAD:{DIVERGENCES_FILE_RELATIVE}")
+    )
+    lists_changed = (old_not_carried, old_patched) != (not_carried, patched)
 
     old_pin = resolve_commit(repo, pin.get("UPSTREAM_COMMIT", ""), pin)
     new_pin = resolve_commit(repo, args.newpin, pin)
-    if old_pin == new_pin:
+    if old_pin == new_pin and not lists_changed:
         print(f"import-upstream-pin: already at {new_pin[:12]}; nothing to import.")
         return 0
     if subprocess.run(
@@ -171,15 +192,21 @@ def main() -> int:
             f"warning: {old_pin[:12]} is not an ancestor of {new_pin[:12]}; upstream history moved."
         )
 
-    if not args.dry_run and git(repo, "status", "--porcelain", "--untracked-files=no").strip():
+    dirty = [
+        p
+        for p in git(repo, "-c", "core.quotepath=off", "diff", "--name-only", "HEAD").splitlines()
+        if p and p != DIVERGENCES_FILE_RELATIVE
+    ]
+    if not args.dry_run and dirty:
         raise SystemExit(
-            "import-upstream-pin: the tracked tree has uncommitted changes; commit or discard them first."
+            "import-upstream-pin: the tracked tree has uncommitted changes; commit or discard"
+            f" them first: {dirty}"
         )
 
     head = git(repo, "rev-parse", "HEAD").strip()
     with tempfile.TemporaryDirectory(prefix="import-upstream-pin-") as tmp:
         index = Path(tmp) / "index"
-        old_filtered = filtered_tree(repo, old_pin, not_carried, index)
+        old_filtered = filtered_tree(repo, old_pin, old_not_carried, index)
         new_filtered = filtered_tree(repo, new_pin, not_carried, index)
 
         # The imported tree must be at its pin before anything moves it: away from the
@@ -187,7 +214,7 @@ def main() -> int:
         drift = [
             p
             for p in changed_paths(repo, old_filtered, f"{head}:{root}")
-            if not covered(p, patched)
+            if not covered(p, old_patched)
         ]
         if drift:
             print(
@@ -267,12 +294,25 @@ def main() -> int:
     )
     for p in by_hand:
         print(f"  {p} changed upstream: reconcile z47's own root {p} by hand.")
+    if lists_changed:
+        print(
+            f"{DIVERGENCES_FILE_RELATIVE} differs from HEAD's: the paths above follow"
+            " the working tree's lists."
+        )
 
     if args.dry_run:
         print("Dry run: nothing was changed.")
         return 0
 
     git(repo, "read-tree", "-m", "-u", head, result)
+    if lists_changed:
+        git(repo, "add", "--", DIVERGENCES_FILE_RELATIVE)
+    if old_pin == new_pin:
+        print(
+            f"Staged the change at {new_pin[:12]}. Commit it, then run"
+            " check-imported-tree-pin.py, which reads HEAD."
+        )
+        return 0
     write_pin(repo, new_pin)
     git(repo, "add", "--", PIN_FILE_RELATIVE)
     print(f"Staged the import and moved UPSTREAM_COMMIT to {new_pin[:12]}. Next:")

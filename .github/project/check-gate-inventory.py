@@ -104,8 +104,9 @@ NOT_A_GATE: dict[str, str] = {
     ),
     "import-upstream-pin.py": (
         "Resync tool: three-way merges a new upstream pin into the imported tree and"
-        " moves the pin; run by hand at the start of a sync. check-imported-tree-pin.py"
-        " gates its result in CI."
+        " moves the pin, or changes what is carried at the pin; run by hand at the start"
+        " of a sync. check-imported-tree-pin.py gates its result in CI, and"
+        " test-import-upstream-pin.sh runs it against a scratch repository there."
     ),
     "move-owners.py": "Refactoring tool: moves owners and rewrites their references.",
     "rename-owner.sh": "Refactoring tool: renames one owner and its build references.",

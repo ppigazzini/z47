@@ -112,6 +112,7 @@ step "[6g0/11] imported tree matches its pinned SHA"
 # The pin was an unverified claim until this gate existed: the tree had drifted
 # to a stale bundled DMCP5 firmware and eleven missing example programs.
 python3 .github/project/check-imported-tree-pin.py --repo-root .
+bash .github/project/test-import-upstream-pin.sh
 step "[6g1/11] destructive steps do not target z47-owned roots"
 # `zig build clean` mirrors upstream's `make clean`, so its target list is in
 # upstream's vocabulary -- and `rm -rf build` now names z47's build system.

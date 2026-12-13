@@ -44,11 +44,16 @@ def read_pin(repo_root: Path | str) -> dict[str, str]:
 
 def read_divergences(repo_root: Path | str) -> tuple[list[str], list[str]]:
     """The ``[not-carried]`` and ``[patched]`` entries, upstream-relative."""
+    divergences = Path(repo_root) / DIVERGENCES_FILE_RELATIVE
+    return parse_divergences(divergences.read_text(encoding="utf-8"))
+
+
+def parse_divergences(text: str) -> tuple[list[str], list[str]]:
+    """The ``[not-carried]`` and ``[patched]`` entries of a divergences file's text."""
     not_carried: list[str] = []
     patched: list[str] = []
     section: list[str] | None = None
-    divergences = Path(repo_root) / DIVERGENCES_FILE_RELATIVE
-    for raw in divergences.read_text(encoding="utf-8").splitlines():
+    for raw in text.splitlines():
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
