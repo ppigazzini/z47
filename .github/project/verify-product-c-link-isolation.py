@@ -34,8 +34,14 @@ from pathlib import Path
 # decision -- never widen it to silence a real product-lane regression.
 GENERATOR_TOOLS = frozenset({"generateCatalogs", "generateConstants", "ttf2RasterFonts"})
 
-# First-party C surfaces that must never reach a product binary.
-FIRST_PARTY_C = re.compile(r"\bsrc/c47[a-z0-9-]*/[A-Za-z0-9_./-]+\.c\b")
+# First-party C surfaces that must never reach a product binary: the calculator
+# and its shells, the T47 DSL, and z47's harness C, which includes upstream's
+# C by relative path and so carries it under its own name. src/t47/jimgen is
+# Jim Tcl's code, which upstream generated from Jim's sources, and is not
+# first-party.
+FIRST_PARTY_C = re.compile(
+    r"\b(?:src/(?:c47[a-z0-9-]*/|t47/(?!jimgen/))|build/tests/)[A-Za-z0-9_./-]+\.c\b"
+)
 
 # A parity/oracle/test executable is not a product binary; its name ends with a
 # test/parity marker. Such targets are out of scope for THIS product check.
@@ -112,6 +118,9 @@ def main() -> int:
         planted = (
             "zig build-exe --name c47 -- /repo/dep/decNumberICU/decQuad.c "
             "/repo/src/c47/charString.c\n"
+            "zig build-exe --name r47 -- /repo/src/t47/dsl.c\n"
+            "zig build-exe --name c47 -- /repo/build/tests/t47/t47_dsl_reference.c\n"
+            "zig build-lib --name jim -- /repo/src/t47/jimgen/_glob.c\n"
             "zig build-exe --name generateCatalogs -- /repo/src/c47/items.c\n"
         )
         v = 0
@@ -121,13 +130,13 @@ def main() -> int:
                 continue
             if first_party_c_in(cmd):
                 v += 1
-        if v == 1:
+        if v == 3:
             print(
                 "self-test PASS: planted product-lane first-party C was caught; "
-                "generator-tool C was correctly ignored"
+                "Jim's generated C and generator-tool C were correctly ignored"
             )
             return 0
-        print(f"self-test FAIL: expected 1 caught violation, got {v}")
+        print(f"self-test FAIL: expected 3 caught violations, got {v}")
         return 1
 
     repo_root = Path(args.repo_root).resolve()

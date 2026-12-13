@@ -91,6 +91,25 @@ BUILD_CACHE_ROOT = ".zig-cache"
 
 REMEDY = "run `zig build constants catalogs` (or any full `zig build sim`) first"
 
+# The T47 harness files compile upstream's DSL sources, which the build compiles
+# with the simulator's flags rather than the testSuite's: _GNU_SOURCE, which is
+# what declares strcasecmp to them on Linux, the GTK front end's headers, and Jim
+# Tcl's -- jim.h from the jimtcl submodule and the jim-config.h it includes from
+# upstream's src/t47. Scoped to that directory, so no other file's includes
+# resolve differently.
+T47_HARNESS_DIR = "build/tests/t47/"
+T47_FLAGS = (
+    "-D_GNU_SOURCE=1",
+    "-Iupstream/src/c47-gtk",
+    "-Iupstream/dep/jimtcl",
+    "-Iupstream/src/t47",
+)
+# The submodule is an input the checkout declares, like the generated headers
+# above, so a checkout without it cannot measure those files and says so rather
+# than counting them blind.
+JIM_HEADER = "upstream/dep/jimtcl/jim.h"
+JIM_REMEDY = "run `git submodule update --init upstream/dep/jimtcl` first"
+
 
 def generated_header_flags(repo: Path) -> tuple[list[str], list[str]]:
     """(-I flags for the generated headers, names of the ones that are missing)."""
@@ -147,6 +166,7 @@ def analyse(repo: Path, rel: str, extra: list[str]) -> tuple[bool, list[str]]:
             "-Wunused-function",
             f"-I{source.parent}",
             *COMMON_FLAGS,
+            *(T47_FLAGS if rel.startswith(T47_HARNESS_DIR) else ()),
             *extra,
             str(source),
         ],
@@ -256,6 +276,11 @@ def main() -> int:
         for header in missing:
             print(f"    {header}: not in {', '.join(DECLARED_HEADER_ROOTS)} nor {BUILD_CACHE_ROOT}")
         print(f"  {REMEDY}. No baseline was consulted; this is not a ratchet failure.")
+        return 2
+    if not (repo / JIM_HEADER).is_file():
+        print("check-harness-dead-code: CANNOT MEASURE -- declared input missing")
+        print(f"    {JIM_HEADER}: the jimtcl submodule is not checked out")
+        print(f"  {JIM_REMEDY}. No baseline was consulted; this is not a ratchet failure.")
         return 2
 
     dead, unanalysable = measure(repo, generated)

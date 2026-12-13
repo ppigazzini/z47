@@ -35,6 +35,7 @@ pub fn addToModule(
     optimize: std.lang.Optimize,
     name_prefix: []const u8,
     calcmodel: u8,
+    t47_dsl: bool,
 ) void {
 
     // Options consumed by gtk_c47_main.zig (the ported main()): the
@@ -47,6 +48,9 @@ pub fn addToModule(
     // OPTION_IR_PRINTING, read by the print-out window. defines.h #undef's it
     // only in DM42 package blocks, so every simulator build has it.
     gtk_options.addOption(bool, "ir_printing", true);
+    // HAVE_T47_DSL: main runs --script and --exec through the T47 DSL the
+    // executable links.
+    gtk_options.addOption(bool, "t47_dsl", t47_dsl);
     // res/ is an imported-upstream path, so in the dev layout it sits under
     // UPSTREAM_ROOT rather than beside build.zig. relocateToResourceDir() probes
     // this subdirectory as well when walking up from the executable; a packaged

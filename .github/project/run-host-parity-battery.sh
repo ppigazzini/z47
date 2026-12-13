@@ -15,7 +15,8 @@
 # Usage:
 #   bash .github/project/run-host-parity-battery.sh
 # Environment:
-#   XVFB   command prefix for the GUI-linked `zig build test` (default none).
+#   XVFB   command prefix for the lanes that need a display, `zig build test`
+#          and `zig build t47_spec` (default none).
 #          CI and headless Linux set XVFB="xvfb-run --auto-servernum".
 set -euo pipefail
 
@@ -100,6 +101,9 @@ zig build idiom-test
 # Jim Tcl, the T47 DSL's interpreter, built as upstream's meson builds it and
 # run through z47's binding under UBSan.
 zig build jim_test
+# Upstream's C DSL on z47's host layer, running the T47 spec scripts. The
+# simulator starts GTK even headless, so it takes the display prefix too.
+${XVFB:-} zig build t47_spec
 zig build both
 # The headless GUI smoke. simulator_smoke.sh itself tolerates exactly one end:
 # the simulator dying of SIGSEGV, the pixman SSE2 composite over-read under Xvfb

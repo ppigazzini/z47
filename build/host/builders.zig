@@ -5,6 +5,7 @@ const calc_state = @import("../state/calc_state.zig");
 const constants = @import("../constants/constants.zig");
 const flags = @import("../state/flags.zig");
 const gtk_gui = @import("gtk_gui.zig");
+const jim = @import("jim.zig");
 const math_command_wrappers = @import("../mathematics/math_command_wrappers.zig");
 const memory = @import("../state/memory.zig");
 const keyboard_state = @import("../state/keyboard_state.zig");
@@ -16,6 +17,13 @@ const register_metadata = @import("../state/register_metadata.zig");
 const tone = @import("../ui/tone.zig");
 const host_types = @import("types.zig");
 const abi_host = @import("../abi_host.zig");
+
+/// A T47 DSL compiled as C into a simulator: the harness files, repo-relative,
+/// that include upstream's DSL sources, and the Jim they call.
+pub const Dsl = struct {
+    sources: []const []const u8,
+    jim: jim.Jim,
+};
 
 pub fn addSimulator(
     b: *std.Build,
@@ -31,6 +39,7 @@ pub fn addSimulator(
     shared: host_types.SharedObjects,
     calc_model: []const u8,
     sanitize_c: ?std.zig.SanitizeC,
+    dsl: ?Dsl,
 ) *std.Build.Step.Compile {
     std.debug.assert(shared.linkage == .product);
     const core_c_flags = build_common.sanitizerCFlags(host_target, sanitize_c);
@@ -83,7 +92,16 @@ pub fn addSimulator(
     // save-file identity line and the calcModel global cannot disagree about
     // which calculator this binary is.
     const calc_model_id: u8 = if (std.mem.eql(u8, calc_model, "USER_R47")) 66 else 46;
-    gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id);
+    gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, dsl != null);
+    if (dsl) |with| {
+        exe.root_module.addIncludePath(build_common.upstreamPath(b, "src/t47"));
+        for (with.jim.include_dirs) |dir| exe.root_module.addIncludePath(dir);
+        for (with.sources) |source| {
+            exe.root_module.addCSourceFile(.{ .file = b.path(source), .flags = build_common.common_gtk_c_flags });
+        }
+        exe.root_module.linkLibrary(with.jim.library);
+        if (with.jim.missing) |step| exe.step.dependOn(step);
+    }
     abi_host.addToModule(b, exe.root_module, host_target, optimize, artifact_name);
     memory.addToModule(b, exe.root_module, host_target, optimize, artifact_name);
     calc_state.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, shared.linkage);

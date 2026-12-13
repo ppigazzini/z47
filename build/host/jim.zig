@@ -6,8 +6,9 @@
 //! own configure. The sources are the submodule at dep/jimtcl, which
 //! check-imported-tree-pin.py holds at the commit upstream pins.
 //!
-//! `addBinding` is the one way in: a module that carries the translated jim.h
-//! and z47's binding over it, and links the library into whatever imports it.
+//! `addBinding` is the way in for Zig: a module that carries the translated
+//! jim.h and z47's binding over it, and links the library into whatever imports
+//! it. `add` is the way in for C that includes jim.h itself.
 const std = @import("std");
 const build_common = @import("../common.zig");
 
@@ -71,9 +72,17 @@ fn autoconfDir(b: *std.Build, target: std.Build.ResolvedTarget) std.Build.LazyPa
     return files.getDirectory();
 }
 
-/// The include directories Jim's sources and jim.h need, in meson's order:
-/// the configured header, src/t47 for jim-config.h, its jimgen/ for the
-/// Unicode tables utf8.c includes, and Jim's own directory.
+/// Jim's static library and the include directories its sources and jim.h
+/// need, in meson's order: the configured header, src/t47 for jim-config.h, its
+/// jimgen/ for the Unicode tables utf8.c includes, and Jim's own directory. A
+/// step that reads either fails with the fetch command when the submodule is
+/// not checked out.
+pub const Jim = struct {
+    library: *std.Build.Step.Compile,
+    include_dirs: [4]std.Build.LazyPath,
+    missing: ?*std.Build.Step,
+};
+
 fn includeDirs(b: *std.Build, target: std.Build.ResolvedTarget) [4]std.Build.LazyPath {
     return .{
         autoconfDir(b, target),
@@ -144,6 +153,22 @@ fn missingStep(b: *std.Build) *std.Build.Step {
     )).step;
 }
 
+/// Jim for `target`, built with `sanitize_c`.
+pub fn add(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    sanitize_c: ?std.zig.SanitizeC,
+) Jim {
+    const missing: ?*std.Build.Step = if (present(b)) null else missingStep(b);
+    const include_dirs = includeDirs(b, target);
+    return .{
+        .library = addLibrary(b, target, optimize, sanitize_c, &include_dirs, missing),
+        .include_dirs = include_dirs,
+        .missing = missing,
+    };
+}
+
 /// jim.h translated for `target`, with build/host/jim_runtime.zig over it as
 /// the module's root. Importing the module links the Jim library built with
 /// `sanitize_c`.
@@ -159,11 +184,10 @@ pub fn addBinding(
         .target = target,
         .optimize = optimize,
     });
-    const missing: ?*std.Build.Step = if (present(b)) null else missingStep(b);
-    if (missing) |step| translator.run.step.dependOn(step);
-    const include_dirs = includeDirs(b, target);
-    for (include_dirs) |dir| translator.addIncludePath(dir);
-    translator.linkLibrary(addLibrary(b, target, optimize, sanitize_c, &include_dirs, missing));
+    const jim = add(b, target, optimize, sanitize_c);
+    if (jim.missing) |step| translator.run.step.dependOn(step);
+    for (jim.include_dirs) |dir| translator.addIncludePath(dir);
+    translator.linkLibrary(jim.library);
 
     const binding = b.createModule(.{
         .root_source_file = b.path("build/host/jim_runtime.zig"),

@@ -43,6 +43,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -108,9 +110,13 @@ def run_lane(repo: Path, step: str) -> int:
     depends on its run artifact. A build FAILURE counts as a kill: a mutant that
     does not compile is still a change the lane refused to accept, and reporting
     it as a survivor would be the wrong way round.
+
+    A lane that starts GTK needs a display, which the battery gives it through
+    $XVFB. Every lane runs under that prefix here, since a display changes
+    nothing for a lane that does not start GTK.
     """
     completed = subprocess.run(
-        ["zig", "build", step],
+        [*shlex.split(os.environ.get("XVFB", "")), "zig", "build", step],
         cwd=repo,
         capture_output=True,
         text=True,

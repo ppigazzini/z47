@@ -1500,6 +1500,7 @@ jobs:
           zig build abi-layout-parity
           zig build test:unit
           zig build jim_test
+          zig build t47_spec
           zig build both
           zig build test
           zig build generated
@@ -1754,6 +1755,7 @@ jobs:
           zig build abi-layout-parity
           zig build test:unit
           zig build jim_test
+          zig build t47_spec
           zig build both
           zig build test
           zig build generated

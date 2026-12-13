@@ -628,6 +628,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_C47",
         null,
+        null,
     );
     const sim_install = b.addInstallArtifact(sim, .{});
     b.getInstallStep().dependOn(&sim_install.step);
@@ -650,6 +651,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.generated,
         context.product_objects,
         "USER_R47",
+        null,
         null,
     );
     const simr47_install = b.addInstallArtifact(simr47, .{});
@@ -683,6 +685,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_C47",
         .full,
+        null,
     );
     const simr47_asan = host_builders.addSimulator(
         b,
@@ -698,6 +701,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_R47",
         .full,
+        null,
     );
     const both_asan_step = b.step("both_asan", "Build both host simulators with native Zig C sanitizing");
     both_asan_step.dependOn(&sim_asan.step);
@@ -1241,6 +1245,50 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const run_jim_test = b.addRunArtifact(jim_test);
     const jim_test_step = b.step("jim_test", "Run Jim Tcl through z47's binding, as the T47 DSL will");
     jim_test_step.dependOn(&run_jim_test.step);
+
+    // The R47 simulator with upstream's T47 DSL compiled in as C, the reference
+    // z47's DSL is measured against. The spec scripts drive it headless: each
+    // checks its own results and fails the run with a Tcl error. --reset keeps
+    // a developer's backup.cfg out of the readings. gtk_init runs headless too,
+    // as upstream's does, so on Linux the lane needs a display (XVFB in the
+    // battery).
+    const t47_c_oracle = host_builders.addSimulator(
+        b,
+        context.host_target,
+        "r47",
+        "r47-t47-c-oracle",
+        optimize,
+        context.core_sources,
+        context.gtk_sources,
+        context.common,
+        context.version_headers_dir,
+        context.generated,
+        context.product_objects,
+        "USER_R47",
+        null,
+        .{
+            .sources = &.{ "build/tests/t47/t47_dsl_reference.c", "build/tests/t47/t47_value_reference.c" },
+            .jim = jim.add(b, context.host_target, optimize, null),
+        },
+    );
+    const t47_spec_step = b.step("t47_spec", "Run the T47 spec scripts through upstream's C DSL on z47's host layer");
+    var t47_spec_scripts: std.ArrayList(std.Build.LazyPath) = .empty;
+    t47_spec_scripts.append(b.allocator, b.path("build/tests/t47/press.t47")) catch @panic("OOM");
+    t47_spec_scripts.append(b.allocator, b.path("build/tests/t47/registers.t47")) catch @panic("OOM");
+    // Upstream's own check of the print-out exports. It writes /tmp/prttext-hi,
+    // a path Windows does not have.
+    if (context.host_target.result.os.tag != .windows) {
+        t47_spec_scripts.append(b.allocator, build_common.upstreamPath(b, "res/SCRIPTS/prttext.t47")) catch @panic("OOM");
+    }
+    for (t47_spec_scripts.items) |script| {
+        const run_script = b.addRunArtifact(t47_c_oracle);
+        run_script.addArgs(&.{ "--reset", "--headless", "--script" });
+        // The simulator changes to the directory that holds res/ before it reads
+        // the script.
+        run_script.addFileArg2(script, .{ .make_absolute = true });
+        run_script.expectExitCode(0);
+        t47_spec_step.dependOn(&run_script.step);
+    }
 
     // The idiomatic-refactor colocated `test {}` blocks. These
     // are hermetic (no C runtime) -- the L1 abi ABI-contract asserts and, as the

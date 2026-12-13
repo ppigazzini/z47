@@ -162,7 +162,8 @@ runs, in order:
   `abi-layout-parity` struct-layout oracle
 - the keyboard, char-string, constants-command and tone lanes, then the Zig test
   roots that have their own step (`keyboard_ringbuffer_test`,
-  `state-progmem-test`, `idiom-test`, `jim_test`)
+  `state-progmem-test`, `idiom-test`, `jim_test`), and `t47_spec` under the
+  display prefix
 - `both` (both host simulators), then the non-blocking `simulator_smoke`, then
   `testPgms`, `${XVFB} test` (the shared testSuite -- the run prints its own case
   count), and `generated`
@@ -215,8 +216,9 @@ carries the Arm GCC dependency that `linux-host-parity` deliberately omits.
 ### `macos-host-build` (macOS dedicated runner build, test, generated outputs, app smoke run)
 
 Runs on `macos-26` (arm64). It deliberately runs only the macOS-specific subset:
-`zig build constants`, `abi-layout-parity`, `test:unit`, `jim_test`, `both`,
-`test`, and `generated`. The platform-independent value oracles and
+`zig build constants`, `abi-layout-parity`, `test:unit`, `jim_test`,
+`t47_spec`, `both`, `test`, and `generated`. The platform-independent value
+oracles and
 header-constant audits already run on the blocking Linux lane and compute
 identical values on every target, so re-running them here would add minutes for
 zero extra coverage; only the ABI struct-layout oracle, Jim Tcl (its
@@ -230,8 +232,8 @@ stay idempotent.
 ### `windows-host-build` (Windows dedicated runner build, test, generated outputs, app smoke run)
 
 Runs on `windows-2025` under MSYS2 UCRT64 with the same trimmed lane as macOS:
-`zig build constants`, `abi-layout-parity`, `test:unit`, `jim_test`, `both`,
-`test`, and `generated`, then a `-Doptimize=fast` rebuild, a direct smoke launch, and a
+`zig build constants`, `abi-layout-parity`, `test:unit`, `jim_test`,
+`t47_spec`, `both`, `test`, and `generated`, then a `-Doptimize=fast` rebuild, a direct smoke launch, and a
 relocatable Windows package (GTK runtime assets, launcher files, runtime caches,
 notice metadata) with a relocated launcher smoke test before upload. All UCRT64
 packages install in the cached `setup-msys2` step (`release: false`,

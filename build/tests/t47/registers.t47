@@ -1,0 +1,19 @@
+# reg and flag: a value written through the DSL reads back, and a flag set
+# through it reads back set.
+
+reg 00 "1.5"
+set r [reg 00]
+if {$r != 1.5} {
+  error "reg 00 1.5: R00 is $r, expected 1.5"
+}
+puts "reg ok: R00 = $r"
+
+flag 5 1
+if {[flag 5] != 1} {
+  error "flag 5 1: flag 5 reads [flag 5], expected 1"
+}
+flag 5 0
+if {[flag 5] != 0} {
+  error "flag 5 0: flag 5 reads [flag 5], expected 0"
+}
+puts "flag ok"

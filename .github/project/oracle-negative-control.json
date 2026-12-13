@@ -354,6 +354,15 @@
       "find": "    Jim_IncrRefCount(obj);\n    Jim_DecrRefCount(interp, interp.result);",
       "replace": "    Jim_DecrRefCount(interp, interp.result);",
       "why": "jim.h's Jim_SetResult takes the new reference before it releases the old one. Without it the interpreter's result holds no reference, which every DSL command that sets a result would inherit; the lane reads the reference count after setting a result."
+    },
+    {
+      "lane": "t47",
+      "step": "t47_spec",
+      "what": "scriptInjectKeyHeadless sends the release without the press",
+      "file": "build/host/gtk_gui_events.zig",
+      "find": "    keyPushPcEvent(&keyEvent, true);\n    keyDispatchNow();\n    keyPushPcEvent(&keyEvent, false);",
+      "replace": "    keyPushPcEvent(&keyEvent, false);",
+      "why": "The headless key hook is what the DSL's press reaches, and a key the calculator never sees pressed enters nothing. press.t47 types 12 ENTER 30 + and reads X back."
     }
   ]
 }

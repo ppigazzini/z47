@@ -178,6 +178,7 @@ See [official-references.md](official-references.md).
 | host simulator build | `../build/host/` | `zig build sim --summary none` |
 | host live-behavior smoke | `../build/host/simulator_smoke.sh` | `zig build simulator_smoke --summary none` (non-blocking; known Xvfb pixman over-read) |
 | host core regression | `../build/host/`, `../upstream/src/testSuite/` | `zig build test --summary none` |
+| T47 DSL spec: upstream's C DSL in an R47 simulator built on z47's host layer, running scripts that check their own results | `../build/tests/t47/` | `zig build t47_spec --summary none` (needs a display: `xvfb-run` on Linux) |
 | native C-sanitizer lane | `../build/host/steps.zig` | `zig build both_asan --summary none` then `zig build test_asan --summary none` |
 | malformed-input load fuzz (untrusted `.p47`) | `../build/tests/pgm_run/malformed/`, `../build/tests/pgm_run/run-pgm-load-fuzz.sh` | `zig build pgm_load_fuzz --summary none` |
 | malformed-input load fuzz (untrusted `.sav`; `.d47` data-file import has no malformed-input lane) | `../build/tests/calc_state/malformed/`, `../build/tests/calc_state/state_load_harness.c`, `../build/tests/calc_state/run-state-load-fuzz.sh` | `zig build state_load_fuzz --summary none` |
@@ -278,10 +279,10 @@ that list. `check-oracle-provenance.py` counts those separately and **both count
 are now zero**. Keep them there: every `oracle_*` reference body is c43's own
 code, and the ratchet does not go back up.
 
-Four lanes are not differentials against c43, and their names say so:
+These lanes are not differentials against c43, and their names say so:
 `eigen_golden` checks hand-verified values, `distribution_spec` the closed forms,
-`keyboard_entry_spec` hand-written expectations, and `format_spec` libc's
-`printf`. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
+`keyboard_entry_spec` hand-written expectations, `format_spec` libc's `printf`,
+and `t47_spec` the checks its scripts make of their own results. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
 `.github/project/lane_vocabulary.py`, so the battery and the negative control
 still see them.
 

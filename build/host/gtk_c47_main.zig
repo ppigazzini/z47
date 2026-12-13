@@ -34,9 +34,19 @@ var catSequence: bool = false;
 const catFcnsFileName: [*:0]const u8 = "cat-fcns.tsv";
 const catMenusFileName: [*:0]const u8 = "cat-menus.tsv";
 // --script and --exec: the T47 script file ("-" for stdin) and the inline
-// commands. main only refuses them while z47 has no DSL to run them.
+// commands. A build without the DSL refuses them.
 var scriptFile: ?[*:0]const u8 = null;
 var scriptCommand: ?[*:0]const u8 = null;
+// --dslcommands: the DSL writes its command table and the run ends.
+pub export var dumpDslCmds: bool = false;
+// HAVE_T47_DSL: the build carries the T47 DSL.
+const have_t47_dsl = opts.t47_dsl;
+// dsl.h, the T47 DSL's entry points.
+extern fn initDSL() void;
+extern fn executeScript(scriptFile: [*:0]const u8) c_int;
+extern fn cleanupDSL() void;
+extern fn executeCommand(command: [*:0]const u8) c_int;
+extern const dslOpsFileName: [*:0]const u8;
 // c47.c owns both; --testPgms and the export lane stage the sample programs,
 // --testData fills R10..R38.
 extern var loadTestPrograms: bool;
@@ -245,8 +255,8 @@ fn readyToExit() void {
     _ = win_console.FreeConsole();
 }
 
-// c47-gtk.c's --help, in its order and wording, as a build without the T47 DSL
-// prints it: c47-gtk.c guards only the --dslcommands line with HAVE_T47_DSL.
+// c47-gtk.c's --help, in its order and wording. Only the --dslcommands line
+// depends on the build carrying the T47 DSL.
 fn printHelp(activated: [*:0]const u8) void {
     const cc: [*:0]const u8 = if (CALCMODEL == USER_R47) "r" else "c";
     const modeltext: [*:0]const u8 = if (CALCMODEL == USER_R47) "R47" else "C47";
@@ -295,6 +305,9 @@ fn printHelp(activated: [*:0]const u8) void {
     _ = printf("%s47 --headless            : suppress GTK interface startup\n", cc);
     _ = printf("%s47 --snapskiprefresh     : prevents refresh spoiling the graphic screens for DSL snap\n", cc);
     _ = printf("%s47 --snapkeepshift       : SNAP keeps the f or g shift and its glyph in the capture\n", cc);
+    if (comptime have_t47_dsl) {
+        _ = printf("%s47 --dslcommands         : produce T47 ops table in %s\n", cc, dslOpsFileName);
+    }
     _ = printf("%s47 --catsequence         : produce function and menu tables in %s and %s\n", cc, catFcnsFileName, catMenusFileName);
     if (comptime builtin.target.os.tag == .windows) {
         _ = printf("\nExample for command line operation: \n  %s47.exe --headless --script res/SCRIPTS/example.t47\n", cc);
@@ -494,8 +507,8 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
                 scriptFile = "-"; // no file name: the script comes from stdin
             }
         }
-        // c47-gtk.c also sets dumpDslCmds here, which only the DSL reads.
         if (argEql(argv[arg], "--dslcommands")) {
+            dumpDslCmds = true;
             headlessMode = true;
             _ = printf("Activated: --dslcommands\n");
         }
@@ -675,13 +688,27 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
         return 0;
     }
 
-    // A script run, or a headless run with nothing above to do. z47 has no T47
-    // DSL yet, so this is c47-gtk.c's branch for a build configured without
-    // dep/jimtcl, message and exit status included.
+    // A script run, or a headless run with nothing above to do, which reads its
+    // script from stdin. A build without the DSL says so and fails.
     if (scriptCommand != null or headlessMode or scriptFile != null) {
-        _ = printf("This build has no T47 DSL: dep/jimtcl was missing when the build was configured.\n");
+        if (scriptCommand == null and scriptFile == null) {
+            scriptFile = "-";
+        }
+        var ret: c_int = 1;
+        if (comptime have_t47_dsl) {
+            if (headlessMode) {
+                ret = runScript();
+            } else {
+                guiStartCalcThread(&scriptThreadMain, null);
+                z47_startup_enter_mainloop();
+                guiJoinCalcThread();
+                ret = scriptReturn;
+            }
+        } else {
+            _ = printf("This build has no T47 DSL: dep/jimtcl was missing when the build was configured.\n");
+        }
         readyToExit();
-        return 1;
+        return ret;
     }
 
     refreshScreen(190);
@@ -699,6 +726,25 @@ fn quitGtk(unused: ?*anyopaque) callconv(.c) c_int {
     _ = unused;
     gtk_main_quit();
     return G_SOURCE_REMOVE;
+}
+
+// The DSL session: the inline commands if there are any, else the script.
+fn runScript() c_int {
+    initDSL();
+    const ret = if (scriptCommand) |command| executeCommand(command) else executeScript(scriptFile.?);
+    cleanupDSL();
+    return ret;
+}
+
+var scriptReturn: c_int = 0;
+
+// The calculator thread of a script run with the window: the script presses the
+// keys, and GTK keeps the window up to date meanwhile.
+fn scriptThreadMain(unused: ?*anyopaque) callconv(.c) ?*anyopaque {
+    _ = unused;
+    scriptReturn = runScript();
+    _ = g_idle_add(&quitGtk, null);
+    return null;
 }
 
 // The calculator thread of an interactive run: the main loop runs until the

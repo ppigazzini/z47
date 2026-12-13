@@ -1,0 +1,12 @@
+# press: ASCII keys and ENTER reach the calculator through the PC keyboard
+# handlers, headless, each pressed and released before the next. press reads
+# its argument as a list of keys only when Jim already holds it as a list, so
+# the keys are built with [list]: a braced word is one string, one key code.
+
+press [list 1 2 ENTER 3 0]
+press +
+set x [reg X]
+if {$x != 42} {
+  error "press: X is $x, expected 42"
+}
+puts "press ok: X = $x"
