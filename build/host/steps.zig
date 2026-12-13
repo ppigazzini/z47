@@ -1287,6 +1287,29 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const jim_test_step = b.step("jim_test", "Run Jim Tcl through z47's binding, as the T47 DSL will");
     jim_test_step.dependOn(&run_jim_test.step);
 
+    // Jim's own test suite, run by a jimsh over Jim as the products link it,
+    // against the failures recorded for this OS. jimsh's Jim_initjimshInit comes
+    // from z47's port of Jim's extension generator, whose tests run first: it
+    // must write the libraries upstream bakes byte for byte.
+    const jim_for_suite = jim.add(b, context.host_target, optimize, null);
+    const jim_suite_runner = b.addExecutable(.{
+        .name = "jimSuite",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("build/tests/jim/jim_suite.zig"),
+            .target = context.host_target,
+            .optimize = optimize,
+        }),
+    });
+    const run_jim_suite = b.addRunArtifact(jim_suite_runner);
+    run_jim_suite.addArtifactArg(jim.addShell(b, context.host_target, optimize, jim_for_suite));
+    run_jim_suite.addDirectoryArg(build_common.upstreamPath(b, "dep/jimtcl"));
+    _ = run_jim_suite.addOutputDirectoryArg("sandbox");
+    run_jim_suite.addFileArg(b.path("build/tests/jim/jim_suite_expected.txt"));
+    const run_extension_generator_test = b.addRunArtifact(jim.addExtensionGeneratorTest(b, jim_for_suite));
+    const jim_suite_step = b.step("jim_suite", "Run Jim Tcl's test suite with a jimsh over Jim as the products link it, against the failures recorded for this OS");
+    jim_suite_step.dependOn(&run_extension_generator_test.step);
+    jim_suite_step.dependOn(&run_jim_suite.step);
+
     // The R47 simulator with upstream's T47 DSL compiled in as C, the reference
     // z47's DSL is measured against. The spec scripts drive it headless: each
     // checks its own results and fails the run with a Tcl error. --reset keeps

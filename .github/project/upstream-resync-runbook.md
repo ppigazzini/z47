@@ -190,9 +190,17 @@ After the import:
    `.gitmodules` by hand: the import leaves that file out and names it. The
    package notices read the URL from it and the commit from the gitlink, and
    copy Jim's `LICENSE`, so they need no edit.
+5. Diff `make-c-ext.tcl`, `jimsh.c` and `jim-interactive.c` across the two Jim
+   commits. `build/tools/make_c_ext.zig` ports the generator, and its tests
+   require it to write the libraries in `src/t47/jimgen` at the new pin byte
+   for byte; `build/host/jim.zig` builds `jimsh` from the other two.
+6. Run `zig build jim_suite` on each OS. A test that newly fails is either a
+   defect to report to Jim or upstream, or a failure to record in
+   `build/tests/jim/jim_suite_expected.txt` with why; a recorded one that now
+   passes comes out of the list.
 
-The lanes that reach Jim are `jim_test`, `t47_spec`, `t47_value_parity`,
-`t47_dsl_parity` and `t47_trace_spec`.
+The lanes that reach Jim are `jim_test`, `jim_suite`, `t47_spec`,
+`t47_value_parity`, `t47_dsl_parity` and `t47_trace_spec`.
 
 ## 3. THE GATE — run the full local gate before every push
 

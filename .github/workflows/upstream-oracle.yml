@@ -1494,15 +1494,17 @@ jobs:
           # modules carry target-sensitive layout/byte-codec/int-width tests the value
           # oracles do not run), the native macOS app build, the testSuite (macOS
           # runtime behavior -- historically the dyld SIGBUS class), the generated
-          # outputs, Jim Tcl through z47's binding (Jim's configuration header and
-          # platform sources are chosen per OS), and the T47 DSL: the spec scripts on
-          # upstream's C, the value differential, whose C side parses and prints
-          # with this platform's libc, and the DSL differential, whose runs read
-          # and write this platform's files.
+          # outputs, Jim Tcl through z47's binding and under its own test suite
+          # (Jim's configuration header and platform sources are chosen per OS),
+          # and the T47 DSL: the spec scripts on upstream's C, the value
+          # differential, whose C side parses and prints with this platform's
+          # libc, and the DSL differential, whose runs read and write this
+          # platform's files.
           zig build constants
           zig build abi-layout-parity
           zig build test:unit
           zig build jim_test
+          zig build jim_suite
           zig build t47_spec
           zig build t47_value_parity
           zig build t47_dsl_parity
@@ -1754,15 +1756,17 @@ jobs:
           # carry target-sensitive layout/byte-codec/int-width tests -- on Windows LLP64
           # this exercises the integer-width class the value oracles do not), the native
           # Windows app build, the testSuite (Windows runtime behavior), the generated
-          # outputs, Jim Tcl through z47's binding (Jim's configuration header and
-          # platform sources are chosen per OS, and its `long` is 32 bits here), and
-          # the T47 DSL: the spec scripts on upstream's C, the value differential,
-          # whose C side parses and prints with this platform's libc, and the DSL
-          # differential, whose runs read and write this platform's files.
+          # outputs, Jim Tcl through z47's binding and under its own test suite
+          # (Jim's configuration header and platform sources are chosen per OS,
+          # and its `long` is 32 bits here), and the T47 DSL: the spec scripts on
+          # upstream's C, the value differential, whose C side parses and prints
+          # with this platform's libc, and the DSL differential, whose runs read
+          # and write this platform's files.
           zig build constants
           zig build abi-layout-parity
           zig build test:unit
           zig build jim_test
+          zig build jim_suite
           zig build t47_spec
           zig build t47_value_parity
           zig build t47_dsl_parity

@@ -102,6 +102,9 @@ zig build idiom-test
 # Jim Tcl, the T47 DSL's interpreter, built as upstream's meson builds it and
 # run through z47's binding under UBSan.
 zig build jim_test
+# Jim's own test suite, by a jimsh over Jim as the products link it, against
+# the failures recorded for this OS.
+zig build jim_suite
 # Upstream's C DSL on z47's host layer, running the T47 spec scripts. The
 # simulator starts GTK even headless, so it takes the display prefix too.
 ${XVFB:-} zig build t47_spec

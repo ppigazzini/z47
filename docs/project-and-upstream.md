@@ -111,7 +111,7 @@ upstream C47 itself. z47's pages do not restate them; see the page map in
 | `docs/` | z47 | maintained developer documentation |
 | everything under `upstream/` (`src/`, `dep/`, `res/`, `LIBRARY/`, `docs/`, `subprojects/`, `Makefile`, `meson.build`, `tools/`) | imported upstream | original calculator C sources, assets, legacy build graph, and helper tools -- read-only audit and parity reference |
 | `upstream/dep/DMCP_SDK` and `upstream/dep/DMCP5_SDK` | imported SwissMicros SDKs | hardware build inputs used by the Zig-owned firmware flow |
-| `upstream/dep/jimtcl` | imported Jim Tcl, the submodule upstream pins | the interpreter of upstream's T47 DSL; the host simulators link it when they carry the DSL, the `jim_test`, `t47_spec`, `t47_value_parity` and `t47_dsl_parity` lanes compile it, and no firmware image links it |
+| `upstream/dep/jimtcl` | imported Jim Tcl, the submodule upstream pins | the interpreter of upstream's T47 DSL; the host simulators link it when they carry the DSL, the `jim_test`, `jim_suite`, `t47_spec`, `t47_value_parity` and `t47_dsl_parity` lanes compile it, `jim_suite` runs Jim's own test suite over it, and no firmware image links it |
 
 ## Port Boundary Summary
 

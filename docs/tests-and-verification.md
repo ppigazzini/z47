@@ -174,6 +174,7 @@ See [official-references.md](official-references.md).
 | per-owner behavioral parity | `../src/<domain>/`, `../build/tests/<owner>/` | `zig build <owner>_parity --summary none` (see below) |
 | native Zig unit tests (no C oracle) | `../build/`, `src` module tests | `zig build test:unit --summary none` |
 | Jim Tcl as z47 builds it, run through the Zig binding | `../build/host/jim.zig`, `../build/tests/jim/` | `zig build jim_test --summary none` (needs the `jimtcl` submodule) |
+| Jim Tcl's own test suite, by a `jimsh` over Jim as the products link it, against the failures recorded for each OS | `../build/host/jim.zig`, `../build/tools/make_c_ext.zig`, `../build/tests/jim/` | `zig build jim_suite --summary none` (needs the `jimtcl` submodule) |
 | every `test` block is a test root (one only imported is never run) | `../.github/project/check-test-reachability.py` | `python3 .github/project/check-test-reachability.py --repo-root .` |
 | host simulator build | `../build/host/` | `zig build sim --summary none` |
 | host live-behavior smoke | `../build/host/simulator_smoke.sh` | `zig build simulator_smoke --summary none` (non-blocking; known Xvfb pixman over-read) |
@@ -239,6 +240,17 @@ touched, for example:
   values there too. It fails when the R47 simulator printed no line of either
   switch, since the run could not then tell a switch left on from one turned
   off.
+- `zig build jim_suite` (Jim Tcl's own tests). It builds `jimsh` over Jim as the
+  products link it, with the `Jim_initjimshInit` Jim's build generates from
+  `initjimsh.tcl` written by `../build/tools/make_c_ext.zig`, z47's port of
+  Jim's `make-c-ext.tcl`. The generator's tests run first and require it to
+  write the three libraries upstream bakes into `src/t47/jimgen` byte for byte.
+  Each `tests/*.test` then runs in a `jimsh` process of its own in a sandbox,
+  as Jim's `runall.tcl` does without the `interp` extension upstream leaves
+  out. The failures on each OS must be exactly those
+  `../build/tests/jim/jim_suite_expected.txt` records for it, each with why: a
+  new failure fails the lane, and so does a recorded one that passes. It runs
+  on Linux, macOS and Windows.
 - `zig build constants_parity`, `zig build tone_parity`,
   `zig build format_spec`, `zig build distribution_spec`,
   `zig build eigen_golden`
@@ -307,8 +319,9 @@ code, and the ratchet does not go back up.
 These lanes are not differentials against c43, and their names say so:
 `eigen_golden` checks hand-verified values, `distribution_spec` the closed forms,
 `keyboard_entry_spec` hand-written expectations, `format_spec` libc's `printf`,
-`t47_spec` the checks its scripts make of their own results, and
-`t47_trace_spec` what `-DT47` switches off. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
+`t47_spec` the checks its scripts make of their own results,
+`t47_trace_spec` what `-DT47` switches off, and `jim_suite` the results Jim's
+own tests expect. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
 `.github/project/lane_vocabulary.py`, so the battery and the negative control
 still see them.
 

@@ -1,0 +1,23 @@
+# The tests of Jim Tcl's suite that fail on each OS with Jim as the products
+# link it, which jim_suite requires to fail and no other. One failure per line:
+# the OS (linux, macos or windows), the test file, the test ID, and why it fails.
+# The ID "-" stands for a file that ended without printing its totals.
+
+# The test runs `package require oo` without checking for it, and upstream's
+# extensions leave oo out.
+linux ref.test collect-1.6 requires the oo package, which upstream leaves out
+macos ref.test collect-1.6 requires the oo package, which upstream leaves out
+windows ref.test collect-1.6 requires the oo package, which upstream leaves out
+
+# The file drives a jimsh through a pty with expect.tcl, which waits on
+# `aio readable`. jim-aio.c compiles that subcommand only with the eventloop
+# extension, which upstream leaves out; the file checks for a pty and not for
+# the event loop. On Windows the file skips itself.
+linux interactive.test - expect.tcl calls aio readable, which needs the eventloop extension upstream leaves out
+macos interactive.test - expect.tcl calls aio readable, which needs the eventloop extension upstream leaves out
+
+# The test runs `exec cat <<test <@ $f` on a channel open only for writing and
+# expects cat to fail reading it. Ubuntu's cat is uutils coreutils, which exits
+# 0 there without an error.
+linux exec.test exec-10.18 Ubuntu's cat (uutils coreutils) exits 0 reading a descriptor open only for writing
+linux exec-tip424.test exec-10.18 Ubuntu's cat (uutils coreutils) exits 0 reading a descriptor open only for writing

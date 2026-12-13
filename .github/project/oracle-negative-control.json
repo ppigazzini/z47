@@ -399,6 +399,15 @@
       "find": "                if (comptime !dmcp_build and monitor_irprint) {",
       "replace": "                if (comptime !dmcp_build) {",
       "why": "-DT47 undefines MONITOR_IRPRINT, so t47 leaves out the **[DL]** closeNim line each closed number entry prints in the R47 simulator. The corpus closes number entries in nearly every command; a guard that stops reading the switch prints the line in t47 too, which the R47 simulator's filtered output does not have."
+    },
+    {
+      "lane": "jim_suite",
+      "step": "jim_suite",
+      "what": "the extension generator keeps comment lines",
+      "file": "build/tools/make_c_ext.zig",
+      "find": "            if (!isComment(line)) {",
+      "replace": "            if (true) {",
+      "why": "make-c-ext.tcl blanks every comment line, and upstream's baked stdlib, tclcompat and glob extensions are its output. The lane runs the generator's tests before the suite, and a comment line kept as a string literal makes the generated C differ from the baked files."
     }
   ]
 }

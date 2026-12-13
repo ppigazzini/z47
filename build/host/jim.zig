@@ -9,7 +9,8 @@
 //! `addBinding` is the way in for Zig: a module that carries the translated
 //! jim.h and z47's binding over it. It links nothing; the executable that runs
 //! the code links `jim.library`. `add` is the way in for C that includes jim.h
-//! itself.
+//! itself. `addShell` builds jimsh, which upstream does not, to run Jim's own
+//! test suite over the library upstream's build makes.
 const std = @import("std");
 const build_common = @import("../common.zig");
 
@@ -49,6 +50,14 @@ const windows_loader = "src/t47/jimgen/jim-load-static-exts-win32.c";
 
 /// meson's jim_c_args; -UWIN32 is added on Windows, as meson adds it.
 const jim_c_flags = [_][]const u8{ "-w", "-DUSE_UTF8", "-D_GNU_SOURCE" };
+
+/// jimsh's own sources, relative to dep/jimtcl, as Jim's build lists them. The
+/// rest of jimsh, Jim_initjimshInit, Jim's build generates from initjimsh.tcl.
+const shell_sources = [_][]const u8{ "jimsh.c", "jim-interactive.c" };
+
+/// The Tcl libraries upstream bakes, by the names the generator's test embeds
+/// them under: each library and the C upstream's build generated from it.
+const baked_libraries = [_][]const u8{ "stdlib", "tclcompat", "glob" };
 
 /// Whether the dep/jimtcl submodule is checked out. A checkout that builds
 /// other targets may skip it, so configuring must not need it.
@@ -93,6 +102,16 @@ fn includeDirs(b: *std.Build, target: std.Build.ResolvedTarget) [4]std.Build.Laz
     };
 }
 
+/// The flags meson compiles Jim with for `target`, and the vendored-C
+/// exclusions of `sanitize_c`.
+fn cFlags(b: *std.Build, target: std.Build.ResolvedTarget, sanitize_c: ?std.zig.SanitizeC) []const []const u8 {
+    var flags: std.ArrayList([]const u8) = .empty;
+    flags.appendSlice(b.allocator, &jim_c_flags) catch @panic("OOM");
+    if (target.result.os.tag == .windows) flags.append(b.allocator, "-UWIN32") catch @panic("OOM");
+    flags.appendSlice(b.allocator, build_common.sanitizerVendorCFlags(target, sanitize_c)) catch @panic("OOM");
+    return flags.items;
+}
+
 /// Jim as a static library. `sanitize_c` is the caller's, and Jim's sources
 /// take the vendored-C flags, so a sanitizing build runs Jim with the same
 /// named exclusions as decNumber.
@@ -117,31 +136,28 @@ fn addLibrary(
     if (missing) |step| lib.step.dependOn(step);
 
     const windows = target.result.os.tag == .windows;
-    var flags: std.ArrayList([]const u8) = .empty;
-    flags.appendSlice(b.allocator, &jim_c_flags) catch @panic("OOM");
-    if (windows) flags.append(b.allocator, "-UWIN32") catch @panic("OOM");
-    flags.appendSlice(b.allocator, build_common.sanitizerVendorCFlags(target, sanitize_c)) catch @panic("OOM");
+    const flags = cFlags(b, target, sanitize_c);
 
     for (include_dirs) |dir| lib.root_module.addIncludePath(dir);
     const platform_sources: []const []const u8 = if (windows) &windows_sources else &posix_sources;
     lib.root_module.addCSourceFiles(.{
         .root = build_common.upstreamPath(b, "dep"),
         .files = &sources,
-        .flags = flags.items,
+        .flags = flags,
     });
     lib.root_module.addCSourceFiles(.{
         .root = build_common.upstreamPath(b, "dep"),
         .files = platform_sources,
-        .flags = flags.items,
+        .flags = flags,
     });
     lib.root_module.addCSourceFiles(.{
         .root = b.path(build_common.upstreamRootString(b)),
         .files = &baked_sources,
-        .flags = flags.items,
+        .flags = flags,
     });
     lib.root_module.addCSourceFile(.{
         .file = build_common.upstreamPath(b, if (windows) windows_loader else posix_loader),
-        .flags = flags.items,
+        .flags = flags,
     });
     return lib;
 }
@@ -197,4 +213,74 @@ pub fn addBinding(
     });
     binding.addImport("jim_h", translator.mod);
     return binding;
+}
+
+/// build/tools/make_c_ext.zig, the port of Jim's make-c-ext.tcl, built for
+/// the machine running the build.
+fn addExtensionGenerator(b: *std.Build) *std.Build.Step.Compile {
+    return b.addExecutable(.{
+        .name = "make_c_ext",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("build/tools/make_c_ext.zig"),
+            .target = b.graph.host,
+            .optimize = .Debug,
+        }),
+    });
+}
+
+/// The generator's tests, with each library upstream bakes and the C upstream's
+/// build generated from it embedded under the names the tests read.
+pub fn addExtensionGeneratorTest(b: *std.Build, jim: Jim) *std.Build.Step.Compile {
+    const module = b.createModule(.{
+        .root_source_file = b.path("build/tools/make_c_ext.zig"),
+        .target = b.graph.host,
+        .optimize = .Debug,
+    });
+    for (baked_libraries) |library| {
+        module.addAnonymousImport(b.fmt("{s}_tcl", .{library}), .{
+            .root_source_file = build_common.upstreamPath(b, b.fmt("dep/jimtcl/{s}.tcl", .{library})),
+        });
+        module.addAnonymousImport(b.fmt("{s}_c", .{library}), .{
+            .root_source_file = build_common.upstreamPath(b, b.fmt("src/t47/jimgen/_{s}.c", .{library})),
+        });
+    }
+    const test_exe = b.addTest(.{ .name = "make_c_ext_test", .root_module = module });
+    if (jim.missing) |step| test_exe.step.dependOn(step);
+    return test_exe;
+}
+
+/// jimsh for `target` over `jim`, as Jim's own build makes it: jimsh.c, the
+/// interactive prompt, and Jim_initjimshInit, which the generator writes from
+/// initjimsh.tcl. Its own files take meson's flags unsanitized, as the products'
+/// Jim does.
+pub fn addShell(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    jim: Jim,
+) *std.Build.Step.Compile {
+    const generate = b.addRunArtifact(addExtensionGenerator(b));
+    if (jim.missing) |step| generate.step.dependOn(step);
+    generate.addFileArg(build_common.upstreamPath(b, "dep/jimtcl/initjimsh.tcl"));
+    const init_source = generate.addOutputFileArg("_initjimsh.c");
+
+    const shell = b.addExecutable(.{
+        .name = "jimsh",
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        }),
+    });
+    if (jim.missing) |step| shell.step.dependOn(step);
+    const flags = cFlags(b, target, null);
+    for (jim.include_dirs) |dir| shell.root_module.addIncludePath(dir);
+    shell.root_module.addCSourceFiles(.{
+        .root = build_common.upstreamPath(b, "dep/jimtcl"),
+        .files = &shell_sources,
+        .flags = flags,
+    });
+    shell.root_module.addCSourceFile(.{ .file = init_source, .flags = flags });
+    shell.root_module.linkLibrary(jim.library);
+    return shell;
 }
