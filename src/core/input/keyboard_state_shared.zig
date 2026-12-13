@@ -1882,7 +1882,15 @@ pub fn implementation(comptime runtime: type) type {
                         _ = runtime.reallocateRegister(runtime.REGISTER_X, runtime.dtString, runtime.toBlocks(@intCast(lenInBytes)), runtime.amNone);
                         _ = runtime.xcopy(runtime.registerStringData(runtime.REGISTER_X), runtime.aimBuffer, @intCast(lenInBytes));
 
-                        runtime.printTraceX(runtime.LINE_FULL); // IR_PRINTING
+                        if (comptime runtime.ir_printing) {
+                            // PC_BUILD && MONITOR_IRPRINT: both are defined for the simulator
+                            // and for the testSuite.
+                            if (comptime !runtime.is_dmcp_build) {
+                                _ = runtime.printf("**[DL]** fnKeyEnter printTraceX\n");
+                                _ = runtime.fflush(null);
+                            }
+                            runtime.printTraceX(runtime.LINE_FULL);
+                        }
 
                         if (!runtime.getSystemFlag(runtime.FLAG_ERPN)) {
                             runtime.setSystemFlag(runtime.FLAG_ASLIFT);

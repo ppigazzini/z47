@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 #include <unistd.h>
 
 // Name of the output file written by --dslcommands
@@ -1354,6 +1355,65 @@ static int snapxCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
 }
 
 /**
+ * prttext - Return the UTF-8 characters of the HP 82240 print-out. Graphic ESC columns are excluded.
+ * prttext clear - Clear the print-out paper and text buffers.
+ */
+static int prttextCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
+  if(argc == 1) {
+    Jim_SetResultString(interp, printerWindowGetText(), -1);
+    return JIM_OK;
+  }
+  if(argc == 2 && strcmp(Jim_String(argv[1]), "clear") == 0) {
+    printerWindowClear();
+    Jim_SetResultString(interp, "", -1);
+    return JIM_OK;
+  }
+  Jim_SetResultString(interp, "prttext: expected no args, or clear", -1);
+  return JIM_ERR;
+}
+
+/**
+ * prtsnap [<basename>] - Write the HP 82240 paper roll as a 1-bit BMP. With a name it produces basename.bmp; without one a dated file name is used.
+ */
+static int prtsnapCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
+  char bmpFileName[C47_PATH_MAX];
+
+  if(argc > 2) {
+    Jim_SetResultString(interp, "prtsnap: expected [<basename>]", -1);
+    return JIM_ERR;
+  }
+  if(argc == 2) {
+    snprintf(bmpFileName, sizeof(bmpFileName), "%s.bmp", Jim_String(argv[1]));
+  }
+  else {
+    time_t rawTime;
+    struct tm *timeInfo;
+
+    time(&rawTime);
+    timeInfo = localtime(&rawTime);
+    strftime(bmpFileName, sizeof(bmpFileName), "%Y%m%d-%H%M%S00-prt.bmp", timeInfo);
+    for(int i = 0; i < 100; i++) {
+      FILE *existing;
+
+      bmpFileName[15] = (char)('0' + i / 10);
+      bmpFileName[16] = (char)('0' + i % 10);
+      existing = fopen(bmpFileName, "rb");
+      if(existing == NULL) {
+        break;
+      }
+      fclose(existing);
+    }
+  }
+
+  if(!printerWindowWriteBmp(bmpFileName)) {
+    Jim_SetResultFormatted(interp, "prtsnap: cannot write %s", bmpFileName);
+    return JIM_ERR;
+  }
+  Jim_SetResultString(interp, bmpFileName, -1);
+  return JIM_OK;
+}
+
+/**
  * disprealx - Return a real X as the display shows it, the rounded as-displayed text that displayValueX takes under the live format. A non-real X returns nothing.
  */
 static int disprealxCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
@@ -1532,6 +1592,8 @@ void initDSL(void) {
   Jim_CreateCommand(interp, "snap",   snapCmd,   NULL, NULL);
   Jim_CreateCommand(interp, "snapmenu", snapmenuCmd, NULL, NULL);
   Jim_CreateCommand(interp, "snapx",  snapxCmd,  NULL, NULL);
+  Jim_CreateCommand(interp, "prttext", prttextCmd, NULL, NULL);
+  Jim_CreateCommand(interp, "prtsnap", prtsnapCmd, NULL, NULL);
   Jim_CreateCommand(interp, "disprealx", disprealxCmd, NULL, NULL);
   Jim_CreateCommand(interp, "tsvfn",  tsvfnCmd,  NULL, NULL);
   Jim_CreateCommand(interp, "var",    varCmd,    NULL, NULL);

@@ -33,6 +33,10 @@ pub export var factoryReset: bool = false;
 var catSequence: bool = false;
 const catFcnsFileName: [*:0]const u8 = "cat-fcns.tsv";
 const catMenusFileName: [*:0]const u8 = "cat-menus.tsv";
+// --script and --exec: the T47 script file ("-" for stdin) and the inline
+// commands. main only refuses them while z47 has no DSL to run them.
+var scriptFile: ?[*:0]const u8 = null;
+var scriptCommand: ?[*:0]const u8 = null;
 // c47.c owns both; --testPgms and the export lane stage the sample programs,
 // --testData fills R10..R38.
 extern var loadTestPrograms: bool;
@@ -241,9 +245,8 @@ fn readyToExit() void {
     _ = win_console.FreeConsole();
 }
 
-// c47-gtk.c's --help, in its order and wording. The T47 DSL switches it lists
-// (--script, --exec, --e, --dslcommands) and the example that uses them are left
-// out: this simulator has no DSL.
+// c47-gtk.c's --help, in its order and wording, as a build without the T47 DSL
+// prints it: c47-gtk.c guards only the --dslcommands line with HAVE_T47_DSL.
 fn printHelp(activated: [*:0]const u8) void {
     const cc: [*:0]const u8 = if (CALCMODEL == USER_R47) "r" else "c";
     const modeltext: [*:0]const u8 = if (CALCMODEL == USER_R47) "R47" else "C47";
@@ -286,10 +289,19 @@ fn printHelp(activated: [*:0]const u8) void {
     _ = printf("%s47 --dumpMenus2 [path]   : output all static menus to drive; new file name format 'RIBBONS.1.bmp';           default folder 'menuDump' (auto headless mode)\n", cc);
     _ = printf("%s47 --dumpMenusAll [path] : RefDB47 superset: every static menu incl. 1stDeriv/2ndDeriv/Sf/Solver/Grapher/SHOW; new file name format; default folder 'menuDump' (auto headless mode)\n", cc);
     _ = printf("%s47 --writeexportall      : output all PROGs (internal use)\n", cc);
+    _ = printf("%s47 --script <file>       : execute DSL script from file or - for stdin\n", cc);
+    _ = printf("%s47 --exec <commands>     : execute DSL commands inline, ┬ e.g. ./t47 --exec 'nim 123; x!'\n", cc);
+    _ = printf("%s47 --e, %s47 -e <commands>: see --exec,                  ┴ e.g. ./t47 --exec 'nim 3; nim -4; xeq yˣ'\n", cc, cc);
     _ = printf("%s47 --headless            : suppress GTK interface startup\n", cc);
     _ = printf("%s47 --snapskiprefresh     : prevents refresh spoiling the graphic screens for DSL snap\n", cc);
     _ = printf("%s47 --snapkeepshift       : SNAP keeps the f or g shift and its glyph in the capture\n", cc);
     _ = printf("%s47 --catsequence         : produce function and menu tables in %s and %s\n", cc, catFcnsFileName, catMenusFileName);
+    if (comptime builtin.target.os.tag == .windows) {
+        _ = printf("\nExample for command line operation: \n  %s47.exe --headless --script res/SCRIPTS/example.t47\n", cc);
+        _ = printf("Cmd returns the prompt before output ends. Run via 'start /wait %s47.exe ...' or pipe '| more' to prevent that.\n\n", cc);
+    } else {
+        _ = printf("\nExample: ./%s47 --headless --script ./res/SCRIPTS/example.t47\n\n", cc);
+    }
 }
 
 // Resources (res/c47_pre.css, res/<model>.png backgrounds, fonts) are opened
@@ -472,10 +484,32 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
             // so the packaging step that consumes PROGRAMS/ALLPGMS has no input.
             loadTestPrograms = true;
         }
+        if (argEql(argv[arg], "--script")) {
+            _ = printf("Activated: %s\n", argv[arg]);
+            if (arg + 1 < @as(usize, @intCast(argc)) and (argEql(argv[arg + 1], "-") or argv[arg + 1][0] != '-')) {
+                arg += 1;
+                scriptFile = argv[arg];
+                _ = printf("File name: %s\n", argv[arg]);
+            } else {
+                scriptFile = "-"; // no file name: the script comes from stdin
+            }
+        }
+        // c47-gtk.c also sets dumpDslCmds here, which only the DSL reads.
+        if (argEql(argv[arg], "--dslcommands")) {
+            headlessMode = true;
+            _ = printf("Activated: --dslcommands\n");
+        }
         if (argEql(argv[arg], "--catsequence")) {
             catSequence = true;
             headlessMode = true;
             _ = printf("Activated: --catsequence\n");
+        }
+        if (argEql(argv[arg], "--exec") or argEql(argv[arg], "--e") or argEql(argv[arg], "-e")) {
+            _ = printf("Activated: %s\n", argv[arg]);
+            if (arg + 1 < @as(usize, @intCast(argc))) {
+                arg += 1;
+                scriptCommand = argv[arg];
+            }
         }
         if (argEql(argv[arg], "--headless")) {
             headlessMode = true;
@@ -524,6 +558,14 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
         if (argEql(argv[arg], "--help") or argEql(argv[arg], "--h") or argEql(argv[arg], "-h")) {
             printHelp(argv[arg]);
             return 0;
+        }
+    }
+
+    // A binary named t47 runs headless unless a switch already made it so.
+    if (!headlessMode) {
+        const name = std.Io.Dir.path.basename(std.mem.span(argv[0]));
+        if (std.mem.eql(u8, name, "t47") or std.mem.eql(u8, name, "t47.exe")) {
+            headlessMode = true;
         }
     }
 
@@ -631,6 +673,15 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
         fnWriteCatSequence(catFcnsFileName, catMenusFileName);
         readyToExit();
         return 0;
+    }
+
+    // A script run, or a headless run with nothing above to do. z47 has no T47
+    // DSL yet, so this is c47-gtk.c's branch for a build configured without
+    // dep/jimtcl, message and exit status included.
+    if (scriptCommand != null or headlessMode or scriptFile != null) {
+        _ = printf("This build has no T47 DSL: dep/jimtcl was missing when the build was configured.\n");
+        readyToExit();
+        return 1;
     }
 
     refreshScreen(190);

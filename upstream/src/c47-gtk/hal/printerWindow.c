@@ -521,13 +521,142 @@ static void _prtSizeAllocate(GtkWidget *widget, GdkRectangle *allocation, gpoint
   }
 }
 
-static void _prtClear(GtkWidget *widget, gpointer data) {
+static void _prtClearBuffers(void) {
   prtLineCount = 0;
   prtEsc = false;
   prtGraphicLength = 0;
-  g_string_truncate(prtText, 0);
+  if(prtText != NULL) {
+    g_string_truncate(prtText, 0);
+  }
   _prtNewLine();
+}
+
+static void _prtClear(GtkWidget *widget, gpointer data) {
+  _prtClearBuffers();
   _prtScheduleUpdate(false);
+}
+
+const char *printerWindowGetText(void) {
+  if(prtText == NULL) {
+    return "";
+  }
+  return prtText->str;
+}
+
+void printerWindowClear(void) {
+  _prtInit();
+  _prtClearBuffers();
+  _prtScheduleUpdate(false);
+}
+
+//
+//  Write the paper roll at one pixel per printer dot, black on white, as a 1-bit BMP.
+//
+bool_t printerWindowWriteBmp(const char *path) {
+  FILE *bmp;
+  int32_t width = PRT_COLUMNS;
+  int32_t height;
+  int32_t rowBytes;
+  uint32_t fileSize, dataOffset, dibSize, imageSize;
+  uint32_t uint32;
+  uint16_t uint16;
+  uint8_t uint8;
+
+  _prtInit();
+  height = prtLineCount * PRT_ROWS;
+  if(height < 1) {
+    height = PRT_ROWS;
+  }
+  rowBytes = ((width + 31) / 32) * 4;  // 1 bpp, rows padded to 4 bytes
+  dataOffset = 14 + 40 + 8;            // file header + BITMAPINFOHEADER + two palette colours
+  imageSize = (uint32_t)rowBytes * (uint32_t)height;
+  fileSize = dataOffset + imageSize;
+  dibSize = 40;
+
+  bmp = fopen(path, "wb");
+  if(bmp == NULL) {
+    printf(">>> PRTSNAP: cannot open %s\n", path);
+    return false;
+  }
+
+  fwrite("BM", 1, 2, bmp);
+
+  uint32 = fileSize;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = 0;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = dataOffset;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = dibSize;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = (uint32_t)width;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = (uint32_t)height;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint16 = 1;
+  fwrite(&uint16, 1, 2, bmp);
+
+  uint16 = 1;
+  fwrite(&uint16, 1, 2, bmp);
+
+  uint32 = 0;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = imageSize;
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = 0x00000b13;  // 72 dpi, same as fnScreenDump
+  fwrite(&uint32, 1, 4, bmp);
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = 2;
+  fwrite(&uint32, 1, 4, bmp);
+  fwrite(&uint32, 1, 4, bmp);
+
+  uint32 = 0x00ffffff;  // palette 0: white (dot off)
+  fwrite(&uint32, 1, 4, bmp);
+  uint32 = 0x00000000;  // palette 1: black (dot on)
+  fwrite(&uint32, 1, 4, bmp);
+
+  for(int32_t y = height - 1; y >= 0; y--) {
+    int32_t line = y / PRT_ROWS;
+    int16_t row = (int16_t)(y % PRT_ROWS);
+    int32_t col = 0;
+
+    uint8 = 0;
+    while(col < width) {
+      uint8 <<= 1;
+      if(line < prtLineCount && ((prtLines[line][col] >> row) & 0x01) != 0) {
+        uint8 |= 1;
+      }
+      col++;
+      if((col % 8) == 0) {
+        fwrite(&uint8, 1, 1, bmp);
+        uint8 = 0;
+      }
+    }
+    if((width % 8) != 0) {
+      uint8 <<= (uint8_t)(8 - (width % 8));
+      fwrite(&uint8, 1, 1, bmp);
+    }
+    {
+      int32_t written = (width + 7) / 8;
+      uint8_t pad = 0;
+      while(written < rowBytes) {
+        fwrite(&pad, 1, 1, bmp);
+        written++;
+      }
+    }
+  }
+
+  fclose(bmp);
+  return true;
 }
 
 static void _prtAdvance(GtkWidget *widget, gpointer data) {
@@ -762,6 +891,17 @@ void printerWindowByte(uint8_t c) {
 }
 
 void printerWindowToggle(void) {
+}
+
+const char *printerWindowGetText(void) {
+  return "";
+}
+
+void printerWindowClear(void) {
+}
+
+bool_t printerWindowWriteBmp(const char *path) {
+  return false;
 }
 
 #endif  // OPTION_IR_PRINTING

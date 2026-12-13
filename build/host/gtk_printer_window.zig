@@ -7,10 +7,13 @@
 //! printerWindowByte(), which decodes the HP 82240 byte stream into a bitmap of
 //! 166 dot columns by 8 dot rows per paper line. Ctrl+P opens the window, which
 //! offers advancing the paper, clearing the print-out and copying it to the
-//! clipboard as text or as an image.
+//! clipboard as text or as an image. printerWindowGetText(),
+//! printerWindowClear() and printerWindowWriteBmp() read, clear and save the
+//! print-out without the window; upstream's T47 DSL calls them for its prttext
+//! and prtsnap commands, and z47 has no DSL, so nothing here calls them.
 //!
-//! The window exists only with OPTION_IR_PRINTING; without it both exports keep
-//! upstream's empty bodies.
+//! The window exists only with OPTION_IR_PRINTING; without it every export keeps
+//! upstream's stub body: no print-out, an empty text, and no BMP written.
 
 const std = @import("std");
 const opts = @import("host_gtk_options");
@@ -326,6 +329,12 @@ extern var frmCalc: ?*GtkWidget;
 // hal/gui.c: runs a call on the GTK thread and returns when it has finished.
 extern fn guiRunSync(func: *const fn (data: ?*anyopaque) callconv(.c) void, data: ?*anyopaque) void;
 
+const FILE = opaque {};
+extern fn fopen(path: [*:0]const u8, mode: [*:0]const u8) ?*FILE;
+extern fn fwrite(ptr: *const anyopaque, size: usize, nitems: usize, stream: *FILE) usize;
+extern fn fclose(stream: *FILE) c_int;
+extern fn printf(format: [*:0]const u8, ...) c_int;
+
 extern fn gtk_window_get_size(window: ?*GtkWidget, width: *c_int, height: *c_int) void;
 extern fn gtk_window_get_position(window: ?*GtkWidget, x: *c_int, y: *c_int) void;
 extern fn gtk_window_move(window: ?*GtkWidget, x: c_int, y: c_int) void;
@@ -639,15 +648,99 @@ fn sizeAllocate(widget: ?*GtkWidget, allocation: *const GdkRectangle, data: ?*an
     }
 }
 
-fn clear(widget: ?*GtkWidget, data: ?*anyopaque) callconv(.c) void {
-    _ = widget;
-    _ = data;
+fn clearBuffers() void {
     lines.clearRetainingCapacity();
     esc_pending = false;
     graphic_length = 0;
     text.clearRetainingCapacity();
     newLine();
+}
+
+fn clear(widget: ?*GtkWidget, data: ?*anyopaque) callconv(.c) void {
+    _ = widget;
+    _ = data;
+    clearBuffers();
     scheduleUpdate(false);
+}
+
+// Returns the UTF-8 characters of the print-out, graphic data excluded. The
+// string stays valid until the next byte is printed or the print-out is cleared.
+pub export fn printerWindowGetText() callconv(.c) [*:0]const u8 {
+    if (comptime !ir_printing) return "";
+    // The text is kept unterminated, so the terminator goes in its spare capacity.
+    text.ensureUnusedCapacity(gpa, 1) catch return "";
+    text.unusedCapacitySlice()[0] = 0;
+    const terminated: [:0]const u8 = text.items.ptr[0..text.items.len :0];
+    return terminated.ptr;
+}
+
+// Clears the print-out paper and its text, as the Clear button does.
+pub export fn printerWindowClear() callconv(.c) void {
+    if (comptime !ir_printing) return;
+    init();
+    clearBuffers();
+    scheduleUpdate(false);
+}
+
+const bmp_row_bytes = (columns + 31) / 32 * 4; // 1 bit per dot, a row padded to 4 bytes
+const bmp_data_offset = 14 + 40 + 8; // file header, BITMAPINFOHEADER and the two palette colours
+
+fn writeBmpHeader(w: *std.Io.Writer, height: u32) std.Io.Writer.Error!void {
+    const image_size = bmp_row_bytes * height;
+    try w.writeAll("BM");
+    try w.writeInt(u32, bmp_data_offset + image_size, .little);
+    try w.writeInt(u32, 0, .little);
+    try w.writeInt(u32, bmp_data_offset, .little);
+    try w.writeInt(u32, 40, .little); // BITMAPINFOHEADER size
+    try w.writeInt(u32, columns, .little);
+    try w.writeInt(u32, height, .little); // positive: the rows run bottom-up
+    try w.writeInt(u16, 1, .little); // planes
+    try w.writeInt(u16, 1, .little); // bits per pixel
+    try w.writeInt(u32, 0, .little); // no compression
+    try w.writeInt(u32, image_size, .little);
+    try w.writeInt(u32, 0xb13, .little); // 72 dpi, as fnScreenDump writes
+    try w.writeInt(u32, 0xb13, .little);
+    try w.writeInt(u32, 2, .little); // palette colours, all of them important
+    try w.writeInt(u32, 2, .little);
+    try w.writeInt(u32, 0x00ffffff, .little); // palette 0: white, dot off
+    try w.writeInt(u32, 0x00000000, .little); // palette 1: black, dot on
+}
+
+// Writes the paper roll at one pixel per printer dot, black on white, as a
+// 1-bit BMP. Returns false when the file cannot be opened.
+pub export fn printerWindowWriteBmp(path: [*:0]const u8) callconv(.c) bool {
+    if (comptime !ir_printing) return false;
+    init();
+    // init leaves at least one line, so the roll is never empty and printerWindow.c's
+    // guards for a height of 0 and for a row past the last line have nothing to catch.
+    const height: u32 = @intCast(lines.items.len * rows);
+
+    var header: [bmp_data_offset]u8 = undefined;
+    var header_writer: std.Io.Writer = .fixed(&header);
+    writeBmpHeader(&header_writer, height) catch unreachable; // the buffer is the header's exact size
+
+    const bmp = fopen(path, "wb") orelse {
+        _ = printf(">>> PRTSNAP: cannot open %s\n", path);
+        return false;
+    };
+    _ = fwrite(&header, 1, header.len, bmp);
+
+    var y = height;
+    while (y > 0) {
+        y -= 1;
+        var row: [bmp_row_bytes]u8 = @splat(0);
+        const bit: u3 = @intCast(y % rows);
+        for (lines.items[y / rows], 0..) |dots, col| {
+            if (((dots >> bit) & 0x01) != 0) {
+                const shift: u3 = @intCast(col % 8);
+                row[col / 8] |= @as(u8, 0x80) >> shift;
+            }
+        }
+        _ = fwrite(&row, 1, row.len, bmp);
+    }
+
+    _ = fclose(bmp);
+    return true;
 }
 
 fn advance(widget: ?*GtkWidget, data: ?*anyopaque) callconv(.c) void {

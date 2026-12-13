@@ -88,4 +88,21 @@
    */
   void printerWindowToggle(void);
 
+  /**
+   * Returns the UTF-8 characters of the print-out. Graphic ESC columns are excluded.
+   */
+  const char *printerWindowGetText(void);
+
+  /**
+   * Clears the print-out paper and text buffers.
+   */
+  void printerWindowClear(void);
+
+  /**
+   * Writes the paper roll as a 1-bit BMP at one pixel per printer dot.
+   * \param[in] path destination file path
+   * \return true when the file is written
+   */
+  bool_t printerWindowWriteBmp(const char *path);
+
 #endif // !C47_GTK_H
