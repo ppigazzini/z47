@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  Sets the simulator's process code page to UTF-8 on Windows 10 1903 and later,
+  so the C runtime hands main its arguments, and fopen its file names, in the
+  UTF-8 the rest of the program uses. Under the system's ANSI code page a
+  character outside it, such as the T47 DSL's ⎙, reaches the DSL as '?'.
+-->
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>

@@ -90,6 +90,9 @@ pub fn addSimulator(
             .optimize = optimize,
             .link_libc = true,
         }),
+        // Windows only: the process code page becomes UTF-8, so a command line
+        // and a file name keep characters the ANSI code page lacks.
+        .win32_manifest = b.path("build/host/windows_utf8.manifest"),
     });
     if (sanitize_c) |level| {
         exe.root_module.sanitize_c = level;

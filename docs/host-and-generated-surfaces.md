@@ -244,6 +244,13 @@ not replace the maintainer-facing `docs/` set, which is this directory.
   `res/` (`relocateToResourceDir` in
   `../build/host/gtk_c47_main.zig`), so a build under `zig-out/bin` finds
   `../upstream/res/` with no copy or link.
+- On Windows every simulator embeds `../build/host/windows_utf8.manifest`, which
+  sets the process code page to UTF-8 on Windows 10 1903 and later. The C
+  runtime then hands `main` its arguments, and `fopen` its file names, as UTF-8,
+  so `--exec 'xeq ⎙x'` reaches the DSL as written; under the ANSI code page the
+  `⎙` arrives as `?`. Upstream's `.rc` files declare no manifest.
+  `t47_dsl_parity` opens with a command that must print `⎙x yˣ` back on both
+  sides.
 
 ## Change Rules
 

@@ -54,6 +54,13 @@ const dsl_commands = [_][]const u8{
     "disprealx", "tsvfn",  "var",  "xeq",      "xportp",
 };
 
+/// A command whose output holds characters no Windows ANSI code page does, so a
+/// simulator that decodes its command line through one prints '?' for them.
+/// Both sides share the host layer that decodes it, so only an absolute check
+/// sees this.
+const command_line_probe = "puts {⎙x yˣ}";
+const command_line_probe_output = "⎙x yˣ";
+
 /// --dslcommands writes its table here, in the working directory.
 const command_table = "t47-op-commands.txt";
 const names_only_prefix = "names-only ";
@@ -103,6 +110,8 @@ const Case = struct {
     names_only: bool = false,
     /// The table run leaves the table and prints no session banner.
     table: bool = false,
+    /// Output each side must print, whatever the other prints.
+    must_print: ?[]const u8 = null,
 };
 
 const Differential = struct {
@@ -150,6 +159,13 @@ const Differential = struct {
         const banner = if (case.table) "Registered commands written to " else "Registered ";
         if (std.mem.indexOf(u8, first.stdout, banner) == null) {
             self.fail("{s}: the {s} side printed no '{s}': its DSL did not start", .{ case.label, self.sides[0].name, banner });
+        }
+        if (case.must_print) |text| {
+            for (self.sides, runs) |side, run| {
+                if (std.mem.indexOf(u8, run.stdout, text) == null) {
+                    self.fail("{s}: the {s} side printed no \"{f}\": its command line did not arrive as UTF-8", .{ case.label, side.name, std.zig.fmtString(text) });
+                }
+            }
         }
         const expected_stdout = switch (self.mode) {
             .same, .product => first.stdout,
@@ -457,6 +473,11 @@ pub fn main(init: std.process.Init) !void {
     defer case_arena.deinit();
 
     try differential.runCase(case_arena.allocator(), .{ .label = "--dslcommands", .args = &.{"--dslcommands"}, .table = true });
+    try differential.runCase(case_arena.allocator(), .{
+        .label = command_line_probe,
+        .args = &.{ "--exec", command_line_probe },
+        .must_print = command_line_probe_output,
+    });
     for (scripts.items) |script| {
         _ = case_arena.reset(.retain_capacity);
         try differential.runCase(case_arena.allocator(), .{
@@ -493,7 +514,7 @@ pub fn main(init: std.process.Init) !void {
         std.process.exit(1);
     }
     std.debug.print(
-        "t47 dsl: {d} cases on both sides ({d} scripts, {d} commands and the command table), {d} files compared, no differences\n",
+        "t47 dsl: {d} cases on both sides ({d} scripts, {d} commands, the command table and the command-line probe), {d} files compared, no differences\n",
         .{ differential.cases, scripts.items.len, command_count, differential.files },
     );
     if (mode == .t47) {
