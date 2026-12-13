@@ -52,7 +52,7 @@ const jim_c_flags = [_][]const u8{ "-w", "-DUSE_UTF8", "-D_GNU_SOURCE" };
 
 /// Whether the dep/jimtcl submodule is checked out. A checkout that builds
 /// other targets may skip it, so configuring must not need it.
-fn present(b: *std.Build) bool {
+pub fn present(b: *std.Build) bool {
     const path = build_common.upstreamPathString(b, "dep/jimtcl/jim.c");
     const full_path = b.root.joinString(b.allocator, path) catch @panic("OOM");
     std.Io.Dir.cwd().access(b.graph.io, full_path, .{}) catch return false;

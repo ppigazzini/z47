@@ -613,7 +613,17 @@ fn addMathCircularTrigOracle(
     exe.root_module.linkSystemLibrary("m", .{});
     return exe;
 }
-pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.lang.Optimize) host_types.SimulatorOutputs {
+pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.lang.Optimize, t47_dsl: bool) host_types.SimulatorOutputs {
+    // The products carry z47's DSL when the build carries one at all; the
+    // sanitized simulators build their Jim sanitized too.
+    const product_dsl: ?host_builders.Dsl = if (t47_dsl) .{
+        .implementation = .zig,
+        .jim = jim.add(b, context.host_target, optimize, null),
+    } else null;
+    const asan_dsl: ?host_builders.Dsl = if (t47_dsl) .{
+        .implementation = .zig,
+        .jim = jim.add(b, context.host_target, optimize, .full),
+    } else null;
     const sim = host_builders.addSimulator(
         b,
         context.host_target,
@@ -628,7 +638,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_C47",
         null,
-        null,
+        product_dsl,
     );
     const sim_install = b.addInstallArtifact(sim, .{});
     b.getInstallStep().dependOn(&sim_install.step);
@@ -652,7 +662,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_R47",
         null,
-        null,
+        product_dsl,
     );
     const simr47_install = b.addInstallArtifact(simr47, .{});
     const simr47_step = b.step("simr47", "Build the R47 simulator");
@@ -685,7 +695,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_C47",
         .full,
-        null,
+        asan_dsl,
     );
     const simr47_asan = host_builders.addSimulator(
         b,
@@ -701,7 +711,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         context.product_objects,
         "USER_R47",
         .full,
-        null,
+        asan_dsl,
     );
     const both_asan_step = b.step("both_asan", "Build both host simulators with native Zig C sanitizing");
     both_asan_step.dependOn(&sim_asan.step);
@@ -1269,7 +1279,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         "USER_R47",
         null,
         .{
-            .sources = &.{ "build/tests/t47/t47_dsl_reference.c", "build/tests/t47/t47_value_reference.c" },
+            .implementation = .{ .c = &.{ "build/tests/t47/t47_dsl_reference.c", "build/tests/t47/t47_value_reference.c" } },
             .jim = jim.add(b, context.host_target, optimize, null),
         },
     );
@@ -1323,13 +1333,48 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         .file = b.path("build/tests/t47/t47_value_oracle.c"),
         .flags = t47_value_oracle_flags,
     });
-    t47_value_parity_harness.root_module.addObject(host_builders.addT47ValueObject(b, context.host_target, optimize, "t47ValueParity", t47_value_jim));
+    t47_value_parity_harness.root_module.addObject(host_builders.addT47Object(b, context.host_target, optimize, "t47ValueParity", .value, t47_value_jim));
     t47_value_parity_harness.root_module.linkLibrary(t47_value_jim.library);
     if (t47_value_jim.missing) |step| t47_value_parity_harness.step.dependOn(step);
     const run_t47_value_parity = b.addRunArtifact(t47_value_parity_harness);
     run_t47_value_parity.setCwd(upstreamCwd(b));
     const t47_value_parity_step = b.step("t47_value_parity", "Run the T47 value differential against upstream's own value.c");
     t47_value_parity_step.dependOn(&run_t47_value_parity.step);
+
+    // The DSL differential: upstream's C DSL in t47_c_oracle against z47's in the
+    // product r47, which is otherwise built from the same sources. Each runs the
+    // spec scripts, upstream's res/SCRIPTS except the benchmark (it prints
+    // timings), a command corpus and the --dslcommands table, in a sandbox that
+    // holds a copy of res/. Linux needs a display here too.
+    const t47_dsl_parity_step = b.step("t47_dsl_parity", "Run upstream's C T47 DSL and z47's Zig DSL on the same scripts and commands, and compare");
+    if (t47_dsl) {
+        const t47_dsl_parity = b.addExecutable(.{
+            .name = "t47DslParity",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("build/tests/t47/t47_dsl_parity.zig"),
+                .target = context.host_target,
+                .optimize = optimize,
+            }),
+        });
+        const run_t47_dsl_parity = b.addRunArtifact(t47_dsl_parity);
+        // GTK's accessibility bridge finds no AT-SPI bus under a virtual display,
+        // and warns on stderr with the process's name and pid and the time, which
+        // no two runs share. The simulator smoke run turns it off the same way.
+        run_t47_dsl_parity.setEnvironmentVariable("NO_AT_BRIDGE", "1");
+        run_t47_dsl_parity.addArtifactArg(t47_c_oracle);
+        run_t47_dsl_parity.addArtifactArg(simr47);
+        run_t47_dsl_parity.addDirectoryArg(build_common.upstreamPath(b, "res"));
+        _ = run_t47_dsl_parity.addOutputDirectoryArg("sandboxes");
+        run_t47_dsl_parity.addFileArg(b.path("build/tests/t47/dsl_commands.txt"));
+        run_t47_dsl_parity.addFileArg(b.path("build/tests/t47/press.t47"));
+        run_t47_dsl_parity.addFileArg(b.path("build/tests/t47/registers.t47"));
+        for ([_][]const u8{ "args", "example", "opamp-mymenu", "prttext", "values" }) |script| {
+            run_t47_dsl_parity.addFileArg(build_common.upstreamPath(b, b.fmt("res/SCRIPTS/{s}.t47", .{script})));
+        }
+        t47_dsl_parity_step.dependOn(&run_t47_dsl_parity.step);
+    } else {
+        t47_dsl_parity_step.dependOn(&b.addFail("t47_dsl_parity measures the simulators' DSL, and this build carries none: check out dep/jimtcl, or drop -Dt47-dsl=false").step);
+    }
 
     // The idiomatic-refactor colocated `test {}` blocks. These
     // are hermetic (no C runtime) -- the L1 abi ABI-contract asserts and, as the

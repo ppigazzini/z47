@@ -105,7 +105,7 @@ GMP's own, inside the firmware cross-build. The imported `Makefile` and Meson
 files are upstream's and are kept only as parity references.
 
 ```sh
-git submodule update --init   # required for firmware targets and the Jim and T47 lanes
+git submodule update --init   # required for firmware targets, the T47 DSL and its lanes
 
 zig build --help              # every target, with descriptions
 zig build sim                 # the C47 desktop simulator (simr47 for R47)

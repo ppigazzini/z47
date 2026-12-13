@@ -32,6 +32,7 @@ build/host/gtk_lcd_runtime.zig
 build/host/gtk_printer_window.zig
 build/host/gtk_keys_runtime.zig
 build/host/gtk_calc_thread.zig
+build/host/t47_dsl.zig
 build/host/t47_value.zig
 build/tests/testsuite_hal.zig
 build/tests/testsuite_main.zig

@@ -3,9 +3,10 @@ const gtk_io_owned = @import("gtk_io.zig");
 
 const STATE_FILE_NAME_VAR_LENGTH: usize = 20;
 
-// SNAP filename override consumed by fnScreenDump: when non-empty the next screen
-// dump writes to this path instead of a timestamped name. The GTK HAL leaves it
-// empty; the graph coverage suite sets it. io.h declares it as an unsized array.
+// A one-shot file name, which the T47 DSL's file commands set. While it is not
+// empty, the next file opened takes it in place of the chooser or the default
+// name, or SNAP's next screen dump in place of a timestamped one, and clears it.
+// io.h declares it as an unsized array.
 pub export var _ioFileNameOverride: [@import("abi").C47_PATH_MAX]u8 = @splat(0);
 
 var io_file_handle: ?*anyopaque = null;
@@ -24,11 +25,11 @@ pub export fn file_selection_screen(
 }
 
 pub export fn _ioFileNameFromFilePath(path: c_int, filename: [*c]u8) callconv(.c) c_int {
-    return gtk_io_owned.ioFileNameFromFilePath(path, filename);
+    return gtk_io_owned.ioFileNameFromFilePath(&_ioFileNameOverride, path, filename);
 }
 
 pub export fn ioFileOpen(path: c_int, mode: c_int) callconv(.c) c_int {
-    return gtk_io_owned.ioFileOpen(&io_file_handle, path, mode);
+    return gtk_io_owned.ioFileOpen(&io_file_handle, &_ioFileNameOverride, path, mode);
 }
 
 pub export fn ioFileWrite(buffer: ?*const anyopaque, size: u32) callconv(.c) void {

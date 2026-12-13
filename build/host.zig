@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const std = @import("std");
 const host_context = @import("host/context.zig");
+const host_jim = @import("host/jim.zig");
 const host_steps = @import("host/steps.zig");
 const host_types = @import("host/types.zig");
 
@@ -18,6 +19,11 @@ pub fn prepareContext(
     return host_context.prepareContext(b, optimize, raspberry, decnumber_fastmul);
 }
 
-pub fn registerSteps(b: *std.Build, context: Context, optimize: std.lang.Optimize) SimulatorOutputs {
-    return host_steps.registerSteps(b, context, optimize);
+pub fn registerSteps(b: *std.Build, context: Context, optimize: std.lang.Optimize, t47_dsl: bool) SimulatorOutputs {
+    return host_steps.registerSteps(b, context, optimize, t47_dsl);
+}
+
+/// Whether the dep/jimtcl submodule, the T47 DSL's Jim Tcl, is checked out.
+pub fn jimPresent(b: *std.Build) bool {
+    return host_jim.present(b);
 }

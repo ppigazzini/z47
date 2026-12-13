@@ -1496,14 +1496,16 @@ jobs:
           # runtime behavior -- historically the dyld SIGBUS class), the generated
           # outputs, Jim Tcl through z47's binding (Jim's configuration header and
           # platform sources are chosen per OS), and the T47 DSL: the spec scripts on
-          # upstream's C, and the value differential, whose C side parses and prints
-          # with this platform's libc.
+          # upstream's C, the value differential, whose C side parses and prints
+          # with this platform's libc, and the DSL differential, whose runs read
+          # and write this platform's files.
           zig build constants
           zig build abi-layout-parity
           zig build test:unit
           zig build jim_test
           zig build t47_spec
           zig build t47_value_parity
+          zig build t47_dsl_parity
           zig build both
           zig build test
           zig build generated
@@ -1754,14 +1756,16 @@ jobs:
           # Windows app build, the testSuite (Windows runtime behavior), the generated
           # outputs, Jim Tcl through z47's binding (Jim's configuration header and
           # platform sources are chosen per OS, and its `long` is 32 bits here), and
-          # the T47 DSL: the spec scripts on upstream's C, and the value differential,
-          # whose C side parses and prints with this platform's libc.
+          # the T47 DSL: the spec scripts on upstream's C, the value differential,
+          # whose C side parses and prints with this platform's libc, and the DSL
+          # differential, whose runs read and write this platform's files.
           zig build constants
           zig build abi-layout-parity
           zig build test:unit
           zig build jim_test
           zig build t47_spec
           zig build t47_value_parity
+          zig build t47_dsl_parity
           zig build both
           zig build test
           zig build generated

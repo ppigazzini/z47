@@ -33,9 +33,12 @@ fn buildImpl(b: *std.Build) !void {
     const raspberry = b.option(bool, "raspberry", "Enable Raspberry Pi layout") orelse false;
     const decnumber_fastmul = b.option(bool, "decnumber-fastmul", "Enable DECNUMBER_FASTMUL") orelse true;
     const dmcp_package = b.option(u8, "dmcp-package", "Select the upstream DMCP package variant") orelse 4;
+    // HAVE_T47_DSL. Upstream's meson.build carries the DSL exactly when
+    // dep/jimtcl is checked out, and so does the default here.
+    const t47_dsl = b.option(bool, "t47-dsl", "Carry the T47 DSL in the simulators (default: when dep/jimtcl is checked out)") orelse host_steps.jimPresent(b);
 
     const host_context = try host_steps.prepareContext(b, optimize, raspberry, decnumber_fastmul);
-    const host_outputs = host_steps.registerSteps(b, host_context, optimize);
+    const host_outputs = host_steps.registerSteps(b, host_context, optimize, t47_dsl);
 
     const firmware_bundle = firmware_steps.registerSteps(
         b,

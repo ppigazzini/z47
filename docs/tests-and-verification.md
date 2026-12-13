@@ -180,6 +180,7 @@ See [official-references.md](official-references.md).
 | host core regression | `../build/host/`, `../upstream/src/testSuite/` | `zig build test --summary none` |
 | T47 DSL spec: upstream's C DSL in an R47 simulator built on z47's host layer, running scripts that check their own results | `../build/tests/t47/` | `zig build t47_spec --summary none` (needs a display: `xvfb-run` on Linux) |
 | T47 DSL value parsing: the Zig owner of upstream's `value.c` against `value.c` itself, in one full core and one Jim interpreter | `../build/host/t47_value.zig`, `../build/tests/t47/` | `zig build t47_value_parity --summary none` (needs the `jimtcl` submodule) |
+| T47 DSL: the product R47 simulator's Zig DSL against upstream's C DSL in the `t47_spec` simulator, on the same scripts and commands | `../build/host/t47_dsl.zig`, `../build/tests/t47/` | `zig build t47_dsl_parity --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
 | native C-sanitizer lane | `../build/host/steps.zig` | `zig build both_asan --summary none` then `zig build test_asan --summary none` |
 | malformed-input load fuzz (untrusted `.p47`) | `../build/tests/pgm_run/malformed/`, `../build/tests/pgm_run/run-pgm-load-fuzz.sh` | `zig build pgm_load_fuzz --summary none` |
 | malformed-input load fuzz (untrusted `.sav`; `.d47` data-file import has no malformed-input lane) | `../build/tests/calc_state/malformed/`, `../build/tests/calc_state/state_load_harness.c`, `../build/tests/calc_state/run-state-load-fuzz.sh` | `zig build state_load_fuzz --summary none` |
@@ -221,6 +222,14 @@ touched, for example:
   and a register of every type printed under each radix mark through both. It
   fails when a value type or a class of names never came up, so a corpus that
   stops reaching a branch turns it red.
+- `zig build t47_dsl_parity` (the T47 DSL). It runs the spec scripts,
+  upstream's `res/SCRIPTS` except the benchmark, the commands in
+  `../build/tests/t47/dsl_commands.txt` and the `--dslcommands` table through
+  the simulator that compiles upstream's `dsl.c` and `value.c` and through the
+  product R47 simulator, each in a sandbox holding a copy of `res/`. It compares
+  what each run prints on both streams, less the elapsed time a status line
+  starts with, how it ends and the files it leaves, and fails when the corpus
+  never runs one of the DSL's commands.
 - `zig build constants_parity`, `zig build tone_parity`,
   `zig build format_spec`, `zig build distribution_spec`,
   `zig build eigen_golden`

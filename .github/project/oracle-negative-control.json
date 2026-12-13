@@ -372,6 +372,15 @@
       "find": "    return FIRST_SPARE_REGISTER + (idx - 18);",
       "replace": "    return FIRST_SPARE_REGISTER + (idx - 17);",
       "why": "The letters E, F, G, H, O, U, V and W name the spare registers, and dslRegisterFromLetter is how a script's bare letter reaches one. Every item that takes a register runs every letter through both value.c and the Zig owner, so a letter that lands one register off must change the parameter written, or the register's validity, against the C."
+    },
+    {
+      "lane": "t47_dsl",
+      "step": "t47_dsl_parity",
+      "what": "nim drops the exponent's sign",
+      "file": "build/host/t47_dsl.zig",
+      "find": "                exponentNeg = true;",
+      "replace": "                exponentNeg = false;",
+      "why": "nim types a number as the keys would, so a '-' after the E becomes a CHS after the exponent's digits. The corpus enters -4.5e-5, whose X the session prints at its end; an exponent left positive prints -4.5e5 against the C's -4.5e-5."
     }
   ]
 }

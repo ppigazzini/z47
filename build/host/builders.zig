@@ -18,25 +18,35 @@ const tone = @import("../ui/tone.zig");
 const host_types = @import("types.zig");
 const abi_host = @import("../abi_host.zig");
 
-/// A T47 DSL compiled as C into a simulator: the harness files, repo-relative,
-/// that include upstream's DSL sources, and the Jim they call.
+/// The T47 DSL a simulator carries, and the Jim it calls.
 pub const Dsl = struct {
-    sources: []const []const u8,
+    implementation: union(enum) {
+        /// Upstream's C: the harness files, repo-relative, that include its
+        /// DSL sources.
+        c: []const []const u8,
+        /// z47's owners of those sources.
+        zig,
+    },
     jim: jim.Jim,
 };
 
-/// build/host/t47_value.zig, the Zig owner of upstream's src/t47/value.c, as an
-/// object. It reaches the calculator through the C ABI and Jim through the
-/// binding, so the executable it joins links a calculator and `with_jim.library`.
-pub fn addT47ValueObject(
+/// The Zig owners of upstream's src/t47 files: t47_dsl.zig of dsl.c and
+/// t47_value.zig of value.c.
+pub const T47Owner = enum { dsl, value };
+
+/// One T47 owner as an object. It reaches the calculator and the host layer
+/// through the C ABI and Jim through the binding, so the executable it joins
+/// links a calculator and `with_jim.library`.
+pub fn addT47Object(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     name_prefix: []const u8,
+    owner: T47Owner,
     with_jim: jim.Jim,
 ) *std.Build.Step.Compile {
     const module = b.createModule(.{
-        .root_source_file = b.path("build/host/t47_value.zig"),
+        .root_source_file = b.path(b.fmt("build/host/t47_{t}.zig", .{owner})),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -48,7 +58,7 @@ pub fn addT47ValueObject(
     }));
     module.addImport("jim", jim.addBinding(b, target, optimize, with_jim));
     return b.addObject(.{
-        .name = b.fmt("{s}-t47-value", .{name_prefix}),
+        .name = b.fmt("{s}-t47-{t}", .{ name_prefix, owner }),
         .root_module = module,
     });
 }
@@ -122,10 +132,17 @@ pub fn addSimulator(
     const calc_model_id: u8 = if (std.mem.eql(u8, calc_model, "USER_R47")) 66 else 46;
     gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, dsl != null);
     if (dsl) |with| {
-        exe.root_module.addIncludePath(build_common.upstreamPath(b, "src/t47"));
-        for (with.jim.include_dirs) |dir| exe.root_module.addIncludePath(dir);
-        for (with.sources) |source| {
-            exe.root_module.addCSourceFile(.{ .file = b.path(source), .flags = build_common.common_gtk_c_flags });
+        switch (with.implementation) {
+            .c => |sources| {
+                exe.root_module.addIncludePath(build_common.upstreamPath(b, "src/t47"));
+                for (with.jim.include_dirs) |dir| exe.root_module.addIncludePath(dir);
+                for (sources) |source| {
+                    exe.root_module.addCSourceFile(.{ .file = b.path(source), .flags = build_common.common_gtk_c_flags });
+                }
+            },
+            .zig => for (std.enums.values(T47Owner)) |owner| {
+                exe.root_module.addObject(addT47Object(b, host_target, optimize, artifact_name, owner, with.jim));
+            },
         }
         exe.root_module.linkLibrary(with.jim.library);
         if (with.jim.missing) |step| exe.step.dependOn(step);

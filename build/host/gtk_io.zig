@@ -264,6 +264,16 @@ fn fileSelectionScreenNow(
     overwrite_check: c_int,
     data: ?[*]u8,
 ) c_int {
+    // No GUI: frmCalc is null, so no chooser can run and no filename can be
+    // produced. Scripts naming their file take the override, not this path.
+    // FILE_ERROR, not FILE_CANCEL: callers return quietly on FILE_CANCEL with
+    // lastErrorCode at ERROR_NONE, while FILE_ERROR raises their cannot-read or
+    // cannot-write error.
+    if (headlessMode) {
+        std.debug.print("{s}: no file chooser without a GUI; name the file in the script instead (loadst, savest, readp, impreg and expreg all take one)\n", .{std.mem.sliceTo(title, 0)});
+        return FILE_ERROR;
+    }
+
     const filename: [*c]u8 = data orelse return FILE_ERROR;
     var untitled: [DEFAULT_SAVE_NAME_BUFFER_LENGTH]u8 = @splat(0);
 
@@ -319,8 +329,17 @@ fn fileSelectionScreenNow(
     return FILE_OK;
 }
 
-pub fn ioFileNameFromFilePath(path: c_int, filename: [*c]u8) c_int {
+pub fn ioFileNameFromFilePath(override: *[C47_PATH_MAX]u8, path: c_int, filename: [*c]u8) c_int {
     var base_dir: [C47_PATH_MAX]u8 = @splat(0);
+
+    // A name set beforehand stands in for the chooser and the default name, once.
+    if (override[0] != 0) {
+        const name = std.mem.sliceTo(override[0 .. C47_PATH_MAX - 1], 0);
+        @memcpy(filename[0..name.len], name);
+        @memset(filename[name.len..C47_PATH_MAX], 0);
+        @memset(override, 0);
+        return FILE_OK;
+    }
 
     switch (path) {
         IO_PATH_MANUAL_SAVE => {
@@ -437,14 +456,14 @@ pub fn ioFileNameFromFilePath(path: c_int, filename: [*c]u8) c_int {
     }
 }
 
-pub fn ioFileOpen(handle: *?*anyopaque, path: c_int, mode: c_int) c_int {
+pub fn ioFileOpen(handle: *?*anyopaque, override: *[C47_PATH_MAX]u8, path: c_int, mode: c_int) c_int {
     if (handle.* != null) return FILE_ERROR;
 
     var filename: [C47_PATH_MAX]u8 = @splat(0);
     _ = strcpy(&filename, "untitled");
     fileNameSelected[0] = 0;
 
-    const ret = ioFileNameFromFilePath(path, &filename);
+    const ret = ioFileNameFromFilePath(override, path, &filename);
     if (ret != FILE_OK) return ret;
 
     const filemode: [*c]const u8 = switch (mode) {

@@ -161,6 +161,33 @@ def ensure_command_exists(command_name: str) -> None:
         fail(f"Required command is not available on PATH: {command_name}")
 
 
+def jimtcl_source(repo_root: Path) -> tuple[str, str]:
+    """Jim Tcl's repository and commit, as .gitmodules and the gitlink pin them.
+
+    The simulators link Jim from the dep/jimtcl submodule, so the package names
+    the commit the tree builds rather than a version transcribed here.
+    """
+    relative = upstream_path(repo_root, "dep/jimtcl").relative_to(repo_root).as_posix()
+    url = command_stdout(
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "config",
+            "-f",
+            ".gitmodules",
+            "--get",
+            "submodule.dep/jimtcl.url",
+        ]
+    )
+    listing = command_stdout(
+        ["git", "-C", str(repo_root), "ls-tree", "HEAD", "--", relative]
+    ).split()
+    if len(listing) < 3 or listing[1] != "commit":
+        fail(f"{relative} is not a submodule at HEAD")
+    return url, listing[2]
+
+
 def write_common_notice_files(
     *,
     repo_root: Path,
@@ -172,19 +199,23 @@ def write_common_notice_files(
     upstream_source_commit: str,
     xlsxio_source_repository_url: str,
     xlsxio_source_commit: str,
+    jimtcl_repository_url: str,
+    jimtcl_commit: str,
 ) -> None:
-    # Both licence texts are upstream's and live in the imported tree, so they
-    # resolve through UPSTREAM_ROOT rather than sitting at the repo root.
+    # The licence texts are upstream's and live in the imported tree, Jim's in
+    # its submodule, so they resolve through UPSTREAM_ROOT rather than sitting at
+    # the repo root.
     copying_source = upstream_path(repo_root, "COPYING")
     decnumbericu_source = upstream_path(repo_root, "dep/decNumberICU/ICU-license.html")
-    if not copying_source.is_file():
-        fail(f"Required notice source file not found: {copying_source}")
-    if not decnumbericu_source.is_file():
-        fail(f"Required notice source file not found: {decnumbericu_source}")
+    jimtcl_license = upstream_path(repo_root, "dep/jimtcl/LICENSE")
+    for source in (copying_source, decnumbericu_source, jimtcl_license):
+        if not source.is_file():
+            fail(f"Required notice source file not found: {source}")
 
     (notice_root / "gpl").mkdir(parents=True, exist_ok=True)
     (notice_root / "decnumbericu").mkdir(parents=True, exist_ok=True)
     (notice_root / "xlsxio").mkdir(parents=True, exist_ok=True)
+    (notice_root / "jimtcl").mkdir(parents=True, exist_ok=True)
     licenses_dir.mkdir(parents=True, exist_ok=True)
 
     copy_file(copying_source, package_dir / "COPYING")
@@ -192,6 +223,7 @@ def write_common_notice_files(
     copy_file(decnumbericu_source, notice_root / "decnumbericu" / "ICU-license.html")
     write_text(package_dir / "LICENSE.txt", XLSXIO_MIT_LICENSE)
     write_text(notice_root / "xlsxio" / "LICENSE.txt", XLSXIO_MIT_LICENSE)
+    copy_file(jimtcl_license, notice_root / "jimtcl" / "LICENSE.txt")
 
     source_manifest = "\n".join(
         [
@@ -201,6 +233,9 @@ def write_common_notice_files(
             f"xlsxio_url={xlsxio_source_repository_url}",
             f"xlsxio_commit={xlsxio_source_commit}",
             "xlsxio_license_file=LICENSE.txt",
+            f"jimtcl_url={jimtcl_repository_url}",
+            f"jimtcl_commit={jimtcl_commit}",
+            f"jimtcl_license_file=repo-notices/{platform}/jimtcl/LICENSE.txt",
             f"notice_root=repo-notices/{platform}",
             "",
         ]
@@ -779,6 +814,8 @@ def write_notice_summary(
     upstream_source_commit: str,
     xlsxio_source_repository_url: str,
     xlsxio_source_commit: str,
+    jimtcl_repository_url: str,
+    jimtcl_commit: str,
     runtime_inventory_file: str,
     runtime_summary_file: str,
     runtime_license_dir: str,
@@ -792,6 +829,8 @@ def write_notice_summary(
         f"- upstream_commit={upstream_source_commit}",
         f"- xlsxio_url={xlsxio_source_repository_url or 'unknown'}",
         f"- xlsxio_commit={xlsxio_source_commit or 'unknown'}",
+        f"- jimtcl_url={jimtcl_repository_url}",
+        f"- jimtcl_commit={jimtcl_commit}",
         "",
         "Included notice files:",
         "- COPYING",
@@ -799,6 +838,7 @@ def write_notice_summary(
         f"- repo-notices/{platform}/gpl/COPYING.txt",
         f"- repo-notices/{platform}/decnumbericu/ICU-license.html",
         f"- repo-notices/{platform}/xlsxio/LICENSE.txt",
+        f"- repo-notices/{platform}/jimtcl/LICENSE.txt",
         f"- {runtime_inventory_file}",
         f"- {runtime_summary_file}",
         "",
@@ -821,6 +861,7 @@ def main() -> int:
 
     packages: list[dict[str, object]] = []
     described: list[str] = []
+    jimtcl_repository_url, jimtcl_commit = jimtcl_source(repo_root)
 
     write_common_notice_files(
         repo_root=repo_root,
@@ -832,6 +873,8 @@ def main() -> int:
         upstream_source_commit=args.upstream_source_commit,
         xlsxio_source_repository_url=args.xlsxio_source_repository_url,
         xlsxio_source_commit=args.xlsxio_source_commit,
+        jimtcl_repository_url=jimtcl_repository_url,
+        jimtcl_commit=jimtcl_commit,
     )
 
     append_package(
@@ -870,6 +913,18 @@ def main() -> int:
         license_comments=f"Notice copied to LICENSE.txt and repo-notices/{args.platform}/xlsxio/LICENSE.txt.",
         source_info="Version and source URL come from the host workflow inputs.",
     )
+    append_package(
+        packages,
+        described,
+        package_id=spdx_id("jimtcl"),
+        name="Jim Tcl",
+        download_location=jimtcl_repository_url,
+        license_declared="BSD-2-Clause",
+        version_info=jimtcl_commit,
+        summary="Tcl interpreter of the T47 DSL, linked into the simulators from the dep/jimtcl submodule.",
+        license_comments=f"Notice copied to repo-notices/{args.platform}/jimtcl/LICENSE.txt.",
+        source_info="URL and commit come from .gitmodules and the dep/jimtcl gitlink.",
+    )
 
     if args.platform == "linux":
         runtime_inventory_file, runtime_summary_file, runtime_license_dir = (
@@ -907,6 +962,8 @@ def main() -> int:
         upstream_source_commit=args.upstream_source_commit,
         xlsxio_source_repository_url=args.xlsxio_source_repository_url,
         xlsxio_source_commit=args.xlsxio_source_commit,
+        jimtcl_repository_url=jimtcl_repository_url,
+        jimtcl_commit=jimtcl_commit,
         runtime_inventory_file=runtime_inventory_file,
         runtime_summary_file=runtime_summary_file,
         runtime_license_dir=runtime_license_dir,

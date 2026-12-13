@@ -1,0 +1,120 @@
+# The T47 DSL differential's commands. Each line runs as one --exec, once on
+# upstream's C DSL and once on z47's, each from a reset calculator in a sandbox
+# that holds res/. Both runs must print the same, end the same and leave the same
+# files. The files a line after "names-only " leaves are compared by name only:
+# a full-screen snap paints the status bar's clock.
+
+# nim: numbers as typed, the deferred signs, and the refusals.
+nim 123; x!
+nim -4.5e-5
+nim 4.5e-5; nim 2; +
+nim 1,5
+nim 12a
+nim 1-2
+nim 1e-
+nim 1 2 3
+nim 1234567890123456789012345678901234567890
+nim 1e1234567890123456789012345678901234567890
+
+# Catalog functions as commands, through catfn, item and xeq, and the refusals.
+nim 2; sqrt; disprealx
+nim 0.5; catfn SIN; disprealx
+nim 10; sto 00; nim 3; catfn STO+ 00; rcl 00
+nim 99; sto Y; nim 1; catfn STO+ Y; rcl Y
+catfn NOSUCHFN
+catfn
+nim 7; item 76
+item 76 # a comment ends the arguments
+item 0
+item 99999
+item x
+item
+nim 4; xeq x!
+nim 1; xeq RCL- 00
+xeq NOSUCHLABEL
+xeq
+
+# reg, var and flag.
+reg 00 1.5; reg 00
+reg 00 {1 + ix2}
+reg 00 {1 - ix2}
+reg 01 {FF#16}
+reg 01 {-5#10}
+reg 02 {12:34:56.5}
+reg 03 hello
+reg 04 99999999999999999999999999999999999999
+reg A 42; reg A
+reg K {3 + ix4}; reg K
+reg 100 1
+reg ->X 1
+reg .05
+reg 00 1 2
+reg
+var V1 3.25; var V1
+var V1 {2 + ix1}; var V1
+var NOSUCH
+var
+flag 5 1; flag 5
+flag 5 0; flag 5
+flag 5 2
+flag 5 x
+flag SBdate
+flag SBdate 0; flag SBdate
+flag 999
+flag
+
+# Keys: single characters, names, softkeys, the shifts and the physical keys.
+press 1
+press [list 1 2 ENTER 3 +]
+press F1
+press @f
+press @g
+press {@k 05}
+press {@k 37}
+press {@k 5}
+press ??
+press
+hold F1 0
+hold {@k 12} 0
+hold X 0
+hold F1 x
+hold
+
+# Menus and softkey assignments.
+menu MyMenu
+menu MyAlpha
+menu NOSUCHMENU
+menu
+menu MyMenu; asn 2 1 SIN
+menu MyMenu; asn 2 1
+menu MyMenu; asn 2 7 SIN
+menu MyMenu; asn x 1 SIN
+asn
+
+# Files, written relative to the sandbox.
+nim 5; sto 00; savest st.s47; nim 6; sto 00; loadst st.s47; rcl 00
+nim 5; sto 00; expreg 00 r.d47; nim 0; sto 00; impreg r.d47; rcl 00
+nim 5; sto 00; nim 6; sto 01; expnrg 2 n.d47
+expnrg 0
+expreg
+iofile
+iofile io.txt
+readp res/PROGRAMS/OpAmp.p47
+readp nosuch.p47
+readp
+readp res/PROGRAMS/OpAmp.p47; xportp Rdiv op.rtf
+xportp NOSUCH x.rtf
+xportp
+tsvfn data; nim 3; xeq ⎙x; tsvfn
+nim 2; snapmenu menu
+nim 2; snapx x
+names-only nim 2; snap shot
+
+# The print-out.
+flag ⎙ACT 1; reg K HI; 42pra; prttext
+flag ⎙ACT 1; reg K HI; 42pra; prtsnap paper
+prttext clear; prttext
+prttext x y
+prtsnap a b
+disprealx 1
+reg 00 {1 + ix2}; rcl 00; disprealx
