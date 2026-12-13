@@ -5,7 +5,9 @@
 //! src/c47-dmcp/hal/console.c and src/c47-dmcp5/hal/console.c.
 //!
 //! There is no console on DMCP hardware, so every console entry point discards
-//! its output. Defining them here is not cosmetic: it is what keeps newlib's
+//! its output, except printf and puts on the DMCP5: they go to serial console
+//! channel 1 while SERIO_SEND_PRINTF is on. Defining them here is not cosmetic:
+//! it is what keeps newlib's
 //! buffered stdio out of the link. Left undefined, the linker resolves
 //! printf/puts/fputs/... against libc_nano and pulls in findfp.o, whose __sf
 //! array of FILE structs is 316 bytes of SRAM2 -- and on the DM42 (OLD_HW)
@@ -26,6 +28,15 @@
 //! so parking the CPU is correct for both and costs a handful of bytes.
 
 const std = @import("std");
+const build_options = @import("firmware_io_build_options");
+
+/// SERIAL_CONSOLE_AVAILABLE: the DMCP5 firmware's serial console.
+const serial_console: bool = build_options.serial_console;
+
+/// The serial console owner's printf sink. On the DMCP's ARM ABI a va_list is a
+/// struct of one pointer, passed by value in the register a pointer takes, so the
+/// owner takes that pointer.
+extern fn serialConsolePrintf(format: [*c]const u8, arguments: ?*anyopaque) void;
 
 /// Opaque stand-in for newlib's FILE. The stubs never dereference it; it exists
 /// so the exported signatures match the ones the C library and callers expect.
@@ -36,7 +47,11 @@ const FILE = anyopaque;
 const reent = anyopaque;
 
 pub export fn printf(format: [*c]const u8, ...) callconv(.c) c_int {
-    _ = format;
+    if (comptime serial_console) {
+        var arguments = @cVaStart();
+        serialConsolePrintf(format, arguments.__ap);
+        @cVaEnd(&arguments);
+    }
     return 0;
 }
 
@@ -48,7 +63,9 @@ pub export fn iprintf(format: [*c]const u8, ...) callconv(.c) c_int {
 }
 
 pub export fn puts(s: [*c]const u8) callconv(.c) c_int {
-    _ = s;
+    if (comptime serial_console) {
+        _ = printf("%s", s);
+    }
     return 0;
 }
 

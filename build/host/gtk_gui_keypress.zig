@@ -319,7 +319,6 @@ extern var shiftG: bool;
 extern var lastshiftF: bool;
 extern var lastshiftG: bool;
 extern var alphaCase: u8;
-extern var itemToBeAssigned: i16;
 extern var swapCtrlCode: bool;
 extern var tam: tamState_t;
 extern var kbd_usr: [37]calcKey_t;
@@ -499,8 +498,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                 (calcMode == CM_NORMAL or (calcMode == CM_NIM and nimNumberPart != NP_INT_BASE) or calcMode == CM_PEM or calcMode == CM_TIMER or
                     // matrix editor: the STO and RCL shortcuts are allowed
                     (calcMode == CM_MIM and (eventKeyStripCapslock(event) == GDK_KEY_m or eventKeyStripCapslock(event) == GDK_KEY_r)) or
-                    // ASN TO is not included: assigning needs a KEY or a SOFTKEY under the mouse
-                    (calcMode == CM_ASSIGN and itemToBeAssigned == 0)) and
+                    calcMode == CM_ASSIGN) and
                 !getSystemFlag(FLAG_ALPHA))
             {
                 event_key_command = eventKeyStripCapslock(event);
@@ -613,7 +611,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                 if (shortCutCommand(w, ekc, GDK_KEY_e, false, false, tam.mode != 0, "", "15", 0b01101, -1, ITM_EXPONENT)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_a, shortcutProfile == USER_R47, true, tam.mode != 0, "", "-01", 0b01101, -1, ITM_SIGMAPLUS)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_x, shortcutProfile == USER_R47, false, false, "", "17", 0b01101, -1, ITM_XEQ)) break :body;
-                if (shortCutCommand(w, ekc, GDK_KEY_apostrophe, shortcutProfile == USER_R47, true, false, "f", "17", 0b01101, -1, ITM_AIM)) break :body;
+                if (shortCutCommand(w, ekc, GDK_KEY_apostrophe, shortcutProfile == USER_R47, true, false, "f", "17", 0b11101, -1, ITM_AIM)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_G, shortcutProfile == USER_R47, true, false, "g", "17", 0b01101, -1, ITM_GTO)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_M, shortcutProfile == USER_R47, false, false, "", "-01", 0b0000011000000001101, -1, -MNU_PREF)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_s, shortcutProfile == USER_R47, true, tam.mode != 0, "", "-01", 0b01101, -1, ITM_sin)) break :body;

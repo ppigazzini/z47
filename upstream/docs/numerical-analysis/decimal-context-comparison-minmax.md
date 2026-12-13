@@ -149,12 +149,13 @@ imaginary component and matrices remain invalid extrema operands.
 ## `CONVG?`
 
 The tolerance is `10^-d`, where `d` is the selected significant-digit count,
-capped at 32. Real subtraction, division, and complex magnitude use p39. For
+capped at 32. Subtraction, complex division, and complex magnitude use p39. For
 p34 inputs this gives at least seven decimal working places beyond the smallest
 `1e-32` tolerance. A subtraction near cancellation is favoured by the decimal
 format; when exponents differ enough to require rounding, the relative error is
-at most one p39 unit before the division. The stable complex division and
-magnitude helpers use the same or wider established context. P34 offers no
+at most one p39 unit. The real tests then move the exponent of the difference by
+`d` and compare it with `|x|` or 1, which adds no rounding. The stable complex
+division and magnitude helpers use the same or wider established context. P34 offers no
 performance benefit for this chained calculation and would remove the working
 margin, while p51 adds no useful discrimination to a predicate whose user
 tolerance stops at 32 digits.

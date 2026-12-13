@@ -1,7 +1,9 @@
 ;*************************************************************
 ;** Coverage: matrix sizes that overflow the block count    **
 ;** reallocateRegister takes. M.NEW and M.DIMgr must refuse **
-;** them rather than allocate the low bits.                 **
+;** them rather than allocate the low bits. A dimension     **
+;** past 4095, the most the 12-bit matrixRows and           **
+;** matrixColumns take, is refused as well.                 **
 ;*************************************************************
 In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
 
@@ -20,6 +22,32 @@ Out: EC=39 R00=ReMa:"M2,2[1,2,3,4]"
 Func: fnSetMatrixDimensionsGr
 In:  FARG=0 R00=CxMa:"M2,2[1i1,2i2,3i3,4i4]" RY=Real:"91" RX=Real:"91"
 Out: EC=39 R00=CxMa:"M2,2[1i1,2i2,3i3,4i4]"
+
+; a dimension of 4096 is refused with X and Y untouched: matrixRows and matrixColumns are 12-bit fields
+Func: fnNewMatrix
+In:  RY=Real:"4096" RX=Real:"1"
+Out: EC=1 RX=Real:"1" RY=Real:"4096"
+
+Func: fnNewMatrix
+In:  RY=Real:"1" RX=Real:"4096"
+Out: EC=1 RX=Real:"4096" RY=Real:"1"
+
+Func: fnSetMatrixDimensions
+In:  FARG=0 R00=ReMa:"M2,2[1,2,3,4]" RY=Real:"4096" RX=Real:"1"
+Out: EC=1 R00=ReMa:"M2,2[1,2,3,4]"
+
+Func: fnSetMatrixDimensionsGr
+In:  FARG=0 R00=ReMa:"M2,2[1,2,3,4]" RY=Real:"1" RX=Real:"4096"
+Out: EC=1 R00=ReMa:"M2,2[1,2,3,4]"
+
+Func: fnMatrixIdentity
+In:  RY=Real:"4096" RX=Real:"1"
+Out: EC=1 RX=Real:"1" RY=Real:"4096"
+
+; 4095 is accepted as a dimension: 4095x4095 is refused on the block count alone
+Func: fnNewMatrix
+In:  RY=Real:"4095" RX=Real:"4095"
+Out: EC=39 RX=Real:"4095" RY=Real:"4095"
 
 ; --- a fixture, not an assertion: hand R00 back empty so the file leaves the
 ; pool as it found it ---

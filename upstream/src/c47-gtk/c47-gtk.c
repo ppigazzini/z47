@@ -622,6 +622,9 @@
     }
     refreshScreen(190);
 
+    #if defined(SERIAL_CONSOLE_AVAILABLE)
+      gdk_threads_add_timeout(SERCON_TIMER_MS, serconTimer, NULL);      // serconTimer() polls the serial console port while S.CON is set
+    #endif // SERIAL_CONSOLE_AVAILABLE
     keyFromGui(true);
     guiStartCalcThread(calcThreadMain, NULL);
     gtk_main();

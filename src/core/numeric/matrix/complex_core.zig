@@ -48,12 +48,9 @@ pub export fn luCpxMat(tmp_mat: [*]cplx_t, size: u16, p: ?[*]u16, tolerance_expo
     var max: real_t = undefined;
     var t: real_t = undefined;
     var u: real_t = undefined;
-    var tolerance: real_t = undefined;
     var prod: cplx_t = undefined;
     var previous: cplx_t = undefined;
 
-    runtime.realSetOne(&tolerance);
-    tolerance.exponent = if (tolerance_exponent != 0) tolerance_exponent else 2 - real_context.digits;
     var k: usize = 0;
     while (k < n) : (k += 1) {
         // Find the pivot row.
@@ -107,7 +104,7 @@ pub export fn luCpxMat(tmp_mat: [*]cplx_t, size: u16, p: ?[*]u16, tolerance_expo
                 runtime.complexMagnitude(&tmp_mat[i * n + j], &t, real_context);
                 runtime.complexMagnitude(&previous, &u, real_context);
                 runtime.realDivide(&t, &u, &t, real_context); // condition number
-                if (math_comparison_reals.realCompareAbsLessThan(&t, &tolerance)) {
+                if (math_comparison_reals.errorBelowTolerance(&t, abi.constants.const_1(), if (tolerance_exponent != 0) tolerance_exponent else 2 - real_context.digits)) {
                     runtime.realSetZero(&tmp_mat[i * n + j].Real); // prevent ill-conditionedness
                     runtime.realSetZero(&tmp_mat[i * n + j].Imag);
                 }

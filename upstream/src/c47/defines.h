@@ -85,6 +85,7 @@
 #define OPTION_IR_PRINTING             //                   // Enable printing everywhere
 #define OPTION_STRUCTURED_PGM          //                   // STRUCT: IF/ELSE/ENDIF, DO/WHILE/ENDDO, FOR/NEXT, REPEAT/UNTIL; 63 nesting levels, 18 FOR loops, 255 numbers
 #define OPTION_EEX_PREFIX              //                   // EEX SI prefix menu on the EEX key in NIM, and the centi deci deca hecto items
+#define OPTION_SERCON                  //                   // USB menu: S.CON system flag, S.MOD, S.MOD#, S.SEND, S.RCV, S.SENDb, S.SENDp, S.RCVp, →LCD, →KEY, →PRT, →IR: the serial console, and the requests V, X and M from the PC on channel 3
 
 #undef  OPTION_VECTOR_EDIT  //NOT AN OPTION. TEST, TO REMOVE, TO PHASE OUT. Enable vector editing in matrix editor: to be removed altogether?
 
@@ -318,6 +319,7 @@
     #define OPTION_MOREGRAPHICS          // ✓  7080 bytes // Without More graphics (full plot from memory)
     #define OPTION_HP35                  // ✓    88 bytes // Without config file activations only. Not complete removal
     #define OPTION_DEVPROFILES           // ✓   360 bytes // Without any dev profile shortcuts, and no JM, RJ & HP35
+    #define OPTION_SERCON                // ✓   600 bytes // USB menu, S.CON, S.MOD, S.MOD#, S.SEND, S.RCV, S.SENDb, S.SENDp, S.RCVp, →LCD, →KEY, →PRT, →IR: DMCP5 serial console. Package 4 has no console, so the five send and receive functions show an I/O error
             #undef  OPTION_SAMPLEPGMS    // ✓   200 bytes // All hardware without Load programming sample programs testPgms
     #define OPTION_STOPWATCH             // ✓  1432 bytes // Without STOPW
     #define OPTION_EDIT_X                // ✓  1560 bytes // Without number editing in X-register. Not complete EDIT removal.
@@ -1156,8 +1158,10 @@
 #define FLAG_M_ALL                            0x8072 //50
 #define FLAG_PL_2L                            0x8073 //51
 #define FLAG_TOPFX                            0x8074 //52
+#define FLAG_GRFRHS                           0x8075 //53
+#define FLAG_SERCON                           0x8076 //54
 
-#define NUMBER_OF_SYSTEM_FLAGS                 64+52 // We can have a maximum of 128 system flags
+#define NUMBER_OF_SYSTEM_FLAGS                 64+54 // We can have a maximum of 128 system flags
 
                                                      // only used as bit count for setting change detection
 #define SETTING_AMODE                         0x0080 // current angle mode
@@ -2089,6 +2093,8 @@ static inline uint8_t regCtoKS(const int16_t regC) {
 #define TI_FIN_ROUNDING_MODE                     155  // X prefixed
 #define TI_FIN_ROUNDING_MODE_ONLY                156  // X line blanked
 #define TI_FINISH                                157
+#define TI_USB_MODE                              158  // X prefixed
+#define TI_USB_MODE_ONLY                         159  // X line blanked
 
 #define SET_TI_TRUE_FALSE(condition)               do { temporaryInformation = TI_FALSE + (condition); } while(0) // TI_TRUE must be TI_FALSE + 1
 

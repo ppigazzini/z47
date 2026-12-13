@@ -4,7 +4,6 @@ const build_options = @import("math_command_wrappers_build_options");
 const ln_complex_owned = @import("../ln_complex.zig");
 const real_predicates_owned = @import("../compare/real_predicates.zig");
 const runtime = @import("../command_wrappers/runtime.zig");
-const math_command_wrappers = @import("../command_wrappers.zig");
 
 const real_t = runtime.real_t;
 const cplx_t = runtime.cplx_t;
@@ -180,14 +179,11 @@ pub fn lnRealValue(
     runtime.realMultiply(&v, &v, &m, real_context);
     runtime.int32ToReal(3, &i);
 
-    runtime.int32ToReal(1 - real_context.digits, &t);
-    math_command_wrappers.realPower10(&t, &z, real_context);
-
     while (true) {
         runtime.realMultiply(&m, &n, &n, real_context);
         runtime.realDivide(&n, &i, &e, real_context);
         runtime.realAdd(&v, &e, &w, real_context);
-        if (runtime.WP34S_RelativeError(&w, &v, &z, real_context)) {
+        if (runtime.WP34S_RelativeError(&w, &v, 1 - real_context.digits, real_context)) {
             break;
         }
         copyReal(&v, &w);

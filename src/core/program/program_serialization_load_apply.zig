@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const runtime = @import("program_serialization_runtime.zig");
 const space_owned = @import("program_serialization_space.zig");
+const screen_owned = @import("program_serialization_screen.zig");
 
-pub fn applyLoadedProgram(program_size_in_bytes: u32) void {
+// Copies the program bytes after the last program, from the open file or from
+// runtime.programBytes, and makes the loaded program the current one.
+pub fn insertProgram(program_size_in_bytes: u32) void {
     @setRuntimeSafety(true); // untrusted file input -- see calc_state.zig's panic decl
-    var value_buffer: [256]u8 = undefined;
+    var remaining: u32 = program_size_in_bytes;
 
     if (space_owned.addEndNeeded()) {
         space_owned.addSpaceAfterPrograms(2);
@@ -22,11 +25,10 @@ pub fn applyLoadedProgram(program_size_in_bytes: u32) void {
     }
 
     space_owned.addSpaceAfterPrograms(@intCast(program_size_in_bytes));
-    const start_of_program = space_owned.offsetPointer(runtime.firstFreeProgramByte, -@as(isize, @intCast(program_size_in_bytes)));
+    const start_of_program: [*]u8 = space_owned.offsetPointer(runtime.firstFreeProgramByte, -@as(isize, @intCast(program_size_in_bytes)));
     var index: u32 = 0;
     while (index < program_size_in_bytes) : (index += 1) {
-        runtime.readLine(value_buffer[0..]);
-        start_of_program[index] = runtime.parseU8Line(value_buffer[0..]);
+        _ = screen_owned.readFileProgramByte(&remaining, &start_of_program[index]); // One byte
     }
 
     runtime.firstFreeProgramByte[0] = 0xff;

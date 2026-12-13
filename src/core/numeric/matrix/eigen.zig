@@ -1060,7 +1060,6 @@ fn calculateSymmetricEigenvalues(matrix: [*]cplx_t, size: u16, realContext: *rea
         var offDiagonalMax: real_t = undefined;
         var diagonalMax: real_t = undefined;
         var magnitude: real_t = undefined;
-        var tolerance: real_t = undefined;
         realSetZero(&offDiagonalMax);
         realSetZero(&diagonalMax);
         row = 0;
@@ -1077,12 +1076,8 @@ fn calculateSymmetricEigenvalues(matrix: [*]cplx_t, size: u16, realContext: *rea
                 }
             }
         }
-        realCopy(&diagonalMax, &tolerance);
-        if (realIsZero(&tolerance)) { // a zero diagonal gives no scale, so the test falls back to one
-            realSetOne(&tolerance);
-        }
-        tolerance.exponent -= 60;
-        if (realCompareLessThan(&offDiagonalMax, &tolerance)) {
+        const diagonalScale: *const real_t = if (realIsZero(&diagonalMax)) const_1() else &diagonalMax; // a zero diagonal gives no scale, so the test falls back to one
+        if (math_comparison_reals.errorBelowTolerance(&offDiagonalMax, diagonalScale, -60)) {
             // rounding noise of the rotations, below the smallest input element
             row = 0;
             while (row < sz) : (row += 1) {
@@ -3289,11 +3284,9 @@ fn verifySqrtMatrix(inputReal: ?*const real34Matrix_t, resultReal: ?*const real3
             runtime.euclideanNormComplexMatrix(&inputCopy, 2, &inputNorm34);
             var residualNorm: real_t = undefined;
             var inputNorm: real_t = undefined;
-            var tolerance: real_t = undefined;
             runtime.real34ToReal(&residualNorm34, &residualNorm);
             runtime.real34ToReal(&inputNorm34, &inputNorm);
-            realMultiply(&inputNorm, const_1e_30(), &tolerance, &runtime.ctxtReal39);
-            verified = math_comparison_reals.realCompareLessEqual(&residualNorm, &tolerance);
+            verified = math_comparison_reals.errorAtOrBelowTolerance(&residualNorm, &inputNorm, -30);
             runtime.complexMatrixFree(&residual);
         }
     }

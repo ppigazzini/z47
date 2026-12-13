@@ -39,13 +39,18 @@ extern const indexOfItems: [LAST_ITEM + 1]item_t;
 extern fn paramTailBytes(paramMode: u16, op: u16, opParam: u8) i16;
 extern fn literalTailBytes(literalType: u8) i16;
 
-fn readFileProgramByte(remaining: *u32, value: *u8) bool {
+pub fn readFileProgramByte(remaining: *u32, value: *u8) bool {
     var buffer: [256]u8 = undefined; // one program byte per line
     if (remaining.* == 0) {
         return false;
     }
-    runtime.readLine(buffer[0..]);
-    value.* = runtime.parseU8Line(buffer[0..]);
+    if (runtime.programBytes) |bytes| {
+        value.* = bytes[0];
+        runtime.programBytes = bytes + 1;
+    } else {
+        runtime.readLine(buffer[0..]);
+        value.* = runtime.parseU8Line(buffer[0..]);
+    }
     remaining.* -= 1;
     return true;
 }

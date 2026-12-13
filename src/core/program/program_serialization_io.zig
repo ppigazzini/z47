@@ -346,6 +346,12 @@ pub fn displayCorruptedDataError() void {
     displayCalcErrorMessage(ERROR_INVALID_CORRUPTED_DATA, ERR_REGISTER_LINE);
 }
 
+pub fn moreInfo(where: [*:0]const u8, what: [*:0]const u8) void {
+    if (comptime extra_info) {
+        moreInfoOnError(where, what, null, null);
+    }
+}
+
 // The refusal the three file writers make while the program editor is open:
 // selecting a program reaches fnGoto, which inserts a GTO step there instead of
 // moving.

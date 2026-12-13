@@ -1846,16 +1846,21 @@ pub export fn fnFrom_ymd(unusedButMandatoryParameter: u16) callconv(.c) void {
 
 pub export fn fnFrom_ms(unusedButMandatoryParameter: u16) callconv(.c) void {
     _ = unusedButMandatoryParameter;
-    fnFrom_msRegisterImpl(REGISTER_X);
+    fnFrom_msRegisterImpl(REGISTER_X, 0);
 }
 
-// Register-parametrized form of fnFrom_ms; used by the data-file serializer to
-// convert a dtTime register to its HHMMSS-coded real (master fnFrom_msRegister).
-pub export fn fnFrom_msRegister(regist: i16) callconv(.c) void {
-    fnFrom_msRegisterImpl(regist);
+// Register-parametrized form of fnFrom_ms: a time or DMS value to its
+// sexagesimal-coded real ddd.mmsssssss. ignoreTDisp false renders the short
+// time whatever TDISP is, rounding half up, so 10:04:59.99999 becomes 10:05:00
+// (HMS->HR and HR->HMS); true keeps full precision with no rounding, for the
+// exact data-file export.
+pub export fn fnFrom_msRegister(regist: i16, ignoreTDisp: bool_t) callconv(.c) void {
+    fnFrom_msRegisterImpl(regist, ignoreTDisp);
 }
 
-fn fnFrom_msRegisterImpl(regist: i16) void {
+extern var timeDisplayFormatDigits: u8;
+
+fn fnFrom_msRegisterImpl(regist: i16, ignoreTDisp: bool_t) void {
     var tmpString100: [100]u8 = undefined;
     var tmpString100_OUT: [100]u8 = undefined;
     tmpString100[0] = 0;
@@ -1874,7 +1879,14 @@ fn fnFrom_msRegisterImpl(regist: i16) void {
 
     if (temporaryInformation != TI_NO_INFO) {
         if (temporaryInformation == TI_FROM_MS_TIME) {
-            frontier_display.timeToDisplayString(regist, &tmpString100, 1);
+            const savedTimeDisplayFormatDigits = timeDisplayFormatDigits;
+            if (ignoreTDisp == 0) {
+                // Short time rounds half up at 15 significant figures: the 34-digit
+                // HMS->HR of 10:05 is 10:04:59.99999..., which rounds to 10:05:00.
+                timeDisplayFormatDigits = 0;
+            }
+            frontier_display.timeToDisplayString(regist, &tmpString100, ignoreTDisp);
+            timeDisplayFormatDigits = savedTimeDisplayFormatDigits;
         }
         if (temporaryInformation == TI_FROM_MS_DEG) {
             // !LIMITEXP=0, FRONTSPACE=1, NOIRFRAC=0

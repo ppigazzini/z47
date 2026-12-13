@@ -16,6 +16,7 @@
 
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+const matrixDimensionsValid = @import("lifecycle.zig").matrixDimensionsValid;
 
 const calcRegister_t = runtime.calcRegister_t;
 const real34_t = runtime.real34_t;
@@ -111,7 +112,7 @@ pub export fn initMatrixRegister(regist: calcRegister_t, rows: u16, cols: u16, c
     // it only printfs to the developer console and has no calc-state effect.)
     const blocks: u16 = if (complex) runtime.COMPLEX34_SIZE_IN_BLOCKS else runtime.REAL34_SIZE_IN_BLOCKS;
     const neededSize: u64 = @as(u64, rows) * cols * blocks;
-    if (exceedsRegisterBlocks(neededSize)) {
+    if (!matrixDimensionsValid(rows, cols) or exceedsRegisterBlocks(neededSize)) {
         return false;
     }
     _ = runtime.reallocateRegister(
@@ -149,7 +150,7 @@ pub export fn initMatrixRegister(regist: calcRegister_t, rows: u16, cols: u16, c
 }
 
 pub export fn redimMatrixRegister(regist: calcRegister_t, rows: u16, cols: u16, dimMode: u16) callconv(.c) bool {
-    if (regist == runtime.INVALID_VARIABLE) {
+    if (regist == runtime.INVALID_VARIABLE or !matrixDimensionsValid(rows, cols)) {
         return false;
     } else if (runtime.getRegisterDataType(regist) == runtime.dtReal34Matrix) {
         const header0 = runtime.registerMatrixHeader(regist);

@@ -205,7 +205,6 @@ extern fn decNumberFMA(res: *real_t, f1: *const real_t, f2: *const real_t, term:
 extern fn decNumberExp(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 const decNumberFromInt32 = runtime.decNumberFromInt32;
 extern fn decNumberFromUInt32(res: *real_t, source: u32) *real_t;
-extern fn decNumberFromString(res: *real_t, source: [*:0]const u8, ctxt: *realContext_t) *real_t;
 extern fn realToIntegralValue(source: *const real_t, destination: *real_t, mode: c_int, ctxt: *realContext_t) void;
 
 fn realCopy(source: *const real_t, destination: *real_t) void {
@@ -247,9 +246,6 @@ fn int32ToReal(source: i32, destination: *real_t) void {
 }
 fn uInt32ToReal(source: u32, destination: *real_t) void {
     _ = decNumberFromUInt32(destination, source);
-}
-fn stringToReal(source: [*:0]const u8, destination: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberFromString(destination, source, ctxt);
 }
 
 extern fn realSetOne(value: *real_t) void;
@@ -801,7 +797,8 @@ fn calculateCPER(pv: *const real_t, fv: *const real_t, iPercentPerYear: *const r
         return tvmRangeError(9);
     }
 
-    stringToReal("1e-36", &tolerance, ctxtTvm());
+    realSetOne(&tolerance);
+    tolerance.exponent = -36;
 
     realCopy(paymentPerYear, compoundPerYear);
 

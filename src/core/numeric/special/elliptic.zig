@@ -764,8 +764,8 @@ fn _ellipticFE_lambda_mu(amplitude: *const cplx_t, m: *const real_t, lambda: *cp
 // ===========================================================================
 // Carlson symmetric integrals
 // ===========================================================================
-fn carlsonTolerance(realContext: *const realContext_t) *const real_t {
-    return if (realContext.digits <= 39) consts.const_1e_37() else consts.const_1e_49();
+fn carlsonTolerance(realContext: *const realContext_t) i32 {
+    return if (realContext.digits <= 39) -37 else -49;
 }
 
 /// Carlson RF via duplication, DLMF 19.26.17: RF(x,y,z) = 1/sqrt(A) at convergence.

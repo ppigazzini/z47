@@ -28,6 +28,8 @@ const ERROR_CANNOT_READ_FILE: u8 = 35;
 const ERROR_INVALID_CORRUPTED_DATA: u8 = 18;
 const ERROR_RAM_FULL: u8 = 11;
 const ERROR_INVALID_INTEGER_INPUT: u8 = 9;
+const ERROR_OUT_OF_RANGE: u8 = 8;
+extern fn serialConsoleApply() void;
 const TI_NO_INFO: u8 = 0;
 const ERR_REGISTER_LINE: i16 = 102; // REGISTER_Z
 const REGISTER_X_LINE: i16 = 100;
@@ -130,6 +132,8 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
     } else if (calc_state.shortIntegerRefused) {
         displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
+    } else if (calc_state.matrixRefused) {
+        displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
     }
 
     // The PROGRAMS section is applied in place, so a file claiming a label name longer than MAX_LABEL_NAME_LENGTH leaves nothing to roll back to.
@@ -148,6 +152,9 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
         runtime.temporaryInformation = TI_NO_INFO; // the error is displayed instead of the confirmation
     }
     runtime.cachedDynamicMenu = 0;
+    if (load_mode == runtime.LM_ALL or load_mode == runtime.LM_SYSTEM_STATE) {
+        serialConsoleApply(); // S.CON and S.MOD of the loaded state
+    }
 }
 
 // Load a register data file (DATA_FILE format) written by doSaveDataFile.
@@ -219,6 +226,8 @@ pub fn doLoadDataFile(load_mode: u16, s: u16, n: u16, d: u16) void {
     ioFileClose();
     if (calc_state.shortIntegerRefused) {
         displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);
+    } else if (calc_state.matrixRefused) {
+        displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
     }
     temporaryInformation = if (runtime.lastErrorCode == runtime.ERROR_NONE) @as(u8, TI_DATA_LOADED) else TI_NO_INFO;
 

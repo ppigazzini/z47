@@ -581,7 +581,6 @@ fn studentTSmallNuInverse(probability: *const real_t, nu: *const real_t, res: *r
     var high: real_t = undefined;
     var midpoint: real_t = undefined;
     var value: real_t = undefined;
-    var tolerance: real_t = undefined;
     var one_minus_q: real_t = undefined;
     var root_nu: real_t = undefined;
     var denominator: real_t = undefined;
@@ -610,7 +609,6 @@ fn studentTSmallNuInverse(probability: *const real_t, nu: *const real_t, res: *r
         return;
     }
     dr.realMultiply(&r, &series, &boundary, &dr.ctxtReal51);
-    dr.WP34S_SetPowerOfTen(-40, &tolerance);
 
     if (dr.realCompareLessEqual(&target, &boundary)) {
         dr.setZero(&low);
@@ -630,7 +628,7 @@ fn studentTSmallNuInverse(probability: *const real_t, nu: *const real_t, res: *r
             } else {
                 dr.realCopy(&midpoint, &high);
             }
-            if (dr.WP34S_RelativeError(&high, &low, &tolerance, &dr.ctxtReal51)) {
+            if (dr.WP34S_RelativeError(&high, &low, -40, &dr.ctxtReal51)) {
                 break;
             }
         }
@@ -707,7 +705,7 @@ fn studentTSmallNuInverse(probability: *const real_t, nu: *const real_t, res: *r
         } else {
             dr.realCopy(&estimate, &high_s);
         }
-        if (dr.WP34S_RelativeError(&high_s, &low_s, &tolerance, &dr.ctxtReal51)) {
+        if (dr.WP34S_RelativeError(&high_s, &low_s, -40, &dr.ctxtReal51)) {
             dr.realAdd(&low_s, &high_s, &estimate, &dr.ctxtReal51);
             dr.realMultiply(&estimate, dr.const1on2(), &estimate, &dr.ctxtReal51);
             break;
@@ -747,7 +745,6 @@ pub fn wp34sQfT(x: *const real_t, nu: *const real_t, res: *real_t, real_context:
     var correction: real_t = undefined;
     var denominator: real_t = undefined;
     var midpoint: real_t = undefined;
-    var tolerance: real_t = undefined;
     var maximum: real_t = undefined;
     var delta: real_t = undefined;
     var neg = false;
@@ -854,7 +851,6 @@ pub fn wp34sQfT(x: *const real_t, nu: *const real_t, res: *real_t, real_context:
         }
 
         dr.realCopy(&estimate, &value);
-        dr.WP34S_SetPowerOfTen(-37, &tolerance);
         var iterations: i32 = 0;
         while (iterations < 160) : (iterations += 1) {
             studentTInverseResidual(&value, nu, &log_beta, &probability, &delta, &residual, work_context);
@@ -871,7 +867,7 @@ pub fn wp34sQfT(x: *const real_t, nu: *const real_t, res: *real_t, real_context:
             } else {
                 dr.realCopy(&value, &high);
             }
-            if (dr.WP34S_RelativeError(&high, &low, &tolerance, work_context)) {
+            if (dr.WP34S_RelativeError(&high, &low, -37, work_context)) {
                 dr.realAdd(&low, &high, &midpoint, work_context);
                 dr.realMultiply(&midpoint, dr.const1on2(), res, work_context);
                 break :search;

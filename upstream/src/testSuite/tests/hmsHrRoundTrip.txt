@@ -1,0 +1,122 @@
+;*************************************************************
+;*************************************************************
+;**                                                         **
+;**                HMS <-> HR round trip                    **
+;**                                                         **
+;*************************************************************
+;*************************************************************
+; Regression: HMS->HR followed by HR->HMS must give back the original h.ms value.
+; When minutes % 3 == 2 the decimal hours have a repeating ...333 tail that is rounded down to 34 digits,
+; so the time is a hair under a whole minute (e.g. 10:04:59.99999...). HR->HMS must round that to 10:05:00,
+; not truncate it to 10.045999... (shown as 10.046). Each pair below is one direction per case, the
+; second case feeding in the exact 34 digit result of the first.
+; This file is hand written, unlike conversions.txt which is generated.
+
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0
+
+;============================ minutes % 3 == 2 ============================
+
+; 10.02 (10h 02m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.02"
+Out: EC=0 RX=Real:"10.03333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.03333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.02"
+
+; 10.05 (10h 05m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.05"
+Out: EC=0 RX=Real:"10.08333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.08333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.05"
+
+; 10.08 (10h 08m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.08"
+Out: EC=0 RX=Real:"10.13333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.13333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.08"
+
+; 10.11 (10h 11m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.11"
+Out: EC=0 RX=Real:"10.18333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.18333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.11"
+
+; 10.59 (10h 59m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.59"
+Out: EC=0 RX=Real:"10.98333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.98333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.59"
+
+;============================ controls ============================
+
+; minutes % 3 == 1: the repeating tail rounds up, always round tripped fine
+; 10.01 (10h 01m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.01"
+Out: EC=0 RX=Real:"10.01666666666666666666666666666667"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.01666666666666666666666666666667"
+Out: EC=0 RX=Real:"10.01"
+
+; minutes % 3 == 0: terminating decimal, exact
+; 10.03 (10h 03m)
+Item: ITM_HMStoHR
+In:  RX=Real:"10.03"
+Out: EC=0 RX=Real:"10.05"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.05"
+Out: EC=0 RX=Real:"10.03"
+
+;============================ minutes % 3 == 2 at TDISP 6 ============================
+; The round trip must not vary with the time display setting. At TDISP 6 the HR->HMS
+; render truncated the ...99999 tail and lost the minute; the fixed conversion rounds
+; at a fixed precision regardless of TDISP, so each case returns the entered h.ms.
+; fnDisplayFormatTime sets TDISP from FARG and leaves X alone; the last case restores TDISP 0.
+
+Func: fnDisplayFormatTime
+In:  FARG=6 RX=Real:"0"
+Out: EC=0 RX=Real:"0"
+
+Item: ITM_HMStoHR
+In:  RX=Real:"10.05"
+Out: EC=0 RX=Real:"10.08333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.08333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.05"
+
+Item: ITM_HMStoHR
+In:  RX=Real:"10.02"
+Out: EC=0 RX=Real:"10.03333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.03333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.02"
+
+Item: ITM_HMStoHR
+In:  RX=Real:"10.59"
+Out: EC=0 RX=Real:"10.98333333333333333333333333333333"
+
+Item: ITM_HRtoHMS
+In:  RX=Real:"10.98333333333333333333333333333333"
+Out: EC=0 RX=Real:"10.59"
+
+Func: fnDisplayFormatTime
+In:  FARG=0 RX=Real:"0"
+Out: EC=0 RX=Real:"0"

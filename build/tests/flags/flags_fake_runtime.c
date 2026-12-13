@@ -72,6 +72,7 @@ static uint8_t lastClearStatusBarInfo = 0;
 static uint16_t lastChangeBaseArg = 0;
 static uint32_t timeFormatCalls = 0;
 static uint8_t lastTimeFormatAction = 0;
+static uint32_t serialConsoleApplyCalls = 0;
 
 void fnRefreshState(void) {
   refreshStateCalls++;
@@ -98,6 +99,12 @@ void fnChangeBaseJM(uint16_t base) {
 void timeSetSystemTimeFormat(flagAction_t action) {
   timeFormatCalls++;
   lastTimeFormatAction = (uint8_t)action;
+}
+
+// S.CON hands the flag to the serial console port; neither side has a port, so
+// only the call is recorded.
+void serialConsoleApply(void) {
+  serialConsoleApplyCalls++;
 }
 
 void showAlphaModeonGui(void) {
@@ -192,6 +199,7 @@ void flagsParitySeed(uint64_t system_flags0,
   lastChangeBaseArg = 0;
   timeFormatCalls = 0;
   lastTimeFormatAction = 0;
+  serialConsoleApplyCalls = 0;
 }
 
 void flagsParitySeedCommandState(const uint16_t global_flags[8],
@@ -260,6 +268,7 @@ static void capture(flags_parity_snapshot_t *snapshot,
   snapshot->last_clear_status_bar_info = lastClearStatusBarInfo;
   snapshot->last_change_base_arg = lastChangeBaseArg;
   snapshot->time_format_calls = timeFormatCalls;
+  snapshot->serial_console_apply_calls = serialConsoleApplyCalls;
   snapshot->last_time_format_action = lastTimeFormatAction;
 }
 

@@ -308,8 +308,7 @@ extern fn realSetNaN(value: *real_t) void;
 extern fn realCompareEqual(number1: *const real_t, number2: *const real_t) bool;
 extern fn realCompareAbsLessThan(number1: *const real_t, number2: *const real_t) bool;
 extern fn realGetExponentComp(val: *const real_t) i32;
-extern fn convergenceTolerence(tol: *real_t) void;
-extern fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tol: *const real_t, ctxt: *realContext_t) bool;
+extern fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tolExponent: i32, ctxt: *realContext_t) bool;
 
 // ---------------------------------------------------------------------------
 // real34_t macro reproductions
@@ -833,7 +832,6 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
     const secantSlopeB_p = runtime.mallocReal();
     const deltaB_p = runtime.mallocReal();
     const smb_p = runtime.mallocReal();
-    const tol_p = runtime.mallocReal();
     const fbp1_p = runtime.mallocReal();
     const tmp_p = runtime.mallocReal();
     const tolAlmostZero_p = runtime.mallocReal();
@@ -871,7 +869,6 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
         runtime.freeReal(secantSlopeB_p);
         runtime.freeReal(deltaB_p);
         runtime.freeReal(smb_p);
-        runtime.freeReal(tol_p);
         runtime.freeReal(fbp1_p);
         runtime.freeReal(tmp_p);
         runtime.freeReal(tolAlmostZero_p);
@@ -883,7 +880,7 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
         runtime.freeReal(resZr_p);
     }
     const newtonWorkMissing = option_tvm_newton and (newton_x_p == null or prev_fx_p == null or prev_x_p == null or brent_best_x_p == null or brent_best_fx_p == null or relativeWidth_p == null or fullBracket_p == null or newton_trial_p == null or newton_fx_p == null or newton_deriv_p == null or newton_step_p == null or tol_converged_p == null);
-    if (newtonWorkMissing or aa_p == null or bb_p == null or bb1_p == null or bb2_p == null or faa_p == null or fbb_p == null or fbb1_p == null or mm_p == null or ss_p == null or secantSlopeA_p == null or secantSlopeB_p == null or deltaB_p == null or smb_p == null or tol_p == null or fbp1_p == null or tmp_p == null or tolAlmostZero_p == null or minBracketSpacing_p == null or antiLevel_p == null or bracketWidth_p == null or tol1_p == null or resXr_p == null or resZr_p == null) {
+    if (newtonWorkMissing or aa_p == null or bb_p == null or bb1_p == null or bb2_p == null or faa_p == null or fbb_p == null or fbb1_p == null or mm_p == null or ss_p == null or secantSlopeA_p == null or secantSlopeB_p == null or deltaB_p == null or smb_p == null or fbp1_p == null or tmp_p == null or tolAlmostZero_p == null or minBracketSpacing_p == null or antiLevel_p == null or bracketWidth_p == null or tol1_p == null or resXr_p == null or resZr_p == null) {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         return SOLVER_RESULT_OTHER_FAILURE;
     }
@@ -905,7 +902,6 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
     const secantSlopeB = secantSlopeB_p.?;
     const deltaB = deltaB_p.?;
     const smb = smb_p.?;
-    const tol = tol_p.?;
     const fbp1 = fbp1_p.?;
     const tmp = tmp_p.?;
     const tolAlmostZero = tolAlmostZero_p.?;
@@ -946,6 +942,7 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
     var result: c_int = SOLVER_RESULT_NORMAL;
     const was_inting: bool_t = getSystemFlag(@bitCast(FLAG_INTING));
     var loop: c_int = 0;
+    var tolExponent: i32 = undefined; // the convergence tolerance is 10^tolExponent
     var getOutOfLevel: i16 = 17;
     var fbIsAlmostZero: bool_t = false;
     var zeroSampled: bool_t = false;
@@ -954,8 +951,7 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
     var scanBracketed: bool_t = false;
 
     if ((currentSolverStatus & SOLVER_STATUS_TVM_APPLICATION) != 0) {
-        realSetOne(tol);
-        tol.exponent -= if (significantDigits == 0 or significantDigits == 34) solverTvmTol else significantDigits;
+        tolExponent = -(if (significantDigits == 0 or significantDigits == 34) solverTvmTol else @as(i32, significantDigits));
 
         realSetOne(tolAlmostZero);
         tolAlmostZero.exponent -= if (significantDigits == 0 or significantDigits == 34) solverTvmZer else (@as(i32, significantDigits) + 1);
@@ -967,18 +963,12 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
         // the contexts are narrowed to significantDigitsForEqnGraphs + 3. Follow
         // the grapher and converge to graph precision; asking for more than the
         // narrowed context can deliver spins to the iteration cap.
-        realSetOne(tol);
-        tol.exponent -= significantDigitsForEqnGraphs();
+        tolExponent = -significantDigitsForEqnGraphs();
         realSetOne(minBracketSpacing);
         minBracketSpacing.exponent -= significantDigitsForEqnGraphs();
         stringToReal("1e-34", tolAlmostZero, ctxtSolver()); // residual floor stays at real34 precision
     } else {
-        if (significantDigits == 0 or significantDigits >= 34) {
-            realCopy(consts.const_1e_37(), tol);
-        } else {
-            realSetOne(tol);
-            tol.exponent -= significantDigits;
-        }
+        tolExponent = if (significantDigits == 0 or significantDigits >= 34) -37 else -@as(i32, significantDigits);
         stringToReal("1e-34", tolAlmostZero, ctxtSolver());
         realCopy(const_1e_32(), minBracketSpacing);
     }
@@ -1558,11 +1548,11 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
                 // Calculate convergence flags (needed for exit conditions)
                 var bb_bb1_converged: bool_t = undefined;
                 if ((currentSolverStatus & SOLVER_STATUS_TVM_APPLICATION) != 0 or graphAccActive) {
-                    bb_bb1_converged = WP34S_RelativeError(bb, bb1, tol, ctxtSolver());
+                    bb_bb1_converged = WP34S_RelativeError(bb, bb1, tolExponent, ctxtSolver());
                 } else if (realCompareAbsLessThan(bb, bb1)) {
-                    bb_bb1_converged = WP34S_RelativeError(bb1, bb, tol, ctxtSolver());
+                    bb_bb1_converged = WP34S_RelativeError(bb1, bb, tolExponent, ctxtSolver());
                 } else {
-                    bb_bb1_converged = WP34S_RelativeError(bb, bb1, tol, ctxtSolver());
+                    bb_bb1_converged = WP34S_RelativeError(bb, bb1, tolExponent, ctxtSolver());
                 }
                 const b1_b2_Equal: bool_t = realCompareEqual(bb1, bb2);
                 const b_b1_Equal: bool_t = realCompareEqual(bb, bb1);
@@ -1643,9 +1633,9 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
                 var positionConverged: bool_t = bb_bb1_converged;
                 if ((currentSolverStatus & SOLVER_STATUS_TVM_APPLICATION) == 0 and !graphAccActive and !extendRange) {
                     if (realCompareAbsLessThan(bb, aa)) {
-                        positionConverged = WP34S_RelativeError(aa, bb, tol, ctxtSolver());
+                        positionConverged = WP34S_RelativeError(aa, bb, tolExponent, ctxtSolver());
                     } else {
-                        positionConverged = WP34S_RelativeError(bb, aa, tol, ctxtSolver());
+                        positionConverged = WP34S_RelativeError(bb, aa, tolExponent, ctxtSolver());
                     }
                 }
 

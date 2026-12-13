@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const abi = @import("abi");
 const consts = abi.constants;
-const const_1e_37 = consts.const_1e_37;
-const const_1e_49 = consts.const_1e_49;
-const const_1e_71 = consts.const_1e_71;
 const const39_pi = consts.const39_pi;
 const const_NaN = consts.const_NaN;
 //
@@ -67,14 +64,14 @@ fn realCopy(source: *const real_t, destination: *real_t) void {
     destination.* = source.*;
 }
 
-// The convergence tolerance for the context width.
-fn agmTolerance(realContext: *const realContext_t) *const real_t {
+// The exponent of the convergence tolerance for the context width.
+fn agmTolerance(realContext: *const realContext_t) i32 {
     if (realContext.digits <= 39) {
-        return const_1e_37();
+        return -37;
     } else if (realContext.digits <= 51) {
-        return const_1e_49();
+        return -49;
     } else {
-        return const_1e_71();
+        return -71;
     }
 }
 

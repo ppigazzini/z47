@@ -42,3 +42,12 @@ Out: EC=0
 Func: fnDataLongIntSignCov
 In:  FARG=0
 Out: EC=0 RX=Real:"1"
+; a matrix of a hand-written data file with a dimension outside 1 to 4095, and
+; the entries after it
+Func: fnDataMatrixDimCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
+; a matrix of a state file edited to 4096x1, and the register after it
+Func: fnStateMatrixDimCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"

@@ -7,6 +7,13 @@ const runtime = @import("flags/flags_runtime.zig");
 // compiles its console hints, and the errorMessage formatting behind one of
 // them, out entirely.
 const extra_info: bool = build_options.extra_info_on_calc_error;
+// SERIAL_CONSOLE_AVAILABLE: a console port for S.CON to switch, the one of the
+// DMCP5 firmware or the one the simulator emulates. The DM42 firmware and the
+// testSuite have none, and there S.CON only sets the flag.
+const serial_console: bool = build_options.serial_console;
+const ERROR_IO: u8 = 17;
+extern fn serialConsoleApply() void;
+extern fn serialConsoleIsOn() c_int;
 const flag_classify = @import("flags/flag_classify.zig"); // std-only flag classification
 const flag_bits = @import("flags/flag_bits.zig"); // std-only user-flag bit location
 const SysFlagBit = struct { word: u1, shift: u6 };
@@ -54,6 +61,7 @@ const flip_flags = [_]u16{
     runtime.FLAG_SPCRES,
     runtime.FLAG_ERPN,
     runtime.FLAG_TOPFX,
+    runtime.FLAG_SERCON,
     runtime.FLAG_M_ALL,
     runtime.FLAG_CARRY,
     runtime.FLAG_OVERFLOW,
@@ -87,6 +95,7 @@ const flip_flags = [_]u16{
     runtime.FLAG_TRACE,
     runtime.FLAG_NORM,
     runtime.FLAG_AUTOVALID,
+    runtime.FLAG_GRFRHS,
     0x8069, // FLAG_BOLD
     0x806a, // FLAG_SIGZEROS
 };
@@ -457,6 +466,16 @@ fn systemFlagAction(system_flag: u16, action: FlagAction) void {
         },
 
         runtime.FLAG_TDM24 => runtime.timeSetSystemTimeFormat(@backingInt(action)),
+        runtime.FLAG_SERCON => {
+            serialConsoleApply();
+            if (comptime serial_console) {
+                if (getSystemFlag(@intCast(runtime.FLAG_SERCON)) and serialConsoleIsOn() == 0) {
+                    clearSystemFlagBit(runtime.FLAG_SERCON); // SERIO_IS_ENABLED is still 0: in the simulator the port could not be opened, or there is no free memory
+                    runtime.displayCalcErrorMessage(ERROR_IO, runtime.ERR_REGISTER_LINE);
+                    moreInfoOnError("In function systemFlagAction:", "the serial console port did not start.", null, null);
+                }
+            }
+        },
         else => {},
     }
 

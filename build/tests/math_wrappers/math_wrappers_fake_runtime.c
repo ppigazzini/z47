@@ -3336,40 +3336,48 @@ bool_t realCompareAbsGreaterThan(const real_t *number1, const real_t *number2) {
   return (lhs_value < 0 ? -lhs_value : lhs_value) > (rhs_value < 0 ? -rhs_value : rhs_value);
 }
 
-void convergenceTolerence(real_t *tol) {
-  setFakeReal(tol, 1, 0);
+// errorBelowTolerance over this lane's integer model: |err| < 10^tolExponent
+// |scale|. The fake values are int32, so a shift of more than ten decades
+// already decides the comparison; the shift is capped there to stay in 128 bits.
+static bool_t fakeErrorBelowTolerance(int128_t err, int128_t scale, int32_t tolExponent) {
+  uint128_t absError = (uint128_t)(err < 0 ? -err : err);
+  uint128_t absScale = (uint128_t)(scale < 0 ? -scale : scale);
+
+  if(tolExponent < 0) {
+    absError *= pow10u(tolExponent < -10 ? 10u : (uint32_t)-tolExponent);
+  }
+  else {
+    absScale *= pow10u(tolExponent > 10 ? 10u : (uint32_t)tolExponent);
+  }
+  return absError < absScale;
 }
 
-bool_t WP34S_AbsoluteError(const real_t *x, const real_t *y, const real_t *tol, realContext_t *realContext) {
-  const int128_t diff = (int128_t)fakeRealValue(x) - (int128_t)fakeRealValue(y);
-  const int128_t tol_value = (int128_t)fakeRealValue(tol);
+bool_t WP34S_AbsoluteError(const real_t *x, const real_t *y, int32_t tolExponent, realContext_t *realContext) {
+  (void)realContext;
+  return fakeErrorBelowTolerance((int128_t)fakeRealValue(x) - (int128_t)fakeRealValue(y), 1, tolExponent);
+}
+
+// wp34s.c's relative test: |x - y| against 10^tolExponent |x|, and an absolute
+// test of y when x is zero.
+bool_t WP34S_RelativeError(const real_t *x, const real_t *y, int32_t tolExponent, realContext_t *realContext) {
+  const int128_t xValue = (int128_t)fakeRealValue(x);
+  const int128_t yValue = (int128_t)fakeRealValue(y);
 
   (void)realContext;
-  return (diff < 0 ? -diff : diff) <= (tol_value < 0 ? -tol_value : tol_value);
+  if(xValue == 0) {
+    return fakeErrorBelowTolerance(yValue, 1, tolExponent);
+  }
+  return fakeErrorBelowTolerance(xValue - yValue, xValue, tolExponent);
 }
 
-bool_t WP34S_RelativeError(const real_t *x, const real_t *y, const real_t *tol, realContext_t *realContext) {
-  const int128_t x_value = (int128_t)fakeRealValue(x);
-  const int128_t y_value = (int128_t)fakeRealValue(y);
-  const int128_t tol_value = (int128_t)fakeRealValue(tol);
-  const int128_t diff = x_value - y_value;
-  const int128_t abs_y = y_value < 0 ? -y_value : y_value;
-  const int128_t abs_tol = tol_value < 0 ? -tol_value : tol_value;
-  const int128_t abs_diff = diff < 0 ? -diff : diff;
-  const int128_t scale = abs_y > 0 ? abs_y : 1;
-
-  (void)realContext;
-  return abs_diff * 10 <= scale * abs_tol;
+bool_t WP34S_ComplexAbsError(const cplx_t *x, const cplx_t *y, int32_t tolExponent, realContext_t *realContext) {
+  return WP34S_AbsoluteError(&x->Real, &y->Real, tolExponent, realContext) &&
+         WP34S_AbsoluteError(&x->Imag, &y->Imag, tolExponent, realContext);
 }
 
-bool_t WP34S_ComplexAbsError(const cplx_t *x, const cplx_t *y, const real_t *tol, realContext_t *realContext) {
-  return WP34S_AbsoluteError(&x->Real, &y->Real, tol, realContext) &&
-         WP34S_AbsoluteError(&x->Imag, &y->Imag, tol, realContext);
-}
-
-bool_t WP34S_ComplexRelativeError(const cplx_t *x, const cplx_t *y, const real_t *tol, realContext_t *realContext) {
-  return WP34S_RelativeError(&x->Real, &y->Real, tol, realContext) &&
-         WP34S_RelativeError(&x->Imag, &y->Imag, tol, realContext);
+bool_t WP34S_ComplexRelativeError(const cplx_t *x, const cplx_t *y, int32_t tolExponent, realContext_t *realContext) {
+  return WP34S_RelativeError(&x->Real, &y->Real, tolExponent, realContext) &&
+         WP34S_RelativeError(&x->Imag, &y->Imag, tolExponent, realContext);
 }
 
 void divRealComplex(const real_t *numer, const cplx_t *denom, cplx_t *quotient, realContext_t *realContext) {

@@ -30,8 +30,7 @@ pub export fn appendRowAtMatrixRegister(regist: calcRegister_t) callconv(.c) boo
     {
         // The header is read only once the register is known to hold a matrix.
         // Widening the 12-bit fields to u16 first is what lets a 4096th row reach
-        // redimMatrixRegister as 4096 and truncate back to 0 there, which is the
-        // wrap the callers test for.
+        // redimMatrixRegister as 4096, which refuses it.
         const header = runtime.registerMatrixHeader(regist);
         const rows: u16 = header.matrixRows;
         const cols: u16 = header.matrixColumns;

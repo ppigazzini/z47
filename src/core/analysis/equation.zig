@@ -242,6 +242,7 @@ const STD_op_j = "\xa1\x49";
 // Globals
 // ---------------------------------------------------------------------------
 extern var eqnDrawLhsOnly: bool; // set by fnEqSolvGraph's Draw sweep, c47.c
+extern var eqnDrawRhsOnly: bool; // set by fnEqSolvGraph's Draw sweep under GRFRHS, c47.c
 extern var lastErrorCode: u8;
 extern var temporaryInformation: u8;
 extern var currentSolverStatus: u16;
@@ -1945,6 +1946,11 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
                     real34SetZero(PARSER_LEFT_VALUE_REAL(mvarBuffer));
                     real34SetZero(PARSER_LEFT_VALUE_IMAG(mvarBuffer));
                     strPtr += @intCast(stringByteLength(strPtr));
+                } else if (buffer[0] == '=' and eqnDrawRhsOnly and parseMode == EQUATION_PARSER_XEQ) {
+                    // Draw takes its value from the right hand side: the left
+                    // hand side value is zeroed.
+                    real34SetZero(PARSER_LEFT_VALUE_REAL(mvarBuffer));
+                    real34SetZero(PARSER_LEFT_VALUE_IMAG(mvarBuffer));
                 }
                 bufPtr = buffer;
                 buffer[0] = 0;

@@ -86,7 +86,7 @@ const FLAG_W: i16 = 224;
 const FLAG_K: i16 = 111;
 const FLAG_M: i16 = 211;
 
-const NUMBER_OF_SYSTEM_FLAGS: i16 = 64 + 52; // defines.h (116)
+const NUMBER_OF_SYSTEM_FLAGS: i16 = 64 + 54; // defines.h (118)
 const NUMBER_OF_LOCAL_FLAGS: i16 = 32;
 const FIRST_LOCAL_FLAG: i16 = 112;
 

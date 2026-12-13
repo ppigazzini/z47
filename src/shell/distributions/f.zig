@@ -519,7 +519,6 @@ fn fInverseLower(target: *const real_t, d1: *const real_t, d2: *const real_t, re
     var b: real_t = undefined;
     var bound: real_t = undefined;
     var derivative: real_t = undefined;
-    var estimate_tolerance: real_t = undefined;
     var high: real_t = undefined;
     var log_d1: real_t = undefined;
     var log_d2: real_t = undefined;
@@ -551,8 +550,6 @@ fn fInverseLower(target: *const real_t, d1: *const real_t, d2: *const real_t, re
     dr.setZero(&value);
     dr.setOne(&tolerance);
     tolerance.exponent = -40;
-    dr.setOne(&estimate_tolerance);
-    estimate_tolerance.exponent = -38;
 
     var i: i32 = 0;
     while (i < 320) : (i += 1) {
@@ -600,7 +597,7 @@ fn fInverseLower(target: *const real_t, d1: *const real_t, d2: *const real_t, re
             }
         }
         dr.realSubtract(&proposal, &value, &step, calculation_context);
-        if (dr.realCompareAbsLessThan(&step, &estimate_tolerance)) {
+        if (dr.errorBelowTolerance(&step, dr.const1(), -38)) {
             dr.realExponential(&proposal, res, calculation_context);
             return true;
         }
@@ -745,7 +742,7 @@ pub fn wp34sQfNewton(r_dist: u32, target: *const real_t, estimate: *const real_t
         }
 
         // qf_newton_nosign: bounds close enough together end the search.
-        if (!dr.realIsSpecial(&r_high) and !dr.realIsSpecial(&r_low) and dr.WP34S_RelativeError(&r_low, &r_high, dr.const1e_37(), real_context)) {
+        if (!dr.realIsSpecial(&r_high) and !dr.realIsSpecial(&r_low) and dr.WP34S_RelativeError(&r_low, &r_high, -37, real_context)) {
             // qf_newton_bounds_cnvg
             dr.realAdd(&r_high, &r_low, &p, real_context);
             dr.realMultiply(&p, dr.const1on2(), &p, real_context);

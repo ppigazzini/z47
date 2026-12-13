@@ -131,9 +131,6 @@ fn const_1e_24() *const real_t {
 fn const_1e_37() *const real_t {
     return consts.c4436();
 }
-fn const_1e_49() *const real_t {
-    return consts.c4424();
-}
 fn const_gammaR() *const real_t {
     return consts.c5192();
 }
@@ -277,9 +274,6 @@ fn const_10() *const real_t {
 }
 fn const_1e_6() *const real_t {
     return consts.const_1e_6();
-}
-fn const_1e_34() *const real_t {
-    return consts.const_1e_34();
 }
 fn const_plusInfinity() *const real_t {
     return consts.c1696();
@@ -1435,14 +1429,11 @@ pub export fn WP34S_Ln(xin: *const real_t, res: *real_t, realContext: *realConte
     realMultiply(&v, &v, &m, realContext);
     realCopy(const_3(), &i);
 
-    int32ToReal(1 - realContext.digits, &t); // t is the exponent
-    math_command_wrappers.realPower10(&t, &z, realContext); // z is the max error
-
     while (true) {
         realMultiply(&m, &n, &n, realContext);
         realDivide(&n, &i, &e, realContext);
         realAdd(&v, &e, &w, realContext);
-        if (WP34S_RelativeError(&w, &v, &z, realContext)) {
+        if (WP34S_RelativeError(&w, &v, 1 - realContext.digits, realContext)) {
             break;
         }
         realCopy(&w, &v);
@@ -1494,27 +1485,29 @@ pub export fn WP34S_Logxy(yin: *const real_t, xin: *const real_t, res: *real_t, 
 // ===========================================================================
 // WP34S_RelativeError / WP34S_AbsoluteError
 // ===========================================================================
-pub export fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tol: *const real_t, realContext: *realContext_t) callconv(.c) bool {
+// The tolerance is 10^tolExponent. The relative test compares |x - y| with
+// 10^tolExponent |x| rather than dividing, so it rounds nothing; a zero x makes
+// it an absolute test of y.
+pub export fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tolExponent: i32, realContext: *realContext_t) callconv(.c) bool {
     var a: real_t = undefined;
+    var b: *const real_t = x;
 
     if (realIsZero(x)) {
-        realCopyAbs(y, &a);
-        return math_comparison_reals.realCompareLessThan(&a, tol);
+        realCopy(y, &a);
+        b = const_1();
+    } else {
+        realSubtract(x, y, &a, realContext);
     }
-
-    realSubtract(x, y, &a, realContext);
-    realDivide(&a, x, &a, realContext);
-    realSetPositiveSign(&a);
-    return math_comparison_reals.realCompareLessThan(&a, tol);
+    return math_comparison_reals.errorBelowTolerance(&a, b, tolExponent);
 }
 
-pub export fn WP34S_AbsoluteError(x: *const real_t, y: *const real_t, tol: *const real_t, realContext: *realContext_t) callconv(.c) bool {
+pub export fn WP34S_AbsoluteError(x: *const real_t, y: *const real_t, tolExponent: i32, realContext: *realContext_t) callconv(.c) bool {
     var a: real_t = undefined;
     realSubtract(x, y, &a, realContext);
-    return math_comparison_reals.realCompareAbsLessThan(&a, tol);
+    return math_comparison_reals.errorBelowTolerance(&a, const_1(), tolExponent);
 }
 
-pub export fn WP34S_ComplexRelativeError(x: *const cplx_t, y: *const cplx_t, tol: *const real_t, realContext: *realContext_t) callconv(.c) bool {
+pub export fn WP34S_ComplexRelativeError(x: *const cplx_t, y: *const cplx_t, tolExponent: i32, realContext: *realContext_t) callconv(.c) bool {
     var a: cplx_t = undefined;
 
     if (realIsZero(&x.Real) and realIsZero(&x.Imag)) {
@@ -1525,17 +1518,17 @@ pub export fn WP34S_ComplexRelativeError(x: *const cplx_t, y: *const cplx_t, tol
         math_division_cells.divComplexComplex(&a, x, &a, realContext);
         math_runtime_helpers.complexMagnitude(&a, &a.Real, realContext);
     }
-    return math_comparison_reals.realCompareLessThan(&a.Real, tol);
+    return math_comparison_reals.errorBelowTolerance(&a.Real, const_1(), tolExponent);
 }
 
-pub export fn WP34S_ComplexAbsError(x: *const cplx_t, y: *const cplx_t, tol: *const real_t, realContext: *realContext_t) callconv(.c) bool {
+pub export fn WP34S_ComplexAbsError(x: *const cplx_t, y: *const cplx_t, tolExponent: i32, realContext: *realContext_t) callconv(.c) bool {
     var r: real_t = undefined;
     var a: cplx_t = undefined;
 
     realSubtract(&x.Real, &y.Real, &a.Real, realContext);
     realSubtract(&x.Imag, &y.Imag, &a.Imag, realContext);
     math_runtime_helpers.complexMagnitude(&a, &r, realContext);
-    return math_comparison_reals.realCompareLessThan(&r, tol);
+    return math_comparison_reals.errorBelowTolerance(&r, const_1(), tolExponent);
 }
 
 // ===========================================================================
@@ -2527,7 +2520,6 @@ pub export fn WP34S_BetaFraction(a: *const real_t, b: *const real_t, x: *const r
     var twiceM: real_t = undefined;
     var old: real_t = undefined;
     var term: real_t = undefined;
-    var tolerance: real_t = undefined;
     var u: real_t = undefined;
     var v: real_t = undefined;
     var w: real_t = undefined;
@@ -2543,8 +2535,6 @@ pub export fn WP34S_BetaFraction(a: *const real_t, b: *const real_t, x: *const r
     realDivide(const_1(), &term, &d, realContext);
     realCopy(&d, res);
     realSetZero(&m);
-    realSetOne(&tolerance);
-    tolerance.exponent = convergenceExponent;
 
     var index: i32 = 0;
     while (index < iterationMax) : (index += 1) {
@@ -2576,7 +2566,7 @@ pub export fn WP34S_BetaFraction(a: *const real_t, b: *const real_t, x: *const r
         realMultiply(&d, &c, &term, realContext);
         realMultiply(res, &term, res, realContext);
 
-        if (math_comparison_reals.realCompareEqual(&old, res) or WP34S_RelativeError(&old, res, &tolerance, realContext)) {
+        if (math_comparison_reals.realCompareEqual(&old, res) or WP34S_RelativeError(&old, res, convergenceExponent, realContext)) {
             return true;
         }
         if (monitorExit(&monitor, "Iter: ")) {
@@ -2816,7 +2806,7 @@ pub export fn WP34S_LambertW(x: *const real_t, res: *real_t, negativeBranch: boo
     var reg1: real_t = undefined;
     var reg2: real_t = undefined;
     var converged: bool = false;
-    const tolerance = if (realContext.digits <= 39) const_1e_37() else const_1e_49();
+    const tolerance: i32 = if (realContext.digits <= 39) -37 else -49;
 
     if (realIsNaN(x)) {
         realSetNaN(res);
@@ -2947,7 +2937,6 @@ pub export fn WP34S_ComplexLambertW(x: *const cplx_t, res: *cplx_t, realContext:
     var delta: cplx_t = undefined;
     const piConstant = if (realContext.digits <= 39) const39_pi() else const75_pi();
     const piOn2Constant = if (realContext.digits <= 39) const39_piOn2() else const75_piOn2();
-    const tolerance = const_1e_37();
     const negativeImaginarySide = realIsNegative(&x.Imag);
     var iteration: i32 = 0;
     var flat: i32 = 0;
@@ -3021,14 +3010,14 @@ pub export fn WP34S_ComplexLambertW(x: *const cplx_t, res: *cplx_t, realContext:
             realSetNaN(&w.Imag);
             break;
         }
-        if (WP34S_RelativeError(&w.Real, &p.Real, tolerance, realContext) and WP34S_RelativeError(&w.Imag, &p.Imag, tolerance, realContext)) {
+        if (WP34S_RelativeError(&w.Real, &p.Real, -37, realContext) and WP34S_RelativeError(&w.Imag, &p.Imag, -37, realContext)) {
             break;
         }
         realSubtract(&w.Real, &p.Real, &delta.Real, realContext);
         realSubtract(&w.Imag, &p.Imag, &delta.Imag, realContext);
         math_runtime_helpers.complexMagnitude(&delta, &d, realContext);
         // Near the branch point the step settles into a two-cycle at the working precision.
-        if (math_comparison_reals.realCompareGreaterEqual(&d, &dPrev) and WP34S_ComplexRelativeError(&w, &p, const_1e_34(), realContext)) {
+        if (math_comparison_reals.realCompareGreaterEqual(&d, &dPrev) and WP34S_ComplexRelativeError(&w, &p, -34, realContext)) {
             flat += 1;
             if (flat >= 2) {
                 break;

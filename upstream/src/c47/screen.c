@@ -2672,6 +2672,16 @@ void createSubstrings(uint8_t number) {
   }
 
 
+  #if defined(OPTION_SERCON)
+    static void _fnShowUsbModeTI(char *prefix, int16_t *prefixWidth) {  // Shows S.MOD in front of X for S.MOD, S.MOD# and the USB menu check boxes, highest bit first
+      sprintf(prefix, "IR%u PRT%u KEY%u LCD%u", (usbMode & USBMOD_IR) ? 1u : 0u, (usbMode & USBMOD_PRINTF) ? 1u : 0u, (usbMode & USBMOD_KEYS) ? 1u : 0u,
+              (usbMode & USBMOD_LCD) ? 1u : 0u);
+      *prefixWidth = stringWidth(prefix, &standardFont, true, true) + 1;
+      screenUpdatingMode |= SCRUPD_SKIP_STACK_ONE_TIME;
+    }
+  #endif // OPTION_SERCON
+
+
   static const char grModWords[] = "set pixels\0set pixels on cleared box\0clear pixels\0invert pixels\0clear pixels on filled box";  // GRMOD 0 to 4
 
 
@@ -3706,6 +3716,13 @@ static void displayLRtemporaryInformation(char *prefix1, char *prefix2, char *pr
         showString(prefix, &standardFont, 1, Y_POSITION_OF_REGISTER_X_LINE + TEMPORARY_INFO_OFFSET + 6, vmNormal, true, true);
       }
 
+      #if defined(OPTION_SERCON)
+        else if(temporaryInformation == TI_USB_MODE_ONLY && regist == REGISTER_X) {
+          _fnShowUsbModeTI(prefix, &prefixWidth);
+          showString(prefix, &standardFont, 1, Y_POSITION_OF_REGISTER_X_LINE + TEMPORARY_INFO_OFFSET + 6, vmNormal, true, true);
+        }
+      #endif // OPTION_SERCON
+
       else if(temporaryInformation == TI_BATTV && regist == REGISTER_X) {
         sprintf(prefix, "V" STD_SPACE_FIGURE "=");
         displayTemporaryInformationOnX(prefix);
@@ -4377,6 +4394,11 @@ static void displayLRtemporaryInformation(char *prefix1, char *prefix2, char *pr
           else if(temporaryInformation == TI_DISPLAY_ROUNDING_MODE && regist == REGISTER_X) {
             _fnShowRModeTI2(prefix, &prefixWidth, displayRoundingMode);
           }
+          #if defined(OPTION_SERCON)
+            else if(temporaryInformation == TI_USB_MODE && regist == REGISTER_X) {
+              _fnShowUsbModeTI(prefix, &prefixWidth);
+            }
+          #endif // OPTION_SERCON
 
           else if(temporaryInformation == TI_THETA_RADIUS) {
             if(regist == REGISTER_Y) {
@@ -5417,6 +5439,11 @@ static void displayLRtemporaryInformation(char *prefix1, char *prefix2, char *pr
           else if(temporaryInformation == TI_STORCL && regist == REGISTER_X) {
             viewStoRcl(prefix, &prefixWidth);
           }
+          #if defined(OPTION_SERCON)
+            else if(temporaryInformation == TI_USB_MODE && regist == REGISTER_X) {
+              _fnShowUsbModeTI(prefix, &prefixWidth);
+            }
+          #endif // OPTION_SERCON
           {
             shortIntegerToDisplayString(regist, tmpString, true, noBaseOverride, SCREEN_WIDTH - prefixWidth);
             if(stringWidth(tmpString, fontForShortInteger, false, false) >= SCREEN_WIDTH - prefixWidth) {   // no font fits beside the temporary information, so the digits take the line and the prefix goes
@@ -5459,6 +5486,11 @@ static void displayLRtemporaryInformation(char *prefix1, char *prefix2, char *pr
           else if(temporaryInformation == TI_DISPLAY_ROUNDING_MODE && regist == REGISTER_X) {
             _fnShowRModeTI2(prefix, &prefixWidth, displayRoundingMode);
           }
+          #if defined(OPTION_SERCON)
+            else if(temporaryInformation == TI_USB_MODE && regist == REGISTER_X) {
+              _fnShowUsbModeTI(prefix, &prefixWidth);
+            }
+          #endif // OPTION_SERCON
 
           else if(temporaryInformation == TI_SOLVER_VARIABLE) {
             _displaySolverInput(regist, prefix, &prefixWidth);

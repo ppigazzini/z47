@@ -23,55 +23,6 @@ fn int32ToRealLocal(source: i32, destination: *real_t) void {
     }
 }
 
-fn setExpLimitResult(x: *const real_t, result: *real_t, zero: *const real_t) void {
-    if (runtime.realIsNegative(x)) {
-        copyReal(result, zero);
-    } else {
-        copyReal(result, runtime.z47_math_wrappers_const_plus_infinity());
-    }
-}
-
-fn realExpLimitCheck(
-    x: *const real_t,
-    result: *real_t,
-    zero: *const real_t,
-) bool {
-    if (runtime.realIsSpecial(x)) {
-        if (runtime.realIsInfinite(x)) {
-            setExpLimitResult(x, result, zero);
-        } else {
-            runtime.realSetNaN(result);
-        }
-        return false;
-    }
-
-    if (runtime.realCompareAbsGreaterThan(x, runtime.z47_math_wrappers_const_2e6())) {
-        setExpLimitResult(x, result, zero);
-        return false;
-    }
-
-    return true;
-}
-
-fn realExp(
-    x: *const real_t,
-    result: *real_t,
-    real_context: *realContext_t,
-) void {
-    if (realExpLimitCheck(x, result, runtime.z47_math_wrappers_const_0())) {
-        _ = runtime.decNumberExp(result, x, real_context);
-    }
-}
-
-fn realPower10(
-    x: *const real_t,
-    res: *real_t,
-    real_context: *realContext_t,
-) void {
-    runtime.realMultiply(x, runtime.z47_math_wrappers_const_ln10(), res, real_context);
-    realExp(res, res, real_context);
-}
-
 fn realCompareLessEqual(lhs: *const real_t, rhs: *const real_t) bool {
     return !runtime.realCompareLessThan(rhs, lhs);
 }
@@ -145,14 +96,11 @@ pub fn lnRealValue(
     runtime.realMultiply(&v, &v, &m, real_context);
     int32ToRealLocal(3, &i);
 
-    int32ToRealLocal(1 - real_context.digits, &t);
-    realPower10(&t, &z, real_context);
-
     while (true) {
         runtime.realMultiply(&m, &n, &n, real_context);
         runtime.realDivide(&n, &i, &e, real_context);
         runtime.realAdd(&v, &e, &w, real_context);
-        if (runtime.WP34S_RelativeError(&w, &v, &z, real_context)) {
+        if (runtime.WP34S_RelativeError(&w, &v, 1 - real_context.digits, real_context)) {
             break;
         }
         copyReal(&v, &w);

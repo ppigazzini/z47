@@ -480,7 +480,7 @@
 
 
   static bool_t fInverseLower(const real_t *target, const real_t *d1, const real_t *d2, real_t *res) {
-    real_t a, accuracy, b, bound, derivative, estimateTolerance, high, logD1, logD2, logit, low, lower, upper, midpoint, proposal, residual, step, tolerance, value, width, y, z;
+    real_t a, accuracy, b, bound, derivative, high, logD1, logD2, logit, low, lower, upper, midpoint, proposal, residual, step, tolerance, value, width, y, z;
     realContext_t *calculationContext = &ctxtReal51;
     int32_t i;
 
@@ -497,8 +497,6 @@
     realSetZero(&value);
     realSetOne(&tolerance);
     tolerance.exponent = -40;
-    realSetOne(&estimateTolerance);
-    estimateTolerance.exponent = -38;
 
     for(i=0; i<320; i++) {
       realAdd(&value, &logD1, &logit, calculationContext);
@@ -548,7 +546,7 @@
         }
       }
       realSubtract(&proposal, &value, &step, calculationContext);
-      if(realCompareAbsLessThan(&step, &estimateTolerance)) {
+      if(errorBelowTolerance(&step, const_1, -38)) {
         realExp(&proposal, res, calculationContext);
         return true;
       }
@@ -688,7 +686,7 @@
 
       /* If our upper and lower limits are close enough together we give up searching */
       // qf_newton_nosign
-      if(!realIsSpecial(&r_high) && !realIsSpecial(&r_low) && WP34S_RelativeError(&r_low, &r_high, const_1e_37, realContext)) {
+      if(!realIsSpecial(&r_high) && !realIsSpecial(&r_low) && WP34S_RelativeError(&r_low, &r_high, -37, realContext)) {
         // qf_newton_bounds_cnvg
         realAdd(&r_high, &r_low, &p, realContext);
         realMultiply(&p, const_1on2, &p, realContext);

@@ -298,7 +298,6 @@ pub fn wp34sQfChi2(x: *const real_t, k: *const real_t, res: *real_t, real_contex
     var residual: real_t = undefined;
     var derivative: real_t = undefined;
     var width: real_t = undefined;
-    var tolerance: real_t = undefined;
     var step: real_t = undefined;
     var proposal: real_t = undefined;
     var midpoint: real_t = undefined;
@@ -335,8 +334,6 @@ pub fn wp34sQfChi2(x: *const real_t, k: *const real_t, res: *real_t, real_contex
         return;
     }
 
-    dr.setOne(&tolerance);
-    tolerance.exponent = -40;
     dr.realAdd(&low, &high, &log_value, &dr.ctxtReal51);
     dr.realMultiply(&log_value, dr.const1on2(), &log_value, &dr.ctxtReal51);
     var iteration: i32 = 0;
@@ -351,7 +348,7 @@ pub fn wp34sQfChi2(x: *const real_t, k: *const real_t, res: *real_t, real_contex
             dr.realCopy(&log_value, &high);
         }
         dr.realSubtract(&high, &low, &width, &dr.ctxtReal51);
-        if (dr.realCompareAbsLessThan(&width, &tolerance)) {
+        if (dr.errorBelowTolerance(&width, dr.const1(), -40)) {
             dr.realAdd(&low, &high, &log_value, &dr.ctxtReal51);
             dr.realMultiply(&log_value, dr.const1on2(), &log_value, &dr.ctxtReal51);
             dr.realExponential(&log_value, &value, &dr.ctxtReal51);

@@ -122,6 +122,7 @@ void updateShiftOnTline(void);
 void reallyClearStatusBar(uint8_t info);
 void fnChangeBaseJM(uint16_t base);
 void timeSetSystemTimeFormat(flagAction_t action);
+void serialConsoleApply(void);
 void showAlphaModeonGui(void);
 void leaveTamModeIfEnabled(void);
 void calcModeAim(uint16_t unusedButMandatoryParameter);

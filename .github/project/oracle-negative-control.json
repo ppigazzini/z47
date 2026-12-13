@@ -341,8 +341,8 @@
       "step": "program_serialization_parity",
       "what": "the load path drops its 16-bit program-size bound",
       "file": "src/core/program/program_serialization.zig",
-      "find": "    if (@as(u64, program_size_in_bytes) + 2 > @as(u64, runtime.freeProgramBytes) + runtime.getFreeRamMemoryBytes() or\n        @as(u64, program_size_in_bytes) + 2 > 0xFFFF)\n    {",
-      "replace": "    if (@as(u64, program_size_in_bytes) + 2 > @as(u64, runtime.freeProgramBytes) + runtime.getFreeRamMemoryBytes())\n    {",
+      "find": "    return @as(u64, program_size_in_bytes) + 2 > @as(u64, runtime.freeProgramBytes) + runtime.getFreeRamMemoryBytes() or\n        @as(u64, program_size_in_bytes) + 2 > 0xFFFF;",
+      "replace": "    return @as(u64, program_size_in_bytes) + 2 > @as(u64, runtime.freeProgramBytes) + runtime.getFreeRamMemoryBytes();",
       "why": "freeProgramBytes is a uint16_t and addSpaceAfterPrograms takes a uint16_t, so a larger claim reserves only its low 16 bits while the read loop writes them all. The lane drives oversized loads."
     },
     {

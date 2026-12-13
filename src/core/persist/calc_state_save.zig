@@ -127,6 +127,7 @@ extern var pcg32_global: pcg32_random_t;
 extern var firstGregorianDay: u32;
 extern var graMod: u8;
 extern var graFont: u8;
+extern var usbMode: u8;
 extern var longPressFactor: i16;
 extern var doublePressFactor: i16;
 extern var alphaRegister: u16;
@@ -426,6 +427,14 @@ pub fn writeSaveSections() void {
     saveLine("{d}\n", .{cu(freeProgramBytes)});
     save(b());
     {
+        // The words run to the end of the last block, past the end mark into the
+        // free program bytes, which resizeProgramMemory hands over unwritten and
+        // memcheck holds as undefined (see memory_resize_program.zig). The file
+        // carries them as they are, so the save is a reader entitled to them.
+        const program_bytes = @as(usize, currentSizeInBlocks) * 4;
+        const used_bytes = @min(@intFromPtr(firstFreeProgramByte) - @intFromPtr(beginOfProgramMemory) + 2, program_bytes);
+        std.valgrind.memcheck.makeMemDefined(beginOfProgramMemory[used_bytes..program_bytes]);
+
         var i: u16 = 0;
         while (i < currentSizeInBlocks) : (i += 1) {
             const word = std.mem.readInt(u32, beginOfProgramMemory[@as(usize, i) * 4 ..][0..4], .native);
@@ -477,6 +486,7 @@ pub fn writeSaveSections() void {
     if (comptime option_atext_fonts) {
         saveField("graFont", "%u\n", .{cu(graFont)});
     }
+    saveField("usbMode", "%u\n", .{cu(usbMode)});
     saveField("longPressFactor", "%d\n", .{ci(longPressFactor)});
     saveField("doublePressFactor", "%d\n", .{ci(doublePressFactor)});
     saveField("lastDenominator", "%u\n", .{cu(lastDenominator)});

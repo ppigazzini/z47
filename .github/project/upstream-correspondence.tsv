@@ -15,7 +15,9 @@ c47Extensions/inlineTest	frontier	port	symbol
 c47Extensions/jm	core/input/keyboard_state_runtime;shell/extensions/jm	port	symbol
 c47Extensions/keyboardTweak	core/input/keyboard_state;core/input/keyboard_state_shared	port	symbol
 c47Extensions/radioButtonCatalog	shell/extensions/radio_button_catalog	port	symbol
+c47Extensions/serialConsole	shell/extensions/serial_console	port	symbol
 c47Extensions/textfiles	shell/extensions/textfiles	port	symbol
+c47Extensions/usbcon	shell/extensions/usbcon	port	symbol
 c47Extensions/xeqm	shell/extensions/xeqm	port	symbol
 calcMode	shell/calc_mode	port	symbol
 charString	abi/c47_string;abi/glyph_code;core/program/program_serialization_io;core/state/base/byte_copy;core/text/display_string_transform;core/text/label_truncate;core/text/string_edit;shell/convert/conversion_name_codec;shell/display/text/char_string	port	symbol

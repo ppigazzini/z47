@@ -105,6 +105,10 @@ extern var globalRegister: ?[*]abi.RegisterHeader; // pointer on host (NEW_HW)
 extern var ram: [*c]u32;
 extern var graMod: u8;
 extern var graFont: u8;
+extern var usbMode: u8;
+// serialConsole.h: S.MOD is a bit set of four streams, 3 the LCD and the keys.
+const USBMOD_DEFAULT: u8 = 3;
+const USBMOD_MAX: u8 = 15;
 extern var longPressFactor: i16;
 extern var doublePressFactor: i16;
 extern var alphaRegister: u16;
@@ -825,6 +829,7 @@ pub fn saveCalc() void {
     if (comptime option_atext_fonts) {
         sv(std.mem.asBytes(&graFont), 1, "graFont", "uint8");
     }
+    sv(std.mem.asBytes(&usbMode), 1, "usbMode", "uint8");
     sv(std.mem.asBytes(&longPressFactor), 2, "longPressFactor", "int16");
     sv(std.mem.asBytes(&doublePressFactor), 2, "doublePressFactor", "int16");
 
@@ -1225,6 +1230,11 @@ pub fn restoreCalc() void {
         graFont = 20;
         rv(std.mem.asBytes(&graFont), 1, "graFont", "uint8"); // a file without the key leaves 20, the standard font
         graFontCheck();
+    }
+    usbMode = USBMOD_DEFAULT;
+    rv(std.mem.asBytes(&usbMode), 1, "usbMode", "uint8"); // an older file without the key keeps USBMOD_DEFAULT
+    if (usbMode > USBMOD_MAX) {
+        usbMode = USBMOD_DEFAULT;
     }
     rv(std.mem.asBytes(&longPressFactor), 2, "longPressFactor", "int16"); // a file without the key leaves 0, factor 1
     rv(std.mem.asBytes(&doublePressFactor), 2, "doublePressFactor", "int16");

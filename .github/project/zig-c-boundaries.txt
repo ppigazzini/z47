@@ -13,6 +13,7 @@ build/tools/translate_c/jim_boundary.h
 build/firmware_audio_runtime.zig
 build/firmware_io_runtime.zig
 build/firmware_print_ir_runtime.zig
+build/firmware_console_runtime.zig
 build/host/gtk_gui_runtime.zig
 build/host/gtk_c47_main.zig
 build/host/gtk_gui_setup.zig
@@ -31,6 +32,7 @@ build/host/gtk_io.zig
 build/host/gtk_lcd_runtime.zig
 build/host/gtk_printer_window.zig
 build/host/gtk_keys_runtime.zig
+build/host/gtk_tport_runtime.zig
 build/host/gtk_calc_thread.zig
 build/host/t47_dsl.zig
 build/host/t47_value.zig
@@ -166,6 +168,8 @@ src/shell/display/text/char_string.zig
 src/shell/plot/graph_text.zig
 src/shell/timer.zig
 src/shell/extensions/radio_button_catalog.zig
+src/shell/extensions/serial_console.zig
+src/shell/extensions/usbcon.zig
 src/shell/debug.zig
 src/core/analysis/solve_runtime.zig
 src/core/analysis/tvm.zig

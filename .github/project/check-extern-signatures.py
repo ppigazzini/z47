@@ -317,6 +317,11 @@ def mismatches(decls, defs, aliases, file_aliases=None):
 # prototype. A site passes when one of its own names (the enclosing function, the
 # constant, the type alias or the offset constant) names that function, and its
 # type matches the prototype.
+#
+# dmcp_rom.zig keeps one table for both boards, so every offset the DM42 SDK
+# defines must name the same function in the DMCP5 SDK. The DMCP5 SDK may define
+# more: those calls exist only on the DMCP5 and are read from its own header. A
+# prototype that differs between the SDKs is a problem only for a call z47 binds.
 
 SDK_DIRS = ("upstream/dep/DMCP_SDK/dmcp", "upstream/dep/DMCP5_SDK/dmcp")
 C_TYPES = {
@@ -400,17 +405,25 @@ def squash(name: str) -> str:
 def rom_sites(repo_root: Path, file_aliases):
     tables = [sdk_table(repo_root / d) for d in SDK_DIRS]
     problems, checked = [], 0
-    offsets, protos = tables[0]
+    base_offsets, base_protos = tables[0]
+    if not base_offsets:
+        return [f"{SDK_DIRS[0]}/lft_ifc.h: no LIBRARY_FN_BASE entries read"], 0
+    offsets, protos = dict(base_offsets), dict(base_protos)
+    differing = {}  # name -> the SDK whose prototype differs from the DM42 SDK's
     for d, (o, pr) in zip(SDK_DIRS[1:], tables[1:], strict=True):
-        if o != offsets:
+        moved = sorted(off for off, name in base_offsets.items() if o.get(off) != name)
+        if moved:
             problems.append(
-                f"{d}/lft_ifc.h: its offsets differ from {SDK_DIRS[0]}'s; one table no longer fits both boards"
+                f"{d}/lft_ifc.h: offsets {moved} name other functions than in {SDK_DIRS[0]}'s;"
+                " one table no longer fits both boards"
             )
-        for name in sorted(set(pr) & set(protos)):
-            if pr[name] != protos[name]:
-                problems.append(f"{d}: {name} has a different prototype from {SDK_DIRS[0]}'s")
-    if not offsets:
-        return [*problems, f"{SDK_DIRS[0]}/lft_ifc.h: no LIBRARY_FN_BASE entries read"], 0
+        for off, name in o.items():
+            offsets.setdefault(off, name)
+        for name, proto in pr.items():
+            if name not in protos:
+                protos[name] = proto
+            elif proto != protos[name]:
+                differing[name] = d
     files = subprocess.run(
         ["git", "ls-files", *ROOTS], cwd=repo_root, capture_output=True, text=True, check=True
     ).stdout.split()
@@ -421,6 +434,11 @@ def rom_sites(repo_root: Path, file_aliases):
         p, c = rom_in_text(rel, text, offsets, protos, file_aliases)
         problems += p
         checked += c
+        for name, d in differing.items():
+            if re.search(r"\b" + re.escape(name) + r"\b", text):
+                problems.append(
+                    f"{rel}: binds {name}, whose prototype in {d} differs from {SDK_DIRS[0]}'s"
+                )
     return problems, checked
 
 

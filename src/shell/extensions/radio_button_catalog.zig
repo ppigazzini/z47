@@ -85,6 +85,7 @@ const RB_FP: u8 = 151;
 const RB_RX: u8 = 152;
 const RB_RM: u8 = 167; // RMODE
 const CB_DRG: u8 = 168; // DRG menu
+const CB_USB: u8 = 179; // USB menu: a stream of S.MOD
 
 extern var longPressFactor: i16;
 extern var doublePressFactor: i16;
@@ -214,6 +215,7 @@ const ITM_DSP: u16 = 1573;
 const ITM_SET_ADM: u16 = 2764;
 const ITM_SET_GRAMOD: u16 = 2742;
 const ITM_SET_GRFNT: u16 = 1342;
+const ITM_SET_USBMOD: u16 = 1381;
 const ITM_SET_RM: u16 = 1325;
 const ITM_SET_DRM: u16 = 1336;
 const ITM_SET_42ALPHAX: u16 = 1327;
@@ -283,6 +285,7 @@ extern var displayStackSHOIDISP: u8;
 extern var displayFormatDigits: u8;
 extern var graMod: u8;
 extern var graFont: u8;
+extern var usbMode: u8;
 extern var exponentLimit: i16;
 extern var dispBase: u8;
 extern var significantDigits: u8;
@@ -462,6 +465,11 @@ pub export const indexOfRadioCbEepromItems linksection(code_data_section) = [_]r
     .{ .itemNr = 1948, .param = 49184, .radioButton = 142 },
     .{ .itemNr = 1853, .param = 32837, .radioButton = 142 },
     .{ .itemNr = 1860, .param = 32884, .radioButton = 142 }, // ITM_TOPFX FLAG_TOPFX
+    .{ .itemNr = 1380, .param = 32886, .radioButton = 142 }, // ITM_SERCON FLAG_SERCON, SetSetting
+    .{ .itemNr = 1385, .param = 1, .radioButton = CB_USB }, // ITM_SNDSCR USBMOD_LCD, fnUsbModeBit
+    .{ .itemNr = 1386, .param = 2, .radioButton = CB_USB }, // ITM_SNDKEY USBMOD_KEYS
+    .{ .itemNr = 1387, .param = 4, .radioButton = CB_USB }, // ITM_SNDPRF USBMOD_PRINTF
+    .{ .itemNr = 1388, .param = 8, .radioButton = CB_USB }, // ITM_SNDIR USBMOD_IR
     .{ .itemNr = 2730, .param = 32882, .radioButton = 142 }, // ITM_M_ALL FLAG_M_ALL
     .{ .itemNr = 1851, .param = 32779, .radioButton = 142 },
     .{ .itemNr = 1852, .param = 32780, .radioButton = 142 },
@@ -491,6 +499,7 @@ pub export const indexOfRadioCbEepromItems linksection(code_data_section) = [_]r
     .{ .itemNr = 1899, .param = 32842, .radioButton = 142 },
     .{ .itemNr = 1798, .param = 32836, .radioButton = 142 },
     .{ .itemNr = 2932, .param = 32880, .radioButton = 142 }, // ITM_AUTOVALID / FLAG_AUTOVALID, SetSetting
+    .{ .itemNr = 1901, .param = 32885, .radioButton = 142 }, // ITM_GRFRHS FLAG_GRFRHS, SetSetting
     .{ .itemNr = 1858, .param = 198, .radioButton = 142 },
     .{ .itemNr = 2191, .param = 214, .radioButton = 142 },
     .{ .itemNr = 1985, .param = 32857, .radioButton = 142 },
@@ -611,6 +620,7 @@ pub export const systemFlagParams linksection(code_data_section) = [_]u16{
     49184, // FLAG_PRTACT
     32837, // FLAG_ERPN
     32884, // FLAG_TOPFX
+    32886, // FLAG_SERCON
     32882, // FLAG_M_ALL
     32779, // FLAG_CARRY
     32780, // FLAG_OVERFLOW
@@ -648,6 +658,7 @@ pub export const systemFlagParams linksection(code_data_section) = [_]u16{
     32870, // FLAG_3DXYZ
     32787, // FLAG_TRACE
     32880, // FLAG_AUTOVALID
+    32885, // FLAG_GRFRHS
 };
 
 // ===========================================================================
@@ -722,6 +733,10 @@ pub export fn fnCbIsSet(item: i16) callconv(.c) i8 {
                 CB_DRG => if (comptime option_drg_cfg) {
                     is_cb = true;
                     cb_param = ((drgConfig >> @intCast(param)) & 1) != 0;
+                },
+                CB_USB => {
+                    is_cb = true;
+                    cb_param = (usbMode & param) != 0;
                 },
                 RB_KY => {
                     rb_param = calcModel;
@@ -879,6 +894,7 @@ pub export fn fnItemShowValue(item: i16) callconv(.c) i16 {
         } else if (notCoded(itemNr)) {
             result = ITEM_NOT_CODED;
         },
+        ITM_SET_USBMOD => result = usbMode,
         // the factor in percent: 3 digits fit beside the label
         ITM_SET_LPFCT => if (option_lp_dp_timing) {
             result = @intCast(@divTrunc(10000 + @as(i32, longPressFactor), 100));

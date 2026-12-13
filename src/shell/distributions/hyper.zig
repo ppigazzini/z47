@@ -813,7 +813,6 @@ pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n
     var mean: real_t = undefined;
     var midpoint: real_t = undefined;
     var step: real_t = undefined;
-    var tolerance: real_t = undefined;
     var upper: real_t = undefined;
     var width: real_t = undefined;
 
@@ -863,7 +862,6 @@ pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n
             break;
         }
     }
-    dr.WP34S_SetPowerOfTen(-37, &tolerance);
     iteration = 0;
     while (iteration < 200) : (iteration += 1) {
         dr.realSubtract(&high, &low, &width, &dr.ctxtReal39);
@@ -871,7 +869,7 @@ pub fn qfHypergeometric(x: *const real_t, k0: *const real_t, n: *const real_t, n
             dr.realCopy(&high, res);
             return;
         }
-        if (!dr.realIsZero(&low) and dr.WP34S_RelativeError(&low, &high, &tolerance, &dr.ctxtReal39)) {
+        if (!dr.realIsZero(&low) and dr.WP34S_RelativeError(&low, &high, -37, &dr.ctxtReal39)) {
             dr.realAdd(&low, &high, &midpoint, &dr.ctxtReal39);
             dr.realMultiply(&midpoint, dr.const1on2(), &midpoint, &dr.ctxtReal39);
             dr.realCopy(&midpoint, res);

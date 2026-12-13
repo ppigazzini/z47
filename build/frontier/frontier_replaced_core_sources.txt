@@ -8,7 +8,9 @@ c47Extensions/graphs.c
 c47Extensions/inlineTest.c
 c47Extensions/jm.c
 c47Extensions/radioButtonCatalog.c
+c47Extensions/serialConsole.c
 c47Extensions/textfiles.c
+c47Extensions/usbcon.c
 c47Extensions/xeqm.c
 charString.c
 c47Extensions/addons.c

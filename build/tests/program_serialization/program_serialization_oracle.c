@@ -25,6 +25,11 @@
 #define _exportProgram oracle_exportProgram
 #define _fnExportProgram oracle_fnExportProgramImpl
 #define indents oracle_indents
+#define programBytesOfLabel oracle_programBytesOfLabel
+#define loadProgramBytes oracle_loadProgramBytes
+#define reserveProgramBytes oracle_reserveProgramBytes
+#define releaseProgramBytes oracle_releaseProgramBytes
+#define trimProgramBytes oracle_trimProgramBytes
 
 // c43 calls these before defining them. Declared after the renames so the
 // declarations carry the same names as the definitions.

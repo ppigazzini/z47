@@ -36,6 +36,7 @@ static int         keyCount        = 0;
 static hostEvent_t hostEvents[HOST_EVENT_SLOTS];
 static int         nextHostEvent   = 0;
 static bool_t      pushedKeyDown   = false;      // a press was pushed and its release not yet
+static int         scanKey         = 0;          // Returned by sys_last_scan(): the key of the last press, 0 after a release
 static bool_t      keysFromGui     = false;      // the main loop runs and the GTK thread pushes the keys; otherwise a script pushes them itself
 static bool_t      quitPending     = false;      // the window was closed, and the main loop has not yet switched the calculator off
 static gint64      timerDeadline[SYS_TIMERS];    // monotonic time in µs, 0 while the timer does not run
@@ -109,6 +110,7 @@ void keyPushKey(const char *data, bool_t press, uint8_t button) {
   }
   pushLocked(press ? keyCodeOf(data) : 0);
   pushedKeyDown = press;
+  scanKey       = press ? keyCodeOf(data) : 0;
   g_mutex_unlock(&keyMutex);
 }
 
@@ -229,8 +231,17 @@ int key_push(int k1) {
   g_mutex_lock(&keyMutex);
   pushLocked(k1);
   pushedKeyDown = (k1 > 0);
+  scanKey       = (k1 > 0 && !keyIsHostEvent(k1)) ? k1 : 0;
   g_mutex_unlock(&keyMutex);
   return 1;
+}
+
+
+void sys_last_scan(int *k1, int *k2) {
+  g_mutex_lock(&keyMutex);
+  *k1 = scanKey;
+  g_mutex_unlock(&keyMutex);
+  *k2 = 0;
 }
 
 

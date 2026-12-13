@@ -111,6 +111,20 @@ KNOWN_FUNC_MAP = {
     # An items.c macro that resolves to itemToBeCoded whenever USECURVES is #undef
     # (true on every z47 target), which the mirror binds directly.
     "conditionalPCURVE": "&itemToBeCoded",
+    # items.c's SER_* macros name the serial console's functions under OPTION_SERCON
+    # and itemToBeCoded without it. defines.h defines OPTION_SERCON for the host and
+    # for every DMCP package, so each resolves to the function it names, which the
+    # mirror binds directly.
+    "SER_fnGetFlag": "ext_fnGetSystemFlag",
+    "SER_SetSetting": "ext_SetSetting",
+    "SER_fnUsbSend": "ext_fnUsbSend",
+    "SER_fnUsbReceive": "ext_fnUsbReceive",
+    "SER_fnUsbSendBytes": "ext_fnUsbSendBytes",
+    "SER_fnUsbSendProgram": "ext_fnUsbSendProgram",
+    "SER_fnUsbReceiveProgram": "ext_fnUsbReceiveProgram",
+    "SER_fnUsbMode": "ext_fnUsbMode",
+    "SER_fnGetUsbMode": "ext_fnGetUsbMode",
+    "SER_fnUsbModeBit": "ext_fnUsbModeBit",
 }
 
 

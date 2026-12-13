@@ -107,6 +107,11 @@ extern fn z47_startup_init_ui(argc: *c_int, argv: *[*][*:0]u8) void;
 extern fn z47_startup_enter_mainloop() void;
 extern fn restoreCalc() void;
 extern fn fnC47Show(fnShow_param: u16) void;
+extern fn serialConsoleApply() void;
+// The GTK timer of the tport owner that polls the serial console port.
+const SERCON_TIMER_MS: c_uint = 20; // Period of serconTimer, in milliseconds
+extern fn serconTimer(unusedData: ?*anyopaque) callconv(.c) c_int;
+extern fn gdk_threads_add_timeout(interval: c_uint, function: *const fn (?*anyopaque) callconv(.c) c_int, data: ?*anyopaque) c_uint;
 extern var temporaryInformation: u8;
 extern fn fnRESET_MyM(param: u16) void;
 extern fn fnKeysManagement(choice: u16) void;
@@ -611,6 +616,7 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
         if (temporaryInformation == TI_SHOWNOTHING) {
             fnC47Show(ITM_NOP);
         }
+        serialConsoleApply(); // Applies the restored S.CON and S.MOD, as doLoad does
     }
 
     if (calcModelNew != 255) {
@@ -713,6 +719,9 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
 
     refreshScreen(190);
 
+    if (comptime opts.serial_console) {
+        _ = gdk_threads_add_timeout(SERCON_TIMER_MS, &serconTimer, null); // serconTimer polls the serial console port while S.CON is set
+    }
     keyFromGui(true);
     guiStartCalcThread(&calcThreadMain, null);
     z47_startup_enter_mainloop();

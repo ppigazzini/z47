@@ -1414,7 +1414,7 @@ pub export fn getRealMatrixColumnWidths(matrix: *const real34Matrix_t, prefixWid
     const maxCols: usize = maxColsIn;
 
     // The SHOW starting count
-    var startDigitCountDown: u16 = @intCast(imax(imin(@as(c_int, displayFormatDigits) * (if (displayFormat == DF_ALL) @as(c_int, 2) else @as(c_int, 1)), imax(@divTrunc(@as(c_int, 50), cols) - 2, 0)), 10));
+    var startDigitCountDown: u16 = @intCast(imax(imin(@as(c_int, displayFormatDigits) * (if (displayFormat == DF_ALL) @as(c_int, 2) else @as(c_int, 1)), imax(@divTrunc(@as(c_int, 50), if (cols < 1) 1 else cols) - 2, 0)), 10));
     if (showPage) {
         startDigitCountDown = 34; // start at full precision
         if (displayFormat == DF_SF) {
@@ -1949,7 +1949,7 @@ pub export fn getComplexMatrixColumnWidths(matrix: *const complex34Matrix_t, pre
 
     // The SHOW starting count
     var startDigitCountDown: c_int = if (showPage) 34 // start at full precision
-        else imax(imin(@as(c_int, displayFormatDigits) * (if (displayFormat == DF_ALL) @as(c_int, 2) else @as(c_int, 1)), imax(@divTrunc(@as(c_int, 50), cols) - 2, 0)), 10);
+        else imax(imin(@as(c_int, displayFormatDigits) * (if (displayFormat == DF_ALL) @as(c_int, 2) else @as(c_int, 1)), imax(@divTrunc(@as(c_int, 50), if (cols < 1) 1 else cols) - 2, 0)), 10);
     if (showPage and displayFormat == DF_SF) {
         startDigitCountDown = 33; // SIG n shows n+1 digits
     } else if (showPage and displayFormat == DF_FIX) { // cap FIX at 34 total digits

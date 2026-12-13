@@ -81,11 +81,6 @@ pub export fn WP34S_LU_decomposition(matrix: *const real34Matrix_t, lu: *real34M
             var max: real_t = undefined;
             var t: real_t = undefined;
             var u: real_t = undefined;
-            // An update that cancels to below this fraction of its value is set
-            // to zero.
-            var tolerance: real_t = undefined;
-            runtime.realSetOne(&tolerance);
-            tolerance.exponent = 2 - runtime.ctxtReal75.digits;
             const nz: usize = n;
             var k: usize = 0;
             while (k < nz) : (k += 1) {
@@ -143,7 +138,9 @@ pub export fn WP34S_LU_decomposition(matrix: *const real34Matrix_t, lu: *real34M
                         realCopy(&tmp_mat[i * nz + j], &t);
                         runtime.realSubtract(&t, &max, &u, &runtime.ctxtReal75);
                         runtime.realDivide(&u, &t, &max, &runtime.ctxtReal75); // condition number
-                        if (math_comparison_reals.realCompareAbsLessThan(&max, &tolerance)) {
+                        // An update that cancels to below 10^(2 - digits) of its
+                        // value is set to zero.
+                        if (math_comparison_reals.errorBelowTolerance(&max, abi.constants.const_1(), 2 - runtime.ctxtReal75.digits)) {
                             runtime.realSetZero(&tmp_mat[i * nz + j]);
                         } else {
                             realCopy(&u, &tmp_mat[i * nz + j]);

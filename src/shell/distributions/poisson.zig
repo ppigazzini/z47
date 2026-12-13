@@ -241,7 +241,6 @@ pub fn wp34sQfPoisson(x: *const real_t, lambda: *const real_t, res: *real_t, rea
     var width: real_t = undefined;
     var midpoint: real_t = undefined;
     var difference: real_t = undefined;
-    var tolerance: real_t = undefined;
     var large_lambda: real_t = undefined;
     var value: real_t = undefined;
 
@@ -297,7 +296,6 @@ pub fn wp34sQfPoisson(x: *const real_t, lambda: *const real_t, res: *real_t, rea
         }
     }
 
-    dr.WP34S_SetPowerOfTen(-37, &tolerance);
     iteration = 0;
     while (iteration < 200) : (iteration += 1) {
         dr.realSubtract(&high, &low, &width, &dr.ctxtReal39);
@@ -305,7 +303,7 @@ pub fn wp34sQfPoisson(x: *const real_t, lambda: *const real_t, res: *real_t, rea
             dr.realCopy(&high, res);
             return;
         }
-        if (!dr.realIsZero(&low) and dr.WP34S_RelativeError(&low, &high, &tolerance, &dr.ctxtReal39)) {
+        if (!dr.realIsZero(&low) and dr.WP34S_RelativeError(&low, &high, -37, &dr.ctxtReal39)) {
             dr.realAdd(&low, &high, &value, &dr.ctxtReal39);
             dr.realMultiply(&value, dr.const1on2(), &value, &dr.ctxtReal39);
             dr.realCopy(&value, res);

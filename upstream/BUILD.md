@@ -33,6 +33,8 @@ make dmcp f=1               - Fast c47 DMCP build, reuse build dir, skip GMP reb
 ## Testing & Documentation
 ```
 make test                   - Run test suite (cleans first to ensure no ASAN contamination)
+make test N=4               - Run test suite with 4 processes, one test file each (default one per processor, one left free from 4 processors up); N=1 runs the whole list in one process
+make repeattest T="zeta ln" - Run only the named test files, without cleaning first (T works with make test too)
 make repeattest             - Run test suite incrementally (only rebuilds program if sources changed)
 make test_asan              - Run test suite with AddressSanitizer enabled
 make testPgms               - Generate test programs
