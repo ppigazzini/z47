@@ -127,6 +127,7 @@ extern var pcg32_global: pcg32_random_t;
 extern var firstGregorianDay: u32;
 extern var graMod: u8;
 extern var graFont: u8;
+extern var usbMode: u8;
 extern var longPressFactor: i16;
 extern var doublePressFactor: i16;
 extern var alphaRegister: u16;
@@ -477,6 +478,7 @@ pub fn writeSaveSections() void {
     if (comptime option_atext_fonts) {
         saveField("graFont", "%u\n", .{cu(graFont)});
     }
+    saveField("usbMode", "%u\n", .{cu(usbMode)});
     saveField("longPressFactor", "%d\n", .{ci(longPressFactor)});
     saveField("doublePressFactor", "%d\n", .{ci(doublePressFactor)});
     saveField("lastDenominator", "%u\n", .{cu(lastDenominator)});

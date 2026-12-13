@@ -54,6 +54,13 @@ fn real34Copy(source: *const real34_t, destination: *real34_t) void {
 
 const complex34Copy = abi.complex34Copy;
 
+/// MATRIX_DIMENSIONS_VALID (matrix.h): 1 to 4095 rows and 1 to 4095 columns.
+/// matrixRows and matrixColumns are 12-bit fields, and a matrix has at least one
+/// row and one column.
+pub fn matrixDimensionsValid(rows: u16, cols: u16) bool {
+    return rows != 0 and cols != 0 and rows <= 4095 and cols <= 4095;
+}
+
 fn reportRamFullInfo(comptime function_name: [*:0]const u8, comptime info: [*:0]const u8) void {
     if (runtime.extra_info_on_calc_error) {
         runtime.moreInfoOnError(function_name, info, null, null);
@@ -70,7 +77,7 @@ fn reportRamFull(comptime function_name: [*:0]const u8, comptime info: [*:0]cons
 pub export fn realMatrixInit(matrix: *real34Matrix_t, rows: u16, cols: u16) callconv(.c) bool {
     const needed_size = @as(usize, rows) * @as(usize, cols) * real34_size_in_blocks;
     matrix.header.mtag = @intCast(runtime.amNone);
-    if (!isMemoryBlockAvailable(needed_size, 2, 0.1)) {
+    if (!matrixDimensionsValid(rows, cols) or !isMemoryBlockAvailable(needed_size, 2, 0.1)) {
         matrix.header.matrixColumns = 0;
         matrix.header.matrixRows = 0;
         matrix.matrixElements = null;
@@ -121,7 +128,7 @@ pub export fn realMatrixIdentity(matrix: *real34Matrix_t, size: u16) callconv(.c
 pub export fn complexMatrixInit(matrix: *complex34Matrix_t, rows: u16, cols: u16) callconv(.c) bool {
     const needed_size = @as(usize, rows) * @as(usize, cols) * complex34_size_in_blocks;
     matrix.header.mtag = @intCast(runtime.amNone);
-    if (!isMemoryBlockAvailable(needed_size, 2, 0.1)) {
+    if (!matrixDimensionsValid(rows, cols) or !isMemoryBlockAvailable(needed_size, 2, 0.1)) {
         matrix.header.matrixColumns = 0;
         matrix.header.matrixRows = 0;
         matrix.matrixElements = null;

@@ -107,6 +107,8 @@ comptime {
     _ = @import("shell/plot/graph_text.zig");
     _ = @import("shell/timer.zig");
     _ = @import("shell/extensions/radio_button_catalog.zig");
+    _ = @import("shell/extensions/serial_console.zig");
+    _ = @import("shell/extensions/usbcon.zig");
     _ = @import("shell/debug.zig");
 }
 const printer_control = @import("shell/print/printer_control.zig");

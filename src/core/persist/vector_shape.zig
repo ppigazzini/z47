@@ -48,6 +48,13 @@ pub fn clampToRegisterCapacity(dims: Dims, element_blocks: u32, header_blocks: u
     return dims;
 }
 
+/// Whether both dimensions of a matrix are from 1 to 4095 (matrix.h
+/// MATRIX_DIMENSIONS_VALID). A shape the capacity clamp refused is 0 by 0, so it
+/// fails this too.
+pub fn dimensionsValid(dims: Dims) bool {
+    return dims.rows != 0 and dims.cols != 0 and dims.rows <= 4095 and dims.cols <= 4095;
+}
+
 /// Whether a `rows`x`cols` matrix is a 2D vector (1x2 or 2x1).
 pub fn is2dVector(rows: u16, cols: u16) bool {
     return (rows == 1 and cols == 2) or (rows == 2 and cols == 1);

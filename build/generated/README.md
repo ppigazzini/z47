@@ -11,12 +11,11 @@ It is NOT a parity claim, and it deliberately lives outside `upstream/`. It used
 be written into `upstream/res/testPgms/testPgms.bin`, which meant a z47 build product
 sat inside the vendored tree and the imported tree could never match its pin.
 
-**Open question, unresolved:** z47's generator emits 22179 bytes; upstream's committed
-`res/testPgms/testPgms.bin` is 22205. The item table is byte-identical to upstream's
-(2871 rows, held by `audit-item-table-parity.py`), so either z47's port of
-`generateTestPgms` diverges from upstream's, or upstream's committed image is stale
-against its own generator. Worth settling — it is a 26-byte difference in an artefact
-that ships to calculators. The full testSuite passes on either image.
+z47's generator and upstream's agree: where upstream's committed
+`res/testPgms/testPgms.bin` has differed from this baseline, upstream's copy lagged
+its own generator, and its next regeneration matched z47's output. Whether the two
+agree at the current pin is what
+`cmp build/generated/testPgms.bin upstream/res/testPgms/testPgms.bin` prints.
 
 What actually runs and ships is upstream's copy: the host package stages it from the
 imported tree, and the simulator and testSuite open `res/testPgms/testPgms.bin`

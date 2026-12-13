@@ -37,6 +37,7 @@ pub fn addToModule(
     calcmodel: u8,
     t47_dsl: bool,
     t47: bool,
+    linkage: build_common.Linkage,
 ) void {
 
     // Options consumed by gtk_c47_main.zig (the ported main()): the
@@ -55,6 +56,10 @@ pub fn addToModule(
     // VERBOSE_MINIMUM: defines.h defines it and undefines it under T47, the
     // `make t47` build; the testSuite, which also undefines it, has no GUI.
     gtk_options.addOption(bool, "verbose_minimum", !t47);
+    // SERIAL_CONSOLE_AVAILABLE: the simulator's serial console (SERCON_SIM),
+    // whose port the tport object runs.
+    const serial_console = build_common.serialConsoleAvailable(.host, linkage);
+    gtk_options.addOption(bool, "serial_console", serial_console);
     // res/ is an imported-upstream path, so in the dev layout it sits under
     // UPSTREAM_ROOT rather than beside build.zig. relocateToResourceDir() probes
     // this subdirectory as well when walking up from the executable; a packaged
@@ -118,4 +123,22 @@ pub fn addToModule(
     module.addObject(hal_runtime);
     module.addObject(io_runtime);
     module.addObject(lcd_runtime);
+
+    if (serial_console) {
+        const tport_runtime = b.addObject(.{
+            .name = b.fmt("{s}-gtk-tport-runtime", .{name_prefix}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("build/host/gtk_tport_runtime.zig"),
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .imports = &.{.{ .name = "abi", .module = abi_module }},
+            }),
+        });
+        module.addObject(tport_runtime);
+        // The TCP and WebSocket ports of the serial console.
+        if (target.result.os.tag == .windows) {
+            module.linkSystemLibrary("ws2_32", .{ .use_pkg_config = .no });
+        }
+    }
 }

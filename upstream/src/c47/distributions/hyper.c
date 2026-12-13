@@ -782,7 +782,7 @@
 
 
   void qf_Hypergeometric(const real_t *x, const real_t *k0, const real_t *n, const real_t *n0, real_t *res, realContext_t *realContext) {
-    real_t high, low, lower, mean, midpoint, step, tolerance, upper, width;
+    real_t high, low, lower, mean, midpoint, step, upper, width;
 
     if(realIsNaN(x) || !hyperParametersAreValid(k0, n, n0) || realCompareLessThan(x, const_0) || realCompareGreaterThan(x, const_1)) {
       realSetNaN(res);
@@ -829,14 +829,13 @@
         break;
       }
     }
-    WP34S_SetPowerOfTen(-37, &tolerance);
     for(int32_t iteration=0; iteration<200; iteration++) {
       realSubtract(&high, &low, &width, &ctxtReal39);
       if(realCompareLessEqual(&width, const_1)) {
         realCopy(&high, res);
         return;
       }
-      if(!realIsZero(&low) && WP34S_RelativeError(&low, &high, &tolerance, &ctxtReal39)) {
+      if(!realIsZero(&low) && WP34S_RelativeError(&low, &high, -37, &ctxtReal39)) {
         realAdd(&low, &high, &midpoint, &ctxtReal39);
         realMultiply(&midpoint, const_1on2, &midpoint, &ctxtReal39);
         realCopy(&midpoint, res);

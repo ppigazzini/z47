@@ -152,6 +152,12 @@ pub const lcd_refresh_dma: *const fn () callconv(.c) void = if (is_dmcp_build) @
 pub const lcd_refresh_wait: *const fn () callconv(.c) void = if (is_dmcp_build) @ptrFromInt(LIBRARY_FN_BASE + 648) else @extern(*const fn () callconv(.c) void, .{ .name = "lcd_refresh_wait" });
 pub const run_menu_item_sys: *const fn (line_id: u8) callconv(.c) c_int = @ptrFromInt(LIBRARY_FN_BASE + 728);
 pub const f_unlink: *const fn (path: [*]const u8) callconv(.c) FRESULT = @ptrFromInt(LIBRARY_FN_BASE + 768);
+// The serial console of DMCP5 3.58, the last entries of its table. The DM42's
+// table stops before them, and only a build with a console port reaches them;
+// the simulator provides the same calls over its own port.
+pub const usb_serial_read_line: *const fn (chan_nr: u8, buf: ?[*]u8, buflen: c_int, is_overflow: ?*u8) callconv(.c) c_int = if (is_dmcp_build) @ptrFromInt(LIBRARY_FN_BASE + 804) else @extern(*const fn (chan_nr: u8, buf: ?[*]u8, buflen: c_int, is_overflow: ?*u8) callconv(.c) c_int, .{ .name = "usb_serial_read_line" });
+pub const usb_serial_write: *const fn (chan_nr: u8, buf: [*]const u8, len: c_int) callconv(.c) void = if (is_dmcp_build) @ptrFromInt(LIBRARY_FN_BASE + 808) else @extern(*const fn (chan_nr: u8, buf: [*]const u8, len: c_int) callconv(.c) void, .{ .name = "usb_serial_write" });
+pub const usb_serial_ioctl: *const fn (op: c_int, val: c_int) callconv(.c) c_int = if (is_dmcp_build) @ptrFromInt(LIBRARY_FN_BASE + 812) else @extern(*const fn (op: c_int, val: c_int) callconv(.c) c_int, .{ .name = "usb_serial_ioctl" });
 
 // power_check_screen paints the low-battery screen and reports whether the power
 // is low; host has no battery, so it is never low there.

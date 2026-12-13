@@ -469,6 +469,7 @@ tempConv
 angleConv
 conversions
 conversionsSI
+hmsHrRoundTrip
 constants
 
 elec

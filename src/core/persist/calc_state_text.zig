@@ -44,6 +44,14 @@ pub fn toUint8(s: [*c]const u8) u8 {
 pub fn toUint16(s: [*c]const u8) u16 {
     return @truncate(strtoul(s, null, 10));
 }
+// A matrix dimension of a file. A number past 0xFFFF is returned as 0xFFFF,
+// which restoreRegister refuses: its low 16 bits can be a dimension of 1 to 4095.
+// WIDTH-CONTRACT: bounded -- past 2^32 strtoul gives ULONG_MAX where long is
+// 32-bit and the number where it is 64-bit; both exceed 0xFFFF, so both read 0xFFFF.
+pub fn toDimension(s: [*c]const u8) u16 {
+    const dimension = strtoul(s, null, 10);
+    return if (dimension > 0xFFFF) 0xFFFF else @intCast(dimension);
+}
 // WIDTH-CONTRACT: accepted -- see the family note above.
 pub fn toUint32(s: [*c]const u8) u32 {
     return @truncate(strtoul(s, null, 10));

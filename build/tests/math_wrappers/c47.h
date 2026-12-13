@@ -585,11 +585,10 @@ void convertUInt64ToShortIntegerRegister(int16_t sign, uint64_t value, uint32_t 
 void convertShortIntegerRegisterToUInt64(calcRegister_t reg, int16_t *sign, uint64_t *value);
 void convertShortIntegerRegisterToReal(calcRegister_t source, real_t *destination, realContext_t *real_context);
 void convertShortIntegerRegisterToReal34Register(calcRegister_t source, calcRegister_t destination);
-void convergenceTolerence(real_t *tol);
-bool_t WP34S_RelativeError(const real_t *x, const real_t *y, const real_t *tol, realContext_t *realContext);
-bool_t WP34S_AbsoluteError(const real_t *x, const real_t *y, const real_t *tol, realContext_t *realContext);
-bool_t WP34S_ComplexRelativeError(const cplx_t *x, const cplx_t *y, const real_t *tol, realContext_t *realContext);
-bool_t WP34S_ComplexAbsError(const cplx_t *x, const cplx_t *y, const real_t *tol, realContext_t *realContext);
+bool_t WP34S_RelativeError(const real_t *x, const real_t *y, int32_t tolExponent, realContext_t *realContext);
+bool_t WP34S_AbsoluteError(const real_t *x, const real_t *y, int32_t tolExponent, realContext_t *realContext);
+bool_t WP34S_ComplexRelativeError(const cplx_t *x, const cplx_t *y, int32_t tolExponent, realContext_t *realContext);
+bool_t WP34S_ComplexAbsError(const cplx_t *x, const cplx_t *y, int32_t tolExponent, realContext_t *realContext);
 void convertRealToResultRegister(const real_t *real, calcRegister_t dest, angularMode_t angle_mode);
 void convertRealToLongIntegerRegister(const real_t *real, calcRegister_t dest, enum rounding roundingMode);
 void convertReal34ToLongIntegerRegister(const real34_t *real, calcRegister_t dest, enum rounding roundingMode);

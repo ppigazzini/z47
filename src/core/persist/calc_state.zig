@@ -181,6 +181,11 @@ pub export fn toInt32(str: [*:0]const u8) i32 {
 // variable clears lastErrorCode.
 pub var shortIntegerRefused: bool = false;
 
+// True when a matrix of the file has a dimension outside 1 to 4095: the entry is
+// skipped, and the error is displayed at the end of the load as for a short
+// integer.
+pub var matrixRefused: bool = false;
+
 // EXTRA_INFO_ON_CALC_ERROR: the line of the file the last restored byte is on,
 // and that byte.
 pub var restoredLine: u32 = 0;
@@ -202,6 +207,7 @@ pub fn restore(buffer: [*c]u8, size: u32) u32 {
 
 pub fn startRestore() void {
     shortIntegerRefused = false;
+    matrixRefused = false;
     if (comptime calc_state_build_options.extra_info_on_calc_error) {
         restoredLine = 1;
         restoredByte = 0;

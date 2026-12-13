@@ -6,7 +6,7 @@
    "zone": "shell/display"
   },
   {
-   "size": 35,
+   "size": 30,
    "zone": "core/numeric"
   },
   {
@@ -30,6 +30,6 @@
    "zone": "core/state"
   }
  ],
- "files_in_cycles": 121,
+ "files_in_cycles": 116,
  "note": "Cycles in the @import graph, frozen by (size, zone) so a new cycle cannot hide behind a disappearing one. abi_cycles must reach 0 (the contract layer is the bottom). ccd/acd/nccd are printed, not gated or stored: Lakos's NCCD threshold assumes cycles cost compile time, and in z47 they cost neither compile time, flash nor test isolation."
 }

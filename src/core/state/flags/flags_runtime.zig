@@ -13,6 +13,8 @@ pub const FLAG_AUTOVALID: u16 = 0x8070;
 pub const FLAG_M_ALL: u16 = 0x8072;
 pub const FLAG_PL_2L: u16 = 0x8073;
 pub const FLAG_TOPFX: u16 = 0x8074;
+pub const FLAG_GRFRHS: u16 = 0x8075;
+pub const FLAG_SERCON: u16 = 0x8076;
 pub const FLAG_SBtime: u16 = 0x802d;
 pub const FLAG_SBwoy: u16 = 0x8057;
 pub const FLAG_CPXj: u16 = 0x8005;
@@ -130,7 +132,7 @@ const NOPARAM: u16 = 9876;
 const ERROR_WRITE_PROTECTED_SYSTEM_FLAG: u8 = 32;
 const MNU_EQ_EDIT: i16 = 3056;
 const C47_NULL: u16 = 65535;
-const ERR_REGISTER_LINE: calcRegister_t = stack_runtime.REGISTER_Z;
+pub const ERR_REGISTER_LINE: calcRegister_t = stack_runtime.REGISTER_Z;
 const REGISTER_X: calcRegister_t = stack_runtime.REGISTER_X;
 
 const formulaHeader_t = abi.FormulaHeader;

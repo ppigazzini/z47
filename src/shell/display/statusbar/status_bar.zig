@@ -1233,7 +1233,9 @@ fn showHideSerialIO() void {
         return;
     }
     if (didSystemFlagChange(SETTING_SIOICON)) {
-        _ = showStringAndClear(if (serialIOIconEnabled) STD_SERIAL_IO else "", &standardFont, @intCast(X_SERIAL_IO), 0, @intCast(X_PRINTER - X_SERIAL_IO), 20, vmNormal, true, false);
+        // X_PRINTER is X_SERIAL_IO, so the icon takes the room up to the user mode one.
+        _ = showStringAndClear(if (serialIOIconEnabled) STD_SERIAL_IO else "", &standardFont, @intCast(X_SERIAL_IO), 0, @intCast(X_USER_MODE - X_SERIAL_IO), 20, vmNormal, true, false);
+        frontier_screen.force_SBrefresh(force);
     }
 }
 
@@ -1244,6 +1246,7 @@ fn showHidePrinter() void {
     if (!sbPrinter()) return;
     if (didSystemFlagChange(SETTING_PRINTERICON)) {
         _ = showStringAndClear(if (printerIconEnabled) STD_PRINTER else "", &standardFont, @intCast(X_PRINTER), 0, @intCast(X_USER_MODE - X_PRINTER), 20, vmNormal, true, false);
+        frontier_screen.force_SBrefresh(force);
     }
 }
 

@@ -646,6 +646,8 @@ const TI_COPY_FROM_SHOW: u8 = 94;
 const TI_DATA_LOSS: u8 = 95;
 const TI_CLEAR_ALL_FLAGS: u8 = 96;
 const TI_FINISH: u8 = 157;
+const TI_USB_MODE: u8 = 158; // X prefixed
+const TI_USB_MODE_ONLY: u8 = 159; // X line blanked
 const TI_CLEAR_ALL_MENUS: u8 = 97;
 const TI_CLEAR_ALL_VARIABLES: u8 = 98;
 const TI_DEL_ALL_PRGMS: u8 = 99;
@@ -1007,6 +1009,7 @@ extern var lastErrorCode: u8;
 extern var displayStack: u8;
 extern var dispBase: u8;
 extern var graMod: u8;
+extern var usbMode: u8;
 extern var graFont: u8;
 extern var roundingMode: u8;
 extern var displayRoundingMode: u8;
@@ -3444,6 +3447,25 @@ fn _fnShowRModeTI(prefix: [*c]u8, prefixWidth: *i16) void {
     screenUpdatingMode |= SCRUPD_SKIP_STACK_ONE_TIME;
 }
 
+// S.MOD's streams, one bit each (serialConsole.h).
+const USBMOD_LCD: u8 = 1;
+const USBMOD_KEYS: u8 = 2;
+const USBMOD_PRINTF: u8 = 4;
+const USBMOD_IR: u8 = 8;
+
+// Shows S.MOD in front of X for S.MOD, S.MOD# and the USB menu check boxes,
+// highest bit first.
+fn _fnShowUsbModeTI(prefix: [*c]u8, prefixWidth: *i16) void {
+    abi.fmtCStr(prefix, "IR{d} PRT{d} KEY{d} LCD{d}", .{
+        @intFromBool((usbMode & USBMOD_IR) != 0),
+        @intFromBool((usbMode & USBMOD_PRINTF) != 0),
+        @intFromBool((usbMode & USBMOD_KEYS) != 0),
+        @intFromBool((usbMode & USBMOD_LCD) != 0),
+    });
+    prefixWidth.* = frontier_char_string.stringWidth(prefix, &standardFont, true, true) + 1;
+    screenUpdatingMode |= SCRUPD_SKIP_STACK_ONE_TIME;
+}
+
 // GRMOD 0 to 4.
 const grModWords: [*:0]const u8 = "set pixels\x00set pixels on cleared box\x00clear pixels\x00invert pixels\x00clear pixels on filled box";
 
@@ -4286,6 +4308,9 @@ fn _refreshRegisterLine(regist_in: calcRegister_t, restoreRegisterT: bool_t) voi
         } else if (temporaryInformation == TI_ROUNDING_MODE_ONLY and regist == REGISTER_X) {
             _fnShowRModeTI(&prefix, &prefixWidth);
             _ = showString(&prefix, &standardFont, 1, Y_POSITION_OF_REGISTER_X_LINE + TEMPORARY_INFO_OFFSET + 6, vmNormal, 1, 1);
+        } else if (temporaryInformation == TI_USB_MODE_ONLY and regist == REGISTER_X) {
+            _fnShowUsbModeTI(&prefix, &prefixWidth);
+            _ = showString(&prefix, &standardFont, 1, Y_POSITION_OF_REGISTER_X_LINE + TEMPORARY_INFO_OFFSET + 6, vmNormal, 1, 1);
         } else if (temporaryInformation == TI_BATTV and regist == REGISTER_X) {
             abi.fmtBufZ(&prefix, "V" ++ STD_SPACE_FIGURE ++ "=", .{});
             displayTemporaryInformationOnX(&prefix);
@@ -4929,6 +4954,8 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
         _fnShowSettingTI(prefix, prefixWidth_p);
     } else if (temporaryInformation == TI_DISPLAY_ROUNDING_MODE and regist == REGISTER_X) {
         _fnShowRModeTI2(prefix, prefixWidth_p, displayRoundingMode);
+    } else if (temporaryInformation == TI_USB_MODE and regist == REGISTER_X) {
+        _fnShowUsbModeTI(prefix, prefixWidth_p);
     } else if (temporaryInformation == TI_THETA_RADIUS) {
         if (regist == REGISTER_Y) {
             prefixWidth_p.* = setPrefix(prefix, "r =", indent);
@@ -5655,6 +5682,8 @@ fn refreshShortInteger(regist: calcRegister_t, origRegist: calcRegister_t, baseY
         _displaySigmaPlus(regist, prefix, prefixWidth_p, @intFromBool(noLine == 0));
     } else if (temporaryInformation == TI_STORCL and regist == REGISTER_X) {
         viewStoRcl(prefix, prefixWidth_p);
+    } else if (temporaryInformation == TI_USB_MODE and regist == REGISTER_X) {
+        _fnShowUsbModeTI(prefix, prefixWidth_p);
     }
     {
         frontier_display.shortIntegerToDisplayString(regist, tmpString, 1, noBaseOverride, @intCast(@as(i32, SCREEN_WIDTH) - prefixWidth_p.*));
@@ -5693,6 +5722,8 @@ fn refreshLongInteger(regist: calcRegister_t, origRegist: calcRegister_t, baseY:
         _fnShowSettingTI(prefix, prefixWidth_p);
     } else if (temporaryInformation == TI_DISPLAY_ROUNDING_MODE and regist == REGISTER_X) {
         _fnShowRModeTI2(prefix, prefixWidth_p, displayRoundingMode);
+    } else if (temporaryInformation == TI_USB_MODE and regist == REGISTER_X) {
+        _fnShowUsbModeTI(prefix, prefixWidth_p);
     } else if (temporaryInformation == TI_SOLVER_VARIABLE) {
         _displaySolverInput(regist, prefix, prefixWidth_p);
     } else if (temporaryInformation == TI_DERIV_STEP) {

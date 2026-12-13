@@ -38,12 +38,13 @@ fn getConvergenceInput(
 }
 
 pub fn isConverged(mode: u16) void {
+    // The tolerance is 10^tol: the display's significant digits, or 32 for all.
+    const digits: i32 = runtime.significantDigits;
+    const tol: i32 = if (digits == 0 or digits >= 32) -32 else -digits;
     var x: runtime.cplx_t = undefined;
     var y: runtime.cplx_t = undefined;
-    var tol: runtime.real_t = undefined;
     var is_complex = false;
 
-    runtime.convergenceTolerence(&tol);
     if (!getConvergenceInput(runtime.REGISTER_X, &x, &is_complex) or !getConvergenceInput(runtime.REGISTER_Y, &y, &is_complex)) {
         typeErrorX();
         return;
@@ -56,16 +57,16 @@ pub fn isConverged(mode: u16) void {
     } else if ((mode & 0x1) != 0) {
         runtime.setTemporaryInformation(
             if (is_complex)
-                runtime.WP34S_ComplexAbsError(&x, &y, &tol, &runtime.ctxtReal39)
+                runtime.WP34S_ComplexAbsError(&x, &y, tol, &runtime.ctxtReal39)
             else
-                runtime.WP34S_AbsoluteError(&x.Real, &y.Real, &tol, &runtime.ctxtReal39),
+                runtime.WP34S_AbsoluteError(&x.Real, &y.Real, tol, &runtime.ctxtReal39),
         );
     } else {
         runtime.setTemporaryInformation(
             if (is_complex)
-                runtime.WP34S_ComplexRelativeError(&x, &y, &tol, &runtime.ctxtReal39)
+                runtime.WP34S_ComplexRelativeError(&x, &y, tol, &runtime.ctxtReal39)
             else
-                runtime.WP34S_RelativeError(&x.Real, &y.Real, &tol, &runtime.ctxtReal39),
+                runtime.WP34S_RelativeError(&x.Real, &y.Real, tol, &runtime.ctxtReal39),
         );
     }
 }

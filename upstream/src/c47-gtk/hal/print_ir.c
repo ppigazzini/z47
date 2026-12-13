@@ -46,6 +46,7 @@ void sendByteIR(uint8_t c) {
   gchar buffer[8];
 
   printerWindowByte(c);
+  serialConsoleIrByte(c);
 
   buffer[0] = c;
   //set_IO_annunciator();

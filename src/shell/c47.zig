@@ -25,6 +25,9 @@ const dr = @import("distributions/distribution_runtime.zig");
 const dmcp_build: bool = build_options.dmcp_build;
 const old_hw: bool = build_options.old_hw;
 const option_mx_show: bool = build_options.option_mx_show;
+// SERIAL_CONSOLE_AVAILABLE: the build has a serial console port, the DMCP5
+// firmware's or the simulator's.
+const serial_console: bool = build_options.serial_console;
 
 // ---------------------------------------------------------------------------
 // Compile-time constants (from defines.h / typeDefinitions.h, probed)
@@ -167,6 +170,7 @@ pub export var fnKeyInCatalog: bool_t = false;
 pub export var hourGlassIconEnabled: bool_t = false;
 pub export var graMod: u8 = 0; // AGRAPH and ATEXT pixel operation, 0..4; a plain byte, not a reserved variable
 pub export var graFont: u8 = 0; // GRFNT: the code of the font ATEXT draws with, a row of screen.zig's aTextFonts
+pub export var usbMode: u8 = 0; // S.MOD, the serial console streams, one bit per stream: 0 to USBMOD_MAX
 // LP% and DP% minus 1, times 10000: 0 is the nominal delay, 5000 is one and a
 // half times it. Held as a factor so a file without the key restores the nominal.
 pub export var longPressFactor: i16 = 0;
@@ -202,6 +206,7 @@ pub export var updateOldConstants: bool_t = false;
 // Draw on an equation plots its left hand side; parseEquation reads this to
 // return the lhs and skip the rest of the formula.
 pub export var eqnDrawLhsOnly: bool_t = false;
+pub export var eqnDrawRhsOnly: bool_t = false;
 
 pub export var allSubroutineLevels: subroutineLevels_t = std.mem.zeroes(subroutineLevels_t);
 pub export var savedStatisticalSumsPointer: ?*real_t = null;
@@ -526,6 +531,14 @@ const main_loop = struct {
 
     const BUFFER_SUCCESS: u8 = 1;
 
+    // serialConsole.h: the key code the DMCP5 firmware puts in the key buffer
+    // when the PC sends L on channel 0, and how often the wait for a key ends
+    // while requests from the PC are answered.
+    const SERCON_KEY_REDRAW: c_int = 77;
+    const SERCON_REQUEST_POLL_MS: u32 = 50;
+    extern fn serialConsoleRequestPoll() void;
+    extern fn serialConsoleRequestWake() bool;
+
     extern fn refreshScreen(source: u16) void;
     extern fn refreshLcd() void;
     extern fn refreshTimer() void;
@@ -584,6 +597,13 @@ const main_loop = struct {
                 _ = outKeyBuffer(&outKey);
             }
             lastItem = SCREENDUMP_v;
+        }
+
+        if (comptime serial_console) {
+            if (key == SERCON_KEY_REDRAW) { // The PC sent L: lcd_forced_refresh() sends every screen row on the serial console
+                rom.lcd_forced_refresh();
+                key = -1;
+            }
         }
 
         if (38 <= key and key <= 43) { // Function key
@@ -647,6 +667,7 @@ const main_loop = struct {
 
         //** ** ** MAIN LOOP START ** ** **
         while (backToDMCP == false) {
+            serialConsoleRequestPoll(); // Answers the requests from the PC on the serial console, while S.CON is set
             if (rom.ST(rom.STAT_PGM_END) != 0 and rom.ST(rom.STAT_SUSPENDED) != 0) { // Already off and suspended
                 rom.CLR_ST(rom.STAT_RUNNING);
                 rom.sys_sleep();
@@ -654,7 +675,14 @@ const main_loop = struct {
                 rom.CLR_ST(rom.STAT_RUNNING);
 
                 if (nextTimerRefresh == 0) { // no timeout available
+                    const requestWake = serialConsoleRequestWake();
+                    if (requestWake) { // Wake up to answer the requests from the PC
+                        rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, SERCON_REQUEST_POLL_MS);
+                    }
                     rom.sys_sleep();
+                    if (requestWake) {
+                        rom.sys_timer_disable(TIMER_IDX_REFRESH_SLEEP);
+                    }
                 } else { // timeout available
                     var timeoutTime: u32 = rom.sys_current_ms();
                     if (nextTimerRefresh > timeoutTime) {
@@ -668,6 +696,9 @@ const main_loop = struct {
                     }
                     if (fnTimerGetStatus(TO_FN_EXEC) == TMR_RUNNING) {
                         timeoutTime = @min(timeoutTime, 15);
+                    }
+                    if (serialConsoleRequestWake()) {
+                        timeoutTime = @min(timeoutTime, SERCON_REQUEST_POLL_MS);
                     }
                     if (fnTimerGetStatus(TO_CL_DROP) == TMR_RUNNING or fnTimerGetStatus(TO_FN_LONG) == TMR_RUNNING or fnTimerGetStatus(TO_CL_LONG) == TMR_RUNNING) {
                         timeoutTime = @min(timeoutTime, 10);

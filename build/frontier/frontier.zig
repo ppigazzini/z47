@@ -297,6 +297,9 @@ pub fn addBuildOptions(
     // does. Left in, the hints would write the shared errorMessage buffer and
     // print on paths the C oracle compiles out.
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    // SERIAL_CONSOLE_AVAILABLE: the serial console owner and the main loop take
+    // the console port only in a build that has one.
+    build_options.addOption(bool, "serial_console", build_common.serialConsoleAvailable(options.board, options.linkage));
     build_options.addOption(bool, "dmcp_build", options.board.isDmcp());
     build_options.addOption(bool, "old_hw", options.board.isOldHw());
     // RAM_SIZE_IN_BLOCKS, from defines.h.

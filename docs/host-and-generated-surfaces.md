@@ -64,6 +64,16 @@ objects added by `gtk_gui.addToModule` (`gtk_gui_runtime.zig`,
 `gtk_keys_runtime.zig`, `gtk_calc_thread.zig`, `gtk_printer_window.zig`, and
 the wider `gtk_gui_*.zig` set).
 
+The simulators also carry the serial console that S.CON switches on.
+`../src/shell/extensions/usbcon.zig` provides the DMCP5 firmware's
+`usb_serial_*` calls over the port that `../build/host/gtk_tport_runtime.zig`
+runs: a pseudo-terminal linked as `c47-sercon` or `r47-sercon` in the temporary
+folder (Linux and macOS), TCP port 4047 and a WebSocket on TCP port 4048, all on
+127.0.0.1. `gtk_gui.addToModule` adds the port only where
+`build_common.serialConsoleAvailable` says the build has a console, which for the
+host is the product linkage: the simulators, never the testSuite or a parity
+lane. On Windows that object links `ws2_32`, a system library.
+
 As on the calculator, the simulator runs the core's main loop (`mainLoop` in
 `../src/shell/c47.zig`): GTK keeps the main thread and the calculator code runs
 in a thread of its own. The GTK thread only pushes keys, mouse clicks and PC

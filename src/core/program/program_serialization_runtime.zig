@@ -253,6 +253,15 @@ pub fn displayCorruptedDataError() void {
     io_owned.displayCorruptedDataError();
 }
 
+/// EXTRA_INFO_ON_CALC_ERROR: the function and the reason under the error.
+pub fn moreInfo(where: [*:0]const u8, what: [*:0]const u8) void {
+    io_owned.moreInfo(where, what);
+}
+
+/// When not null, the program byte reader takes the program bytes from here,
+/// one per call, instead of from the open file.
+pub var programBytes: ?[*]const u8 = null;
+
 pub fn getFreeRamMemoryBytes() u32 {
     return io_owned.getFreeRamMemoryBytes();
 }

@@ -19,6 +19,26 @@ const host_generated = @import("generated.zig");
 const host_platform = @import("platform.zig");
 const host_types = @import("types.zig");
 
+// The src/c47 files upstream compiles into its simulator alone, never into its
+// core list (usbcon_src in src/c47/meson.build). The core list is what the
+// math-only lanes compile as C, beside testSuite.c; the simulator takes these
+// from their Zig owners, which frontier_replaced_core_sources.txt lists.
+const replaced_core_sources = [_][]const u8{
+    "c47Extensions/usbcon.c",
+};
+
+fn withoutSimulatorOnlySources(b: *std.Build, sources: [][]const u8) ![][]const u8 {
+    var kept = try std.ArrayList([]const u8).initCapacity(b.allocator, sources.len);
+    errdefer kept.deinit(b.allocator);
+    outer: for (sources) |source| {
+        for (replaced_core_sources) |replaced| {
+            if (std.mem.eql(u8, source, replaced)) continue :outer;
+        }
+        try kept.append(b.allocator, source);
+    }
+    return try kept.toOwnedSlice(b.allocator);
+}
+
 pub fn prepareContext(
     b: *std.Build,
     optimize: std.lang.Optimize,
@@ -27,7 +47,7 @@ pub fn prepareContext(
 ) !host_types.Context {
     const host_target = build_common.resolveBuildHostTarget(b);
     const common = try host_platform.resolveCommonConfig(b, host_target, raspberry, decnumber_fastmul);
-    const core_sources = try build_common.collectRelativeCFiles(b, build_common.upstreamPathString(b, "src/c47"));
+    const core_sources = try withoutSimulatorOnlySources(b, try build_common.collectRelativeCFiles(b, build_common.upstreamPathString(b, "src/c47")));
     const core_sources_without_shortint = try shortint.filterCoreSources(b, core_sources);
     const core_sources_without_register_metadata = try register_metadata.filterCoreSources(b, core_sources_without_shortint);
     const core_sources_without_state = try stack.filterCoreSources(b, core_sources_without_register_metadata);

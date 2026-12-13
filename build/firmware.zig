@@ -880,6 +880,9 @@ fn addFirmwareElfBuild(
     for (firmwareArchFlags(config.board)) |flag| cmd.addArg(flag);
     for (firmware_common_c_flags) |flag| cmd.addArg(flag);
     if (firmwareBoardMacro(config.board)) |flag| cmd.addArg(flag);
+    // The DMCP5 SDK's dmcp.h includes qrcode.h, which defines bool with a typedef;
+    // from C23 on bool is a keyword, so the DMCP5 image is compiled as gnu17.
+    if (config.board == .dmcp5) cmd.addArg("-std=gnu17");
     if (decnumber_fastmul) cmd.addArg("-DDECNUMBER_FASTMUL=1");
     if (config.board == .dmcp) {
         if (config.dmcp_package) |package| cmd.addArg(b.fmt("-DDMCP_PACKAGE={d}", .{package}));
@@ -1035,6 +1038,10 @@ fn addFirmwarePrintIrRuntimeObject(
         .error_tracing = options.error_tracing,
     });
     module.addImport("dmcp_rom", build_common.addDmcpRomModule(b, target, optimize, ownerBoard(board)));
+    // SERIAL_CONSOLE_AVAILABLE: sendByteIR copies the printer bytes to the serial console.
+    const build_options = b.addOptions();
+    build_options.addOption(bool, "serial_console", build_common.serialConsoleAvailable(ownerBoard(board), .product));
+    module.addOptions("firmware_print_ir_build_options", build_options);
 
     return b.addObject(.{
         .name = b.fmt("{s}-firmware-print-ir-runtime", .{name_prefix}),
@@ -1092,6 +1099,8 @@ fn addFirmwareIoRuntimeObject(
     const build_options = b.addOptions();
     build_options.addOption(u8, "calcmodel", calcmodel);
     build_options.addOption(bool, "dm42_board", board == .dmcp);
+    // SERIAL_CONSOLE_AVAILABLE: printf and puts go to serial console channel 1.
+    build_options.addOption(bool, "serial_console", build_common.serialConsoleAvailable(ownerBoard(board), .product));
     module.addOptions("firmware_io_build_options", build_options);
     module.addImport("dmcp_rom", build_common.addDmcpRomModule(b, target, optimize, ownerBoard(board)));
 

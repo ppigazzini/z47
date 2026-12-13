@@ -197,7 +197,7 @@ pub extern fn WP34S_Qf_Newton(r_dist: u32, target: *const real_t, estimate: *con
 pub extern fn WP34S_betai(b: *const real_t, a: *const real_t, x: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn logCyxReal(y: *real_t, x: *real_t, result: *real_t, real_context: *realContext_t) void;
 pub extern fn checkRegisterNoFP(reg: *const real_t) bool;
-pub extern fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tol: *const real_t, real_context: *realContext_t) bool;
+pub extern fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tolExponent: i32, real_context: *realContext_t) bool;
 pub extern fn roundToSignificantDigits(source: *const real_t, destination: *real_t, digits: u16, real_context: *realContext_t) void;
 // Provided by the poisson owner (exported from frontier.zig); reached here by the
 // binomial/hyper/negBinom quantiles where the cluster is kept.
@@ -236,10 +236,12 @@ pub extern fn WP34S_Qf_Q(x: *const real_t, res: *real_t, real_context: *realCont
 pub extern fn distributionLogBetaPrefix(a: *const real_t, b: *const real_t, y: *const real_t, z: *const real_t, logit: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn distributionBetaPair(a: *const real_t, b: *const real_t, y: *const real_t, z: *const real_t, logit: *const real_t, lower: *real_t, upper: *real_t, real_context: *realContext_t) bool;
 pub extern fn WP34S_Cdf_Geom(x: *const real_t, p0: *const real_t, res: *real_t, real_context: *realContext_t) void;
-// comparisonReals.c's magnitude comparisons.
+// comparisonReals.c's magnitude comparisons, and its tolerance test, which moves
+// the exponent of the error it is handed.
 pub extern fn realCompareAbsLessThan(number1: *const real_t, number2: *const real_t) bool;
 pub extern fn realCompareAbsGreaterThan(number1: *const real_t, number2: *const real_t) bool;
 pub extern fn realCompareAbsEqual(number1: *const real_t, number2: *const real_t) bool;
+pub extern fn errorBelowTolerance(err: *real_t, scale: *const real_t, tolExponent: i32) bool;
 extern fn decNumberNextToward(result: *real_t, from: *const real_t, toward: *const real_t, real_context: *realContext_t) *real_t;
 extern fn decNumberPlus(result: *real_t, rhs: *const real_t, real_context: *realContext_t) *real_t;
 // The rounding mode the hypergeometric owner's underflow adjustment follows.
@@ -443,10 +445,6 @@ pub fn const3on2() *const real_t {
 
 pub fn const60() *const real_t {
     return abi.constants.const_60();
-}
-
-pub fn const1e_37() *const real_t {
-    return abi.constants.const_1e_37();
 }
 
 pub fn constLn2() *const real_t {

@@ -36,6 +36,8 @@ char testCaseName[1000], testCasePrefix[1000], testCaseSuffix[1000];
 int32_t lineNumber, numTestsFile, numTestsTotal, successfulTests, failedTests;
 int32_t functionIndex, funcType, correctSignificantDigits;
 bool_t reportAccuracy = false; // --report-accuracy: print the digits every comparison reached, so a floor is measured rather than guessed
+char **selectedEntries = NULL; // list entries named after the list file on the command line; none named runs every entry
+int32_t numSelectedEntries = 0, numSelectedEntriesFound = 0;
 bool_t noFailForNow = true; // abortTest counts a failure only while set; starts true so the run's first test can fail
 // Set by every rejection path in functionToCall() and itemToCall(); the Out: handler fails the case, and the next setup line or the end of the file clears it.
 bool_t caseSetupFailed;
@@ -79,6 +81,8 @@ void covSolveRoot(uint16_t which);
 void covCpxSolveRoot(uint16_t which);
 void covEqSolveDispatch(uint16_t which);
 void covDataLongIntSign(uint16_t unusedButMandatoryParameter);
+void covDataMatrixDimension(uint16_t unusedButMandatoryParameter);
+void covStateMatrixDimension(uint16_t unusedButMandatoryParameter);
 void covMimRowCol(uint16_t op);
 void covPolarNimClose(uint16_t returnZeroSigns);
 void covIndexedElement(uint16_t op);
@@ -353,6 +357,8 @@ const funcTest_t funcTestNoParam[] = {
   {"fnCpxSolveRootCov",          covCpxSolveRoot,             1 },
   {"fnEqSolveDispatchCov",       covEqSolveDispatch,          1 },
   {"fnDataLongIntSignCov",       covDataLongIntSign,          1 },
+  {"fnDataMatrixDimCov",         covDataMatrixDimension,      1 },
+  {"fnStateMatrixDimCov",        covStateMatrixDimension,     1 },
   {"fnMimRowColCov",             covMimRowCol,                1 },
   {"fnPolarNimCloseCov",         covPolarNimClose,            1 },
   {"fnIndexedElementCov",        covIndexedElement,           1 },
@@ -1275,6 +1281,116 @@ void covDataLongIntSign(uint16_t unusedButMandatoryParameter) {
       correct = false;
     }
   }
+  lastErrorCode = ERROR_NONE;
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(correct ? 1 : 0, REGISTER_REAL34_DATA(REGISTER_X));
+}
+
+static bool_t covRegisterIsInt(calcRegister_t regist, int32_t expected) {
+  real34_t value;
+
+  int32ToReal34(expected, &value);
+  return getRegisterDataType(regist) == dtReal34 && real34CompareEqual(REGISTER_REAL34_DATA(regist), &value);
+}
+
+static void covSentinelRegisters(uint16_t count) {
+  for(uint16_t r = 0; r < count; r++) {
+    reallocateRegister(r, dtReal34, 0, amNone);
+    int32ToReal34(7, REGISTER_REAL34_DATA(r));
+  }
+}
+
+void covDataMatrixDimension(uint16_t unusedButMandatoryParameter) {
+  // A matrix of a hand-written data file with a dimension outside 1 to 4095, the range of the 12-bit matrixRows and matrixColumns: 4096 x 1, 1 x 4096 and a
+  // complex 4096 x 1, each with its 4096 elements, 0 x 5, 20000 x 20000, which is past the block count, a complex 0 x 3, 65537 x 1, whose low 16 bits are 1,
+  // and 5 x 0. Each must be refused with ERROR_OUT_OF_RANGE, its register keeping its value, and the entry after each must load, as must the 2 x 2 matrix after
+  // them. X is 1 when R00 to R17 are as expected.
+  bool_t correct;
+  FILE *f = fopen("c47regsTest.txt", "wb");
+
+  if(f == NULL) {
+    printf("\nCannot open c47regsTest.txt for writing\n");
+    abortTest();
+    return;
+  }
+  fprintf(f, "DATA_FILE_REVISION\n0\nGLOBAL_REGISTERS\n18\n");
+  fprintf(f, "R000\nRema\n4096 1\n");
+  for(uint16_t i = 0; i < 4096; i++) {
+    fprintf(f, "0\n");
+  }
+  fprintf(f, "R001\nReal\n11\nR002\nRema\n1 4096\n");
+  for(uint16_t i = 0; i < 4096; i++) {
+    fprintf(f, "0\n");
+  }
+  fprintf(f, "R003\nReal\n13\nR004\nRema\n0 5\nR005\nReal\n15\nR006\nRema\n20000 20000\nR007\nReal\n17\nR008\nCxma\n4096 1\n");
+  for(uint16_t i = 0; i < 4096; i++) {
+    fprintf(f, "(0+i0)\n");
+  }
+  fprintf(f, "R009\nReal\n19\nR010\nCxma\n0 3\nR011\nReal\n21\nR012\nRema\n65537 1\nR013\nReal\n23\n");
+  fprintf(f, "R014\nRema\n5 0\nR015\nReal\n25\nR016\nRema\n2 2\n1 2\n3 4\nR017\nReal\n27\n");
+  fclose(f);
+  covSentinelRegisters(18);
+  lastErrorCode = ERROR_NONE;
+  fnLoadRegisters(NOPARAM);
+
+  correct = (lastErrorCode == ERROR_OUT_OF_RANGE);
+  for(calcRegister_t r = 0; r < 16; r += 2) {
+    correct = correct && covRegisterIsInt(r, 7) && covRegisterIsInt(r + 1, 11 + r);
+  }
+  correct = correct && covRegisterIsInt(17, 27) && getRegisterDataType(16) == dtReal34Matrix && REGISTER_MATRIX_HEADER(16)->matrixRows == 2
+            && REGISTER_MATRIX_HEADER(16)->matrixColumns == 2;
+  for(uint16_t i = 0; correct && i < 4; i++) {
+    real34_t value;
+
+    int32ToReal34(i + 1, &value);
+    correct = real34CompareEqual(REGISTER_REAL34_MATRIX_ELEMENTS(16) + i, &value);
+  }
+  lastErrorCode = ERROR_NONE;
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(correct ? 1 : 0, REGISTER_REAL34_DATA(REGISTER_X));
+}
+
+void covStateMatrixDimension(uint16_t unusedButMandatoryParameter) {
+  // A matrix of a state file with a dimension outside 1 to 4095: a manual save with R00 a 2 x 2 matrix and R01 13, its R00 edited to 4096 x 1 with 4096 elements,
+  // one to a line. Loading the registers must refuse R00 with ERROR_OUT_OF_RANGE, R00 keeping its value, and must load R01. X is 1 when both are as expected.
+  static const char saved[] = "R000\nRema\n2 2\n0\n0\n0\n0\n";
+  bool_t correct = false;
+  char *text = NULL, *at;
+  long size;
+  FILE *f;
+
+  initMatrixRegister(0, 2, 2, false);
+  reallocateRegister(1, dtReal34, 0, amNone);
+  int32ToReal34(13, REGISTER_REAL34_DATA(1));
+  fnSave(SM_MANUAL_SAVE);
+  if((f = fopen("c47Test.sav", "rb")) != NULL) {
+    fseek(f, 0, SEEK_END);
+    size = ftell(f);
+    rewind(f);
+    if(size > 0 && (text = malloc(size + 1)) != NULL && fread(text, 1, size, f) == (size_t)size) {
+      text[size] = 0;
+    }
+    fclose(f);
+  }
+  if(text == NULL || (at = strstr(text, saved)) == NULL || (f = fopen("c47Test.sav", "wb")) == NULL) {
+    printf("\nCannot edit R000 of c47Test.sav\n");
+    free(text);
+    abortTest();
+    return;
+  }
+  fwrite(text, 1, at - text, f);
+  fprintf(f, "R000\nRema\n4096 1\n");
+  for(uint16_t i = 0; i < 4096; i++) {
+    fprintf(f, "0\n");
+  }
+  fputs(at + strlen(saved), f);
+  fclose(f);
+  free(text);
+
+  covSentinelRegisters(2);
+  lastErrorCode = ERROR_NONE;
+  fnLoad(LM_REGISTERS);
+  correct = (lastErrorCode == ERROR_OUT_OF_RANGE) && covRegisterIsInt(0, 7) && covRegisterIsInt(1, 13);
   lastErrorCode = ERROR_NONE;
   reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
   int32ToReal34(correct ? 1 : 0, REGISTER_REAL34_DATA(REGISTER_X));
@@ -8017,9 +8133,8 @@ var2:
                   }
 
                   if(isCheckingEigenvectors && (!realIsZero(&x1[element % cols].Real) || !realIsZero(&x1[element % cols].Imag))) {
-                    real_t tmpe, tol;
+                    real_t tmpe;
                     cplx_t e;
-                    real34ToReal(const34_1e_32, &tol);
 
                     real34ToReal(VARIABLE_REAL34_DATA(REGISTER_COMPLEX34_MATRIX_ELEMENTS(regist) + element), &e.Real);
                     real34ToReal(VARIABLE_IMAG34_DATA(REGISTER_COMPLEX34_MATRIX_ELEMENTS(regist) + element), &e.Imag);
@@ -8027,12 +8142,12 @@ var2:
                     // check for possible real or pure imaginary
                     C47_WP34S_Atan2(&e.Imag, &e.Real, &tmpe, &ctxtReal39); // arctangent: check for possible pure imaginary
                     realSetPositiveSign(&tmpe);
-                    if(WP34S_RelativeError(&tmpe, const39_piOn2, &tol, &ctxtReal39)) {
+                    if(WP34S_RelativeError(&tmpe, const39_piOn2, -32, &ctxtReal39)) {
                       realSetZero(&e.Real); // possible pure imaginary
                     }
                     C47_WP34S_Atan2(&e.Real, &e.Imag, &tmpe, &ctxtReal39); // arccotangent: check for possible real
                     realSetPositiveSign(&tmpe);
-                    if(WP34S_RelativeError(&tmpe, const39_piOn2, &tol, &ctxtReal39)) {
+                    if(WP34S_RelativeError(&tmpe, const39_piOn2, -32, &ctxtReal39)) {
                       realSetZero(&e.Imag); // possible real
                     }
 
@@ -8046,12 +8161,12 @@ var2:
                     // check for possible real or pure imaginary
                     C47_WP34S_Atan2(&e.Imag, &e.Real, &tmpe, &ctxtReal39); // arctangent: check for possible pure imaginary
                     realSetPositiveSign(&tmpe);
-                    if(WP34S_RelativeError(&tmpe, const39_piOn2, &tol, &ctxtReal39)) {
+                    if(WP34S_RelativeError(&tmpe, const39_piOn2, -32, &ctxtReal39)) {
                       realSetZero(&e.Real); // possible pure imaginary
                     }
                     C47_WP34S_Atan2(&e.Real, &e.Imag, &tmpe, &ctxtReal39); // arccotangent: check for possible real
                     realSetPositiveSign(&tmpe);
-                    if(WP34S_RelativeError(&tmpe, const39_piOn2, &tol, &ctxtReal39)) {
+                    if(WP34S_RelativeError(&tmpe, const39_piOn2, -32, &ctxtReal39)) {
                       realSetZero(&e.Imag); // possible real
                     }
 
@@ -8836,6 +8951,24 @@ void checkCatalogsSorting(void) {
 
 
 
+/**
+ * True when the list entry is run: every entry when none is named on the command line, otherwise only a named one, which is counted in numSelectedEntriesFound.
+ */
+static bool_t isSelectedEntry(const char *entry) {
+  if(numSelectedEntries == 0) {
+    return true;
+  }
+  for(int32_t i = 0; i < numSelectedEntries; i++) {
+    if(strcmp(entry, selectedEntries[i]) == 0) {
+      numSelectedEntriesFound++;
+      return true;
+    }
+  }
+  return false;
+}
+
+
+
 int processTests(const char *listPath) {
   FILE *fileList;
   char *listPathDup = strdup(listPath);
@@ -8860,13 +8993,17 @@ int processTests(const char *listPath) {
   fgets(line, 9999, fileList);
   while(!feof(fileList)) {
     standardizeLine();
-    if(line[0] != 0) {
+    if(line[0] != 0 && isSelectedEntry(line)) {
       processOneFile();
     }
     ignoreReturnedValue(fgets(line, 9999, fileList));
   }
 
   fclose(fileList);
+
+  if(numSelectedEntriesFound != numSelectedEntries) {
+    printf("\n%d of the %d entries named on the command line are not in %s!\n", numSelectedEntries - numSelectedEntriesFound, numSelectedEntries, listPath);
+  }
 
   printf("\n************************************\n");
   printf("* NUMBER OF TESTS %6d           *\n", numTestsTotal);
@@ -8876,7 +9013,7 @@ int processTests(const char *listPath) {
 
   free(listPathDup);
 
-  return failedTests > 0 || gmpMemInBytes != 0;
+  return failedTests > 0 || gmpMemInBytes != 0 || numSelectedEntriesFound != numSelectedEntries;
 }
 
 int main(int argc, char* argv[]) {
@@ -8893,9 +9030,13 @@ int main(int argc, char* argv[]) {
   }
 
   if(argc < listArg + 1) {
-    printf("Usage: testSuite [--report-accuracy] <list file>\n");
+    printf("Usage: testSuite [--report-accuracy] <list file> [<entry> ...]\n");
     return 1;
   }
+
+  // Entries named after the list file are the only ones run, in list order. tools/runTestSuite.py starts one process per entry this way.
+  selectedEntries    = argv + listArg + 1;
+  numSelectedEntries = argc - listArg - 1;
 
   c47MemInBlocks = 0;
   gmpMemInBytes  = 0;

@@ -26,5 +26,6 @@ void setLineDelay(uint16_t delay) {
 void sendByteIR(uint8_t byte) {
   if(getSystemFlag(FLAG_PRTACT)) {
     print_byte(byte);
+    serialConsoleIrByte(byte);
   }
 }

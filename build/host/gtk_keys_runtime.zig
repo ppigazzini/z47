@@ -68,6 +68,7 @@ var keyCount: usize = 0;
 var hostEvents: [HOST_EVENT_SLOTS]HostEvent = @splat(.{});
 var nextHostEvent: usize = 0;
 var pushedKeyDown: bool = false; // a press was pushed and its release not yet
+var scanKey: c_int = 0; // Returned by sys_last_scan: the key of the last press, 0 after a release
 var keysFromGui: bool = false; // the main loop runs and the GTK thread pushes the keys; otherwise a script pushes them itself
 var quitPending: bool = false; // the window was closed, and the main loop has not yet switched the calculator off
 var timerDeadline: [SYS_TIMERS]i64 = @splat(0); // monotonic time in µs, 0 while the timer does not run
@@ -148,6 +149,7 @@ pub export fn keyPushKey(data: [*:0]const u8, press: bool, button: u8) callconv(
     }
     pushLocked(if (press) keyCodeOf(data) else 0);
     pushedKeyDown = press;
+    scanKey = if (press) keyCodeOf(data) else 0;
     g_mutex_unlock(&keyMutex);
 }
 
@@ -256,8 +258,18 @@ pub export fn key_push(k1: c_int) callconv(.c) c_int {
     g_mutex_lock(&keyMutex);
     pushLocked(k1);
     pushedKeyDown = k1 > 0;
+    scanKey = if (k1 > 0 and !keyIsHostEvent(k1)) k1 else 0;
     g_mutex_unlock(&keyMutex);
     return 1;
+}
+
+/// The key of the last press in k1, 0 after a release, and 0 in k2, because the
+/// simulator keyboard has only one key down at a time.
+pub export fn sys_last_scan(k1: *c_int, k2: *c_int) callconv(.c) void {
+    g_mutex_lock(&keyMutex);
+    k1.* = scanKey;
+    g_mutex_unlock(&keyMutex);
+    k2.* = 0;
 }
 
 pub export fn key_tail() callconv(.c) c_int {

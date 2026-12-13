@@ -562,6 +562,10 @@ pub export fn convertOldMenuNumbers() callconv(.c) void {
 extern var firstGregorianDay: u32;
 extern var graMod: u8;
 extern var graFont: u8;
+extern var usbMode: u8;
+// serialConsole.h: S.MOD is a bit set of four streams, 3 the LCD and the keys.
+const USBMOD_DEFAULT: u8 = 3;
+const USBMOD_MAX: u8 = 15;
 extern fn graFontCheck() void; // screen.zig: a GRFNT code missing from the font table becomes 20
 extern var longPressFactor: i16;
 extern var doublePressFactor: i16;
@@ -1403,6 +1407,9 @@ fn applyConfigField(loaded_version: u32, allow_user_keys: bool, saved_calc_model
     } else if (option_atext_fonts and cmpName(ab, "graFont")) {
         graFont = text.toUint8(tmpString);
         graFontCheck();
+    } else if (cmpName(ab, "usbMode")) {
+        usbMode = text.toUint8(tmpString);
+        if (usbMode > USBMOD_MAX) usbMode = USBMOD_DEFAULT;
     } else if (cmpName(ab, "longPressFactor")) {
         longPressFactor = text.toInt16(tmpString);
         if (longPressFactor < -6000 or longPressFactor > 5000) longPressFactor = 0;

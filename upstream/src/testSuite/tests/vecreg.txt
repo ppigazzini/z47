@@ -142,6 +142,11 @@ Func: fnStoreVectorX
 In:  FL_ASLIFT=0 RL=LonI:"852" FARG=10 RX=Stri:"abc"
 Out: EC=24 FL_ASLIFT=0 RL=LonI:"852" RX=Stri:"abc"
 
+; a count of 4096 is refused with X untouched: matrixColumns is a 12-bit field
+Func: fnStoreVectorX
+In:  FL_ASLIFT=0 RL=LonI:"852" FARG=10 RX=LonI:"4096"
+Out: EC=1 FL_ASLIFT=0 RL=LonI:"852" RX=LonI:"4096"
+
 ; a span the count pushes past R99 is refused after X was sized: X is the zero vector, L the count
 Func: fnStoreVectorX
 In:  FL_ASLIFT=0 RL=LonI:"852" R98=Real:"1" R99=Real:"2" FARG=98 RX=LonI:"3"

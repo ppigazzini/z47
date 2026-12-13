@@ -19,15 +19,11 @@ const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
 const math_real_predicates = @import("real_predicates.zig");
 const math_runtime_helpers = @import("../command_wrappers/helpers.zig");
-// Product ABI globals (uint8_t in src/c47/c47.c).  This file is only built
-// for the product surface, so the exact C types are used here even though
-// the shared runtime declares the fake-harness ABI for significantDigits.
-extern var significantDigits: u8;
+// Product ABI global (uint8_t in src/c47/c47.c).
 extern var fractionDigits: u8;
 extern var errorMessage: [*c]u8;
 
 const displayBugScreen = abi.host.showBugScreen; // routed through the host-callback boundary
-extern fn realSetOne(value: *runtime.real_t) void;
 extern fn realToIntegralValue(
     source: *const runtime.real_t,
     destination: *runtime.real_t,
@@ -108,12 +104,6 @@ fn real34CopyAbs(source: *const runtime.real34_t, destination: *runtime.real34_t
 
 fn real34IsPositive(value: *const runtime.real34_t) bool {
     return (value.bytes[15] & 0x80) == 0x00;
-}
-
-pub export fn convergenceTolerence(tol: *runtime.real_t) callconv(.c) void {
-    realSetOne(tol);
-    const digits: i32 = significantDigits;
-    tol.exponent -= if (digits == 0 or digits >= 32) 32 else digits;
 }
 
 pub export fn irfractionTolerence(ii: i32, tol: *runtime.real_t) callconv(.c) void {
@@ -300,6 +290,20 @@ pub export fn realCompareAbsGreaterThan(number1: *const runtime.real_t, number2:
 
 pub export fn realCompareAbsLessThan(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {
     return realCompareAbs(number1, number2) == -1;
+}
+
+/// Tests |err| < 10^tolExponent |scale| without rounding, by moving the exponent
+/// of err: err no longer holds the error afterwards. scale is const_1 for an
+/// absolute test.
+pub export fn errorBelowTolerance(err: *runtime.real_t, scale: *const runtime.real_t, tolExponent: i32) callconv(.c) bool {
+    err.exponent -= tolExponent;
+    return realCompareAbsLessThan(err, scale);
+}
+
+/// Tests |err| <= 10^tolExponent |scale| the way errorBelowTolerance tests <.
+pub export fn errorAtOrBelowTolerance(err: *runtime.real_t, scale: *const runtime.real_t, tolExponent: i32) callconv(.c) bool {
+    err.exponent -= tolExponent;
+    return !realCompareAbsGreaterThan(err, scale);
 }
 
 pub export fn realCompareEqual(number1: *const runtime.real_t, number2: *const runtime.real_t) callconv(.c) bool {

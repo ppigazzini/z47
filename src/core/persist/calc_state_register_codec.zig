@@ -311,7 +311,7 @@ const FLAG_YMD: c_int = 0xc001;
 const FLAG_MDY: c_int = 0xc003;
 
 extern fn copySourceRegisterToDestRegister(rSource: i16, rDest: i16) void;
-extern fn fnFrom_msRegister(regist: i16) void;
+extern fn fnFrom_msRegister(regist: i16, ignoreTDisp: bool) void;
 extern fn convertDateRegisterToReal34Register(source: i16, destination: i16) void;
 extern fn getSystemFlag(sf: c_int) bool;
 extern fn registerFMAOutputPlainString(regist: i16, prefix: [*c]const u8, displayString: [*c]u8) bool;
@@ -394,7 +394,7 @@ pub fn registerToSaveString(regist: i16, isXFNRegister: bool) void {
             if (dataFileMode) {
                 // dtTime -> HHMMSS-coded real in a temp register, so the live one is untouched
                 copySourceRegisterToDestRegister(regist, TEMP_REGISTER_1);
-                fnFrom_msRegister(TEMP_REGISTER_1);
+                fnFrom_msRegister(TEMP_REGISTER_1, true); // full precision, whatever TDISP is
                 _ = decQuadToString(regReal34Data(TEMP_REGISTER_1), trs);
                 _ = strcpy(aim(), "THMS");
             } else {
@@ -540,6 +540,24 @@ fn clampMatrixDims(rows: u16, cols: u16, element_blocks: u32) vector_shape.Dims 
         element_blocks,
         MATRIX_HEADER_BLOCKS,
     );
+}
+
+/// A matrix of the file with a dimension outside 1 to 4095: the load goes on, and
+/// the error is displayed at its end.
+fn refuseMatrix(regist: i16, rows: [*c]const u8, cols: [*c]const u8) void {
+    calc_state.matrixRefused = true;
+    if (comptime EXTRA_INFO_ON_CALC_ERROR) {
+        abi.fmtBufZ(errorMessage[0..256], "matrix of {s} x {s} refused for register {d}, a dimension must be from 1 to 4095!", .{ prefix10(rows), prefix10(cols), @as(i32, regist) });
+        abi.fmtBufZ(errorMessage[256..512], "line {d} of the file:", .{calc_state.restoredLine});
+        moreInfoOnError("In function restoreRegister:", &errorMessage[256], &errorMessage[0], null);
+    }
+}
+
+/// The first 10 bytes of a C string at most, as `%.10s` prints it.
+fn prefix10(str: [*c]const u8) []const u8 {
+    var len: usize = 0;
+    while (len < 10 and str[len] != 0) len += 1;
+    return str[0..len];
 }
 
 /// The element block count `reallocateRegister` is called with. Upstream passes
@@ -783,9 +801,14 @@ pub fn restoreRegister(regist: i16, type_str: [*c]u8, value_in: [*c]u8, loaded_v
         var numOfCols = text.skipWord(value);
         numOfCols[0] = 0;
         numOfCols += 1;
-        const rows = text.toUint16(value);
-        const cols = text.toUint16(numOfCols);
+        const rows = text.toDimension(value);
+        const cols = text.toDimension(numOfCols);
         const dims = clampMatrixDims(rows, cols, REAL34_SIZE_IN_BLOCKS);
+        if (!vector_shape.dimensionsValid(dims)) {
+            refuseMatrix(regist, value, numOfCols);
+            skipMatrixElements(@as(u32, dims.rows) * dims.cols, false); // the count skipMatrixData skips: the next entry is read from its own line
+            return false;
+        }
         if (!reallocateRegister(regist, dtReal34Matrix, matrixDataBlocks(dims, REAL34_SIZE_IN_BLOCKS), tag)) {
             skipMatrixElements(@as(u32, dims.rows) * dims.cols, false); // value is gone: the error display writes tmpString
             return false;
@@ -796,9 +819,14 @@ pub fn restoreRegister(regist: i16, type_str: [*c]u8, value_in: [*c]u8, loaded_v
         var numOfCols = text.skipWord(value);
         numOfCols[0] = 0;
         numOfCols += 1;
-        const rows = text.toUint16(value);
-        const cols = text.toUint16(numOfCols);
+        const rows = text.toDimension(value);
+        const cols = text.toDimension(numOfCols);
         const dims = clampMatrixDims(rows, cols, COMPLEX34_SIZE_IN_BLOCKS);
+        if (!vector_shape.dimensionsValid(dims)) {
+            refuseMatrix(regist, value, numOfCols);
+            skipMatrixElements(@as(u32, dims.rows) * dims.cols, true);
+            return false;
+        }
         if (!reallocateRegister(regist, dtComplex34Matrix, matrixDataBlocks(dims, COMPLEX34_SIZE_IN_BLOCKS), tag)) {
             skipMatrixElements(@as(u32, dims.rows) * dims.cols, true); // value is gone: the error display writes tmpString
             return false;
@@ -904,14 +932,120 @@ pub fn skipMatrixData(type_str: [*c]u8, value_in: [*c]u8) void {
         // no elements, so this must skip none either or the file position moves
         // by a different amount than the restore side consumed and every later
         // section is parsed from the wrong offset.
-        const rows = text.toUint16(value_in);
-        const cols = text.toUint16(numOfCols);
+        const rows = text.toDimension(value_in);
+        const cols = text.toDimension(numOfCols);
         const dims = clampMatrixDims(
             rows,
             cols,
             if (is_complex) COMPLEX34_SIZE_IN_BLOCKS else REAL34_SIZE_IN_BLOCKS,
         );
         skipMatrixElements(@as(u32, dims.rows) * @as(u32, dims.cols), is_complex);
+    }
+}
+
+// Lines of a value for S.SEND and S.RCV: a register in the state file format,
+// the type tag and the value on one line, and each matrix element on a line of
+// its own after it.
+
+extern var lastErrorCode: u8;
+extern fn strncmp(a: [*c]const u8, b: [*c]const u8, n: usize) c_int;
+const ERROR_NONE: u8 = 0;
+
+/// The state file type tag of a register, such as Real, LonI or Rema with its
+/// angle suffix, and in `value` its value as the state file writes it; for a
+/// matrix, its rows and columns. Both stay valid until the next call or save.
+pub export fn registerToTypedLine(regist: i16, value: *[*c]const u8) callconv(.c) [*c]const u8 {
+    registerToSaveString(regist, false);
+    value.* = regValueBuf();
+    return aim();
+}
+
+/// One element of a real or complex matrix in the state file format: a real, or
+/// the real and imaginary parts separated by a space. `element` runs row by row
+/// from 0 to rows * columns - 1, and `line` holds at least 100 bytes.
+pub export fn matrixElementToTypedLine(regist: i16, element: u32, line: [*c]u8) callconv(.c) void {
+    const base = getRegisterDataPointer(regist) + MATRIX_HEADER_SIZE;
+    if (getRegisterDataType(regist) == dtReal34Matrix) {
+        _ = decQuadToString(base + element * REAL34_SIZE_IN_BYTES, line);
+    } else {
+        const elem = base + element * COMPLEX34_SIZE_IN_BYTES;
+        _ = decQuadToString(elem, line);
+        _ = strcat(line, " ");
+        _ = decQuadToString(elem + REAL34_SIZE_IN_BYTES, line + strlen(line));
+    }
+}
+
+/// Restores a register from a line with a type tag, a space and a value, through
+/// restoreRegister. Only the types a stack register holds are taken: Real, Time,
+/// Date, LonI, Stri, ShoI with a base from 2 to 16, Cplx, Rema and Cxma, with
+/// their angle suffix. The line is changed. `elements` is the count of matrix
+/// elements typedLineToMatrixElement still restores, 0 for a value that is not a
+/// matrix. False for a type that is not taken, a matrix without elements, or a
+/// value restoreRegister refused with an error.
+pub export fn typedLineToRegister(regist: i16, line: [*c]u8, elements: *u32) callconv(.c) bool {
+    const typeTags = "Real" ++ "Time" ++ "Date" ++ "LonI" ++ "Stri" ++ "ShoI" ++ "Cplx" ++ "Rema" ++ "Cxma";
+    var value = line;
+    var known = false;
+
+    while (value[0] != ' ' and value[0] != 0) {
+        value += 1;
+    }
+    const tagLength = @intFromPtr(value) - @intFromPtr(line);
+    if (value[0] == 0 or tagLength < 4 or tagLength > 15 or (tagLength > 4 and line[4] != ':')) {
+        return false;
+    }
+    value[0] = 0;
+    value += 1;
+    var i: usize = 0;
+    while (i < typeTags.len) : (i += 4) {
+        if (strncmp(line, typeTags[i..].ptr, 4) == 0) {
+            known = true;
+        }
+    }
+    if (!known) {
+        return false;
+    }
+    if (strncmp(line, "ShoI", 4) == 0) { // restoreRegister takes any base, so the base after '#' or the space is checked here: 2 to 16
+        const hash = strchr(value, '#');
+        const base = if (hash != null) hash + 1 else text.nextWord(value);
+        if (text.toUint32(base) < 2 or text.toUint32(base) > 16) {
+            return false;
+        }
+    }
+
+    lastErrorCode = ERROR_NONE;
+    const matrix = restoreRegister(regist, line, value, 0); // no Conf entry reaches it, the one the file version gates
+    if (lastErrorCode != ERROR_NONE) {
+        return false;
+    }
+    elements.* = 0;
+    if (matrix) {
+        const hdr: *const matrixHeader_t = abi.registerMatrixHeaderAligned(regist);
+        elements.* = @as(u32, hdr.matrixRows) * hdr.matrixColumns;
+        if (elements.* == 0) { // restoreRegister refused the dimensions, or the matrix is 0 by n
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Restores one element of the matrix typedLineToRegister started, from a line
+/// matrixElementToTypedLine wrote. The line is changed.
+pub export fn typedLineToMatrixElement(regist: i16, element: u32, line: [*c]u8) callconv(.c) void {
+    const base = getRegisterDataPointer(regist) + MATRIX_HEADER_SIZE;
+    if (getRegisterDataType(regist) == dtReal34Matrix) {
+        _ = decQuadFromString(base + element * REAL34_SIZE_IN_BYTES, line, &ctxtReal34);
+    } else {
+        const elem = base + element * COMPLEX34_SIZE_IN_BYTES;
+        var imaginaryPart = text.skipWord(line);
+        if (imaginaryPart[0] != 0) {
+            imaginaryPart[0] = 0;
+            imaginaryPart += 1;
+            _ = decQuadFromString(elem + REAL34_SIZE_IN_BYTES, imaginaryPart, &ctxtReal34);
+        } else {
+            _ = decQuadFromString(elem + REAL34_SIZE_IN_BYTES, "0", &ctxtReal34);
+        }
+        _ = decQuadFromString(elem, line, &ctxtReal34);
     }
 }
 

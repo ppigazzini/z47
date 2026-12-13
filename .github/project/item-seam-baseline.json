@@ -1514,12 +1514,12 @@
    "9876"
   ],
   "1338": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbSend",
+   "10001"
   ],
   "1339": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbReceive",
+   "10001"
   ],
   "134": [
    "ext_fnConstant",
@@ -1702,43 +1702,43 @@
    "10"
   ],
   "1380": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_SetSetting",
+   "32886"
   ],
   "1381": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbMode",
+   "100"
   ],
   "1382": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbSendBytes",
+   "10001"
   ],
   "1383": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbSendProgram",
+   "10001"
   ],
   "1384": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbReceiveProgram",
+   "10001"
   ],
   "1385": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbModeBit",
+   "1"
   ],
   "1386": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbModeBit",
+   "2"
   ],
   "1387": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbModeBit",
+   "4"
   ],
   "1388": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnUsbModeBit",
+   "8"
   ],
   "1389": [
-   "&itemToBeCoded",
+   "ext_fnGetUsbMode",
    "9876"
   ],
   "139": [
@@ -4018,8 +4018,8 @@
    "18116"
   ],
   "1901": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_SetSetting",
+   "32885"
   ],
   "1902": [
    "ext_fnUnitConvert",
@@ -5806,12 +5806,12 @@
    "32884"
   ],
   "2303": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnGetSystemFlag",
+   "32885"
   ],
   "2304": [
-   "&itemToBeCoded",
-   "9876"
+   "ext_fnGetSystemFlag",
+   "32886"
   ],
   "2305": [
    "&itemToBeCoded",

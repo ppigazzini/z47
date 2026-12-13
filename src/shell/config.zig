@@ -728,6 +728,13 @@ extern var dispBase: u8;
 extern var denMax: u32;
 extern var graMod: u8;
 extern var graFont: u8;
+extern var usbMode: u8;
+const USBMOD_DEFAULT: u8 = 3; // serialConsole.h: the LCD and key streams
+// The serial console owner, serial_console.zig: no-ops in a build without a
+// console port.
+extern fn serialConsoleApply() void;
+extern fn serialConsoleCableIn() void;
+extern fn serialConsoleReadDmcp() void;
 extern var longPressFactor: i16;
 extern var doublePressFactor: i16;
 extern var currentAngularMode: c_int;
@@ -2118,6 +2125,7 @@ pub export fn resetOtherConfigurationStuff(allowUserKeys: bool_t) callconv(.c) v
     if (comptime option_atext_fonts) {
         graFont = 20;
     }
+    usbMode = USBMOD_DEFAULT;
     longPressFactor = 0;
     doublePressFactor = 0;
     timeLastOp = 0;
@@ -2684,6 +2692,7 @@ pub export fn doFnReset(confirmation: u16, autoSav: bool_t) callconv(.c) void {
 
         fnClearFlag(FLAG_USER_u16);
         frontier_radio_button_catalog.fnRefreshState();
+        serialConsoleApply();
     }
 }
 
@@ -2847,6 +2856,7 @@ fn checkBattery_impl() callconv(.c) void {
             setSystemFlag(FLAG_USB_c);
             clearSystemFlag(FLAG_LOWBAT_c);
             showHideUsbLowBattery();
+            serialConsoleCableIn();
         }
     } else {
         if (getSystemFlag(FLAG_USB_i)) {
@@ -2924,6 +2934,7 @@ pub export fn runDMCPmenu(confirmation: u16) callconv(.c) void {
 
             clearScreen(200);
             screenUpdatingMode = SCRUPD_AUTO;
+            serialConsoleReadDmcp();
         }
     }
 }

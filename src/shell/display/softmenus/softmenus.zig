@@ -23,6 +23,8 @@
 //   !OPTION_HP35            <=> strip_21_hp35 (menu_Dev slot 0, ITM_SetHP35)
 // OPTION_DEVPROFILES is defined for every target z47 builds, so menu_Dev always
 // takes the profile-shortcut arm and only its OPTION_HP35 slot varies.
+// OPTION_SERCON is defined for every target z47 builds too, so menu_USB, its
+// softmenu[] row and menu_IO's USB_M slot take the option's arm alone.
 // INLINE_TEST is #undef'd unconditionally upstream, so its table/render branches
 // take the !INLINE_TEST path.
 //
@@ -871,6 +873,9 @@ const menu_ALPHA_OMEGA linksection(code_data_section) = [_]i16{ 602, 603, 604, 6
 const menu_AMORT linksection(code_data_section) = [_]i16{ 2716, 2717, 2718, 2719, 2720, 2721, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2052 };
 const menu_ASN_N linksection(code_data_section) = [_]i16{ 1906, 1904, 1898, (if (built_for_r47) @as(i16, 1978) else 1918), (if (built_for_r47) @as(i16, 1979) else 1900), 1894, (if (built_for_r47) @as(i16, 1915) else 1975), (if (built_for_r47) @as(i16, 0) else 1977), (if (built_for_r47) @as(i16, 0) else 1976), (if (built_for_r47) @as(i16, 0) else 1974), 0, 1914 };
 const menu_AUDIO linksection(code_data_section) = [_]i16{ 1414, 1624, 2202, 2203, 2200, 2201, 0, 0, 0, 0, 0, 2198 };
+// The USB menu of the serial console: S.CON, the sends and receives, S.MOD# and S.MOD,
+// and the check boxes of the four streams.
+const menu_USB linksection(code_data_section) = [_]i16{ 1380, 1338, 1339, 1383, 1384, 1382, 1389, 0, 0, 0, 0, 0, 1381, 0, 1388, 1387, 1386, 1385 };
 const menu_AngleConv_43S linksection(code_data_section) = [_]i16{ 115, 119, 117, 116, 118, -3135, 0, 0, 0, 0, 1741, 1910, 1445, 1557, 1480, 0, 0, 0 };
 const menu_BASE linksection(code_data_section) = [_]i16{ 1834, 1833, 1832, 1831, 1872, 120, 124, 125, 126, 123, 0, 2553, 1838, 1837, 1836, 1835, 112, -3019, 550, 551, 552, 553, 554, 555, 1993, 1992, 1991, 1990, 2004, 2003, 1998, 1997, 1996, 1995, 112, -3019 };
 const menu_BITS linksection(code_data_section) = [_]i16{ 124, 125, 126, 123, 419, 420, 402, 403, 404, 422, 425, 426, 408, 405, 406, 407, 112, 409, 1999, 2000, 2001, 2002, 1956, 1957, 414, 415, 410, 412, 411, 413, 421, 416, 417, 418, 112, -3019 };
@@ -913,7 +918,7 @@ const menu_Dev linksection(code_data_section) = [_]i16{ (if (strip_21_hp35) @as(
 const menu_DisUniform linksection(code_data_section) = [_]i16{ 2606, 0, 2607, 2608, 0, 2609, 0, 0, 0, 0, 0, 0, 2333, 2334, 0, 0, 0, 0 };
 const menu_EE linksection(code_data_section) = [_]i16{ 1830, 1795, (if (built_for_r47) @as(i16, 1848) else 58), 1705, 1703, 1428, 115, 119, 1828, 1829, 1827, 2623, 1445, 1557, 1931, 2041, 1949, 1946, 1824, 1825, 1823, 1826, 2586, 2587, 1820, 1822, 1818, 1813, 1812, -3087, 1819, 1821, 1817, 1814, 1815, 2624 };
 const menu_EIMCATALOG linksection(code_data_section) = [_]i16{ -3060, -3027, -3023, 0, 0, 1958 };
-const menu_EQN linksection(code_data_section) = [_]i16{ 1465, 1464, -2998, -2997, -3116, -3122, 1463, 0, 0, 0, 0, -3067 };
+const menu_EQN linksection(code_data_section) = [_]i16{ 1465, 1464, -2998, -2997, -3116, -3122, 1463, 0, 0, 0, 1901, -3067 };
 const menu_EXP linksection(code_data_section) = [_]i16{ 59, 60, 1794, 68, 1614, 72, 62, 63, 61, 64, 1575, 65, 78, 75, 80, 84, 82, 86 };
 const menu_Eim linksection(code_data_section) = [_]i16{ 999, 2383, 832, 1000, 995, 996, 1858, 2029, 2191, 822, 814, 815, 0, 0, 0, 0, 0, 0, 76, 74, 79, 644, 995, 996, 83, 81, 85, 2165, 998, 1706, 0, 0, 0, 0, 0, 0, 807, 2166, 2420, 2419, 995, 996, 825, 0, 0, 0, 0, 0 };
 const menu_Ellipt linksection(code_data_section) = [_]i16{ 1682, 1683, 1684, 1726, 1727, 1728, 2104, 2105, 1584, 1763, 1764, 1765, 2599, 2598, 2395, 115, 116, 119 };
@@ -928,7 +933,7 @@ const menu_GAP_L linksection(code_data_section) = [_]i16{ 2113, 2115, 2111, 2118
 const menu_GAP_R linksection(code_data_section) = [_]i16{ 2126, 2128, 2124, 2131, 2132, 2136, 2127, 2129, 2125, 2130, 2134, 2135, 2158, 0, 0, 0, 2133, 0 };
 const menu_GAP_RX linksection(code_data_section) = [_]i16{ 2139, 2141, 2137, 2140, 2142, 2138 };
 const menu_GEV linksection(code_data_section) = [_]i16{ 1282, 0, 1283, 1284, 0, 1285, 0, 0, 0, 0, 0, 0, 2326, 2327, 2330, 0, 0, 0 };
-const menu_GRAPHS linksection(code_data_section) = [_]i16{ 1206, 1205, 2548, 2547, 2373, 2372 };
+const menu_GRAPHS linksection(code_data_section) = [_]i16{ 1206, 1205, 2548, 2547, 2373, 2372, 0, 0, 0, 0, 1901, 0 };
 const menu_Geom linksection(code_data_section) = [_]i16{ 1228, 0, 1229, 1230, 0, 1231, 0, 0, 0, 0, 0, 0, 2316, 0, 0, 0, 0, 0 };
 const menu_Grapher linksection(code_data_section) = [_]i16{ 0, 0, 0, 0, 0, 0 };
 const menu_HIST linksection(code_data_section) = [_]i16{ 1790, 1791, 1788, 1787, 1789, 1792, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -939,7 +944,7 @@ const menu_RMODE linksection(code_data_section) = [_]i16{ 1317, 1318, 1319, 1320
 const menu_DRM linksection(code_data_section) = [_]i16{ 1317, 1318, 1319, 1320, 1321, 1323, 0, 0, 0, 0, 0, 1322 };
 const menu_RNDMODES linksection(code_data_section) = [_]i16{ 1335, 1324, 0, 0, 0, 0 };
 const menu_INTS linksection(code_data_section) = [_]i16{ 550, 551, 552, 553, 554, 555, 100, 122, 102, 1680, 120, 90, 1443, 1441, 1442, 1701, 66, 89 };
-const menu_IO linksection(code_data_section) = [_]i16{ 1590, 2387, 1586, 1510, 1511, 1552, 1567, 2388, 1509, 1513, 1512, -3106, 1576, 1933, 2389, 0, 1405, -3015, 2761, 2759, 2758, 2760, 2757, 2762, 2844, 2845, 2846, 0, 0, 0 };
+const menu_IO linksection(code_data_section) = [_]i16{ 1590, 2387, 1586, 1510, 1511, 1552, 1567, 2388, 1509, 1513, 1512, -3168, 1576, 1933, 2389, 1405, -3015, -3106, 2761, 2759, 2758, 2760, 2757, 2762, 2844, 2845, 2846, 0, 0, 0 };
 const menu_Inl_Tst linksection(code_data_section) = [_]i16{ 1884, 0, 0, 1882, 1885, 1886 };
 const menu_KEYS linksection(code_data_section) = [_]i16{ -3014, -3115, -3114, 1411, 1729, 1958, (if (built_for_r47) @as(i16, 2391) else 1959), (if (built_for_r47) @as(i16, 2393) else 1916), (if (built_for_r47) @as(i16, 2394) else 0), (if (built_for_r47) @as(i16, 2392) else 0), -3155, (if (option_drg_cfg) @as(i16, -3154) else 0) };
 const menu_LOOP linksection(code_data_section) = [_]i16{ 8, 10, 9, 5, 7, 6, 91, 0, 0, 0, 0, 92 };
@@ -1238,7 +1243,9 @@ pub export const softmenu linksection(code_data_section) = [_]softmenu_t{
     .{ .menuItem = -3153, .numItems = @as(i16, @intCast(menu_EEXPFX.len)), .softkeyItem = &menu_EEXPFX },
 } ++ (if (option_drg_cfg) [_]softmenu_t{
     .{ .menuItem = -3154, .numItems = @as(i16, @intCast(menu_DRG.len)), .softkeyItem = &menu_DRG },
-} else [_]softmenu_t{}) ++ (if (option_xfn_1000) [_]softmenu_t{
+} else [_]softmenu_t{}) ++ [_]softmenu_t{
+    .{ .menuItem = -3168, .numItems = @as(i16, @intCast(menu_USB.len)), .softkeyItem = &menu_USB },
+} ++ (if (option_xfn_1000) [_]softmenu_t{
     .{ .menuItem = -3155, .numItems = @as(i16, @intCast(menu_KEYSETS.len)), .softkeyItem = &menu_KEYSETS },
 } else [_]softmenu_t{}) ++ [_]softmenu_t{
     .{ .menuItem = 0, .numItems = 0, .softkeyItem = null },

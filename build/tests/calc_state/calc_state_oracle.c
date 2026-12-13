@@ -69,6 +69,10 @@
 #define fnSaveSystemFlags oracle_fnSaveSystemFlags
 #define fnSaveDataRegisters oracle_fnSaveDataRegisters
 #define fnLoadRegisters oracle_fnLoadRegisters
+#define registerToTypedLine oracle_registerToTypedLine
+#define matrixElementToTypedLine oracle_matrixElementToTypedLine
+#define typedLineToRegister oracle_typedLineToRegister
+#define typedLineToMatrixElement oracle_typedLineToMatrixElement
 
 #define save oracle_save
 #define readLine oracle_readLine

@@ -309,11 +309,10 @@ pub extern fn convertLongIntegerToShortIntegerRegister(long_integer: *const mpz_
 pub extern fn convertUInt64ToShortIntegerRegister(sign: i16, value: u64, base: u32, reg: calcRegister_t) void;
 pub extern fn convertShortIntegerRegisterToUInt64(reg: calcRegister_t, sign: ?*i16, value: ?*u64) void;
 pub extern fn convertShortIntegerRegisterToReal(source: calcRegister_t, destination: *real_t, real_context: *realContext_t) void;
-pub extern fn convergenceTolerence(tol: *real_t) void;
-pub extern fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tol: *const real_t, real_context: *realContext_t) bool;
-pub extern fn WP34S_AbsoluteError(x: *const real_t, y: *const real_t, tol: *const real_t, real_context: *realContext_t) bool;
-pub extern fn WP34S_ComplexRelativeError(x: *const cplx_t, y: *const cplx_t, tol: *const real_t, real_context: *realContext_t) bool;
-pub extern fn WP34S_ComplexAbsError(x: *const cplx_t, y: *const cplx_t, tol: *const real_t, real_context: *realContext_t) bool;
+pub extern fn WP34S_RelativeError(x: *const real_t, y: *const real_t, tol_exponent: i32, real_context: *realContext_t) bool;
+pub extern fn WP34S_AbsoluteError(x: *const real_t, y: *const real_t, tol_exponent: i32, real_context: *realContext_t) bool;
+pub extern fn WP34S_ComplexRelativeError(x: *const cplx_t, y: *const cplx_t, tol_exponent: i32, real_context: *realContext_t) bool;
+pub extern fn WP34S_ComplexAbsError(x: *const cplx_t, y: *const cplx_t, tol_exponent: i32, real_context: *realContext_t) bool;
 pub extern fn getFlag(flag: u16) bool;
 pub extern fn getSystemFlag(flag: i32) bool;
 pub extern fn setSystemFlag(flag: c_uint) void;

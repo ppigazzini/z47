@@ -329,9 +329,7 @@ fn bessel_asymptotic_large_x(alpha: *const real_t, x: *const real_t, is_y: bool,
             realSubtract(dst, &nm, dst, realContext);
         }
 
-        realSetOne(&tmp);
-        tmp.exponent -= 73;
-        if (runtime.WP34S_RelativeError(&p, &pp, &tmp, realContext) and runtime.WP34S_RelativeError(&q, &qq, &tmp, realContext)) {
+        if (runtime.WP34S_RelativeError(&p, &pp, -73, realContext) and runtime.WP34S_RelativeError(&q, &qq, -73, realContext)) {
             break;
         }
     }
@@ -435,9 +433,7 @@ fn Sigma_u_k(nu: *const real_t, t: *const cplx_t, odd: i32, even: i32, res: *cpl
                             realAdd(&res.Real, &tmp.Real, &res.Real, realContext);
                             realAdd(&res.Imag, &tmp.Imag, &res.Imag, realContext);
                         }
-                        realSetOne(&tmp.Real);
-                        tmp.Real.exponent -= 73;
-                        if (runtime.WP34S_RelativeError(&res.Real, &prev_r, &tmp.Real, realContext) and runtime.WP34S_RelativeError(&res.Imag, &prev_i, &tmp.Real, realContext)) {
+                        if (runtime.WP34S_RelativeError(&res.Real, &prev_r, -73, realContext) and runtime.WP34S_RelativeError(&res.Imag, &prev_i, -73, realContext)) {
                             break;
                         }
                         realCopy(&res.Real, &prev_r);

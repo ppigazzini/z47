@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const rom = @import("dmcp_rom");
+const build_options = @import("firmware_print_ir_build_options");
 
 const FLAG_PRTACT: u16 = 0xc020;
 
 extern fn getSystemFlag(flag: i32) bool;
+extern fn serialConsoleIrByte(byte: u8) void;
 
 fn printerGetDelay() u32 {
     return rom.printer_get_delay();
@@ -30,5 +32,8 @@ pub export fn setLineDelay(delay: u16) callconv(.c) void {
 pub export fn sendByteIR(byte: u8) callconv(.c) void {
     if (getSystemFlag(FLAG_PRTACT)) {
         printByte(byte);
+        if (comptime build_options.serial_console) {
+            serialConsoleIrByte(byte);
+        }
     }
 }

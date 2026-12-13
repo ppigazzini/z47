@@ -428,7 +428,7 @@ fn storeIj(header: *const matrixHeader_t) bool {
             frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
             if (comptime extra_info) {
                 // C prints the uint32_t values through PRIu16; getDimensionArg
-                // has bounded both to 1..4096, so they print whole whichever
+                // has bounded both to 1..4095, so they print whole whichever
                 // length modifier the host's PRIu16 carries.
                 abi.fmtBufZ(errorMessage[0..512], "({d}, {d}) out of range", .{ rows, cols });
                 moreInfoOnError("In function storeIjReal:", errorMessage, null);
@@ -961,7 +961,7 @@ pub export fn fnStoreVector(regist: u16) callconv(.c) void {
 
 pub export fn fnStoreVectorX(regist: u16) callconv(.c) void {
     var cols: u32 = undefined;
-    if (!getSingleDimension(REGISTER_X, &cols)) { // the count in X sizes the vector: 1 to 4096
+    if (!getSingleDimension(REGISTER_X, &cols)) { // the count in X sizes the vector: 1 to 4095
         return;
     }
     if (!saveLastX()) {

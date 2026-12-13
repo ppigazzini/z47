@@ -51,7 +51,7 @@ const DimensionError = error{ NotALongInteger, OutOfRange };
 // integer bounded by MAX_DIMENSION. Signals failure with a Zig error (after
 // displaying the calculator message) instead of a sentinel bool; the temporary
 // GMP integer is always released via defer. `d.*` is written only on success.
-const MAX_DIMENSION: u32 = 4096;
+const MAX_DIMENSION: u32 = 4095; // matrixRows and matrixColumns are 12-bit fields
 
 fn singleDimension(reg: calcRegister_t, d: *u32) DimensionError!void {
     var tmp: runtime.longInteger_t = undefined;

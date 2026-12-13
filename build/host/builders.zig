@@ -133,7 +133,7 @@ pub fn addSimulator(
     // save-file identity line and the calcModel global cannot disagree about
     // which calculator this binary is.
     const calc_model_id: u8 = if (std.mem.eql(u8, calc_model, "USER_R47")) 66 else 46;
-    gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, dsl != null, shared.t47);
+    gtk_gui.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, dsl != null, shared.t47, shared.linkage);
     if (dsl) |with| {
         switch (with.implementation) {
             .c => |sources| {

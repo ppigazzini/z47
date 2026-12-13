@@ -504,12 +504,15 @@ fn scheduleUpdate(scroll: bool) void {
 }
 
 // The IR printer output of the simulator (hal/print_ir.c's sendByteIR): every
-// byte goes to the print-out window. Defined here rather than beside the other
-// HAL stubs so the HAL object depends on nothing: the window belongs to the GUI
-// object, which the core already calls.
+// byte goes to the print-out window, and to the serial console while S.MOD has
+// its IR bit. Defined here rather than beside the other HAL stubs so the HAL
+// object depends on nothing: the window belongs to the GUI object, which the core
+// already calls.
 pub export fn sendByteIR(c: u8) callconv(.c) void {
     printerWindowByte(c);
+    serialConsoleIrByte(c);
 }
+extern fn serialConsoleIrByte(byte: u8) void;
 
 // The byte printerWindowByte hands the GTK thread, which guiRunSync waits for.
 var pendingByte: u8 = 0;

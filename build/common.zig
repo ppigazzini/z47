@@ -466,6 +466,18 @@ pub fn extraInfoOnCalcError(board: Board, linkage: Linkage) bool {
     return !board.isDmcp() and linkage != .testsuite;
 }
 
+/// SERIAL_CONSOLE_AVAILABLE as serialConsole.h resolves it: OPTION_SERCON, which
+/// every target defines, and a console port. The DMCP5 firmware has one in DMCP5
+/// 3.58 (SERCON_DMCP5), and the simulators emulate it (SERCON_SIM); the DM42
+/// firmware, the testSuite and the unit lanes have none.
+pub fn serialConsoleAvailable(board: Board, linkage: Linkage) bool {
+    return switch (board) {
+        .dmcp5 => true,
+        .host => linkage == .product,
+        else => false,
+    };
+}
+
 pub fn addBashCommand(b: *std.Build, script: []const u8) *std.Build.Step.Run {
     return addBashCommandFmt(b, "{s}", .{script});
 }

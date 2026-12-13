@@ -175,6 +175,7 @@ const NOPARAM: u16 = 9876;
 const SCREEN_WIDTH_GRAPH: f64 = 400; // SCREEN_WIDTH
 
 const FLAG_CPXPLOT: c_int = 0x804B;
+const FLAG_GRFRHS: c_int = 0x8075;
 const FLAG_IMPLOT: c_int = 0x8012;
 const REAL34_SIZE_IN_BLOCKS: u16 = 4;
 const PGM_WAITING: u8 = 2;
@@ -427,6 +428,7 @@ extern var graphAccActive: bool;
 // c47.c global: set for the sweep so parseEquation returns an equation's left
 // hand side instead of evaluating both sides.
 extern var eqnDrawLhsOnly: bool;
+extern var eqnDrawRhsOnly: bool;
 
 // lcd_refresh is a DMCP ROM function-table entry on the firmware and the HAL's
 // function of the same name on the host.
@@ -1366,6 +1368,10 @@ fn graph_eqn(mode: u16) void {
     int32ToReal(400, tmpB); // SCREEN_WIDTH_GRAPH
     realDivide(tmpA, tmpB, tmpA, ctxtGraphs);
     realMultiply(tmpA, consts.const_10(), dx0, ctxtGraphs);
+    if (getSystemFlag(FLAG_CPXPLOT)) { // complex plot: 100 equal steps across the x range
+        realSubtract(x_max_r, x_min_r, tmpA, ctxtGraphs);
+        realDivide(tmpA, consts.const_100(), dx0, ctxtGraphs);
+    }
     realCopy(dx0, dx);
     realSetOne(grad2);
     realSetOne(grad1);
@@ -2611,8 +2617,12 @@ pub export fn fnEqSolvGraph(func: u16) callconv(.c) void {
 
             engineNestingDepth += 1; // one engine level for the whole sweep
             plotEngineActive += 1;
-            eqnDrawLhsOnly = true; // Draw on an equation plots its left hand side; an expression has no = and plots unchanged
+            // Draw on an equation plots its left hand side, or with GRFRHS its right
+            // hand side; an expression has no = and plots unchanged.
+            eqnDrawRhsOnly = getSystemFlag(FLAG_GRFRHS);
+            eqnDrawLhsOnly = !eqnDrawRhsOnly;
             graph_eqn(noInitDrwMx);
+            eqnDrawRhsOnly = false;
             eqnDrawLhsOnly = false;
             plotEngineActive -= 1;
             engineNestingDepth -= 1;

@@ -40,7 +40,9 @@ Facts, verified from `../build/firmware.zig`:
   `../build/firmware_console_runtime.zig`, is carried into the link by the io
   object rather than built separately: it defines the console entry points that
   DMCP hardware does not have, which is what keeps newlib's buffered stdio -- and
-  the `FILE` array `findfp.o` would place in SRAM2 -- out of the image. The DMCP
+  the `FILE` array `findfp.o` would place in SRAM2 -- out of the image. They
+  discard their output, except `printf` and `puts` on the DMCP5, which go to
+  serial console channel 1 while S.MOD sends printf output. The DMCP
   ROM function table, one typed entry per `lft_ifc.h` function an owner calls,
   and the system-data-block flag functions are
   `../src/core/hal/dmcp_rom.zig`, which every object whose owners reach the ROM
