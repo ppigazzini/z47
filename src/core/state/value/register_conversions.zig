@@ -343,10 +343,6 @@ extern fn __gmpz_clear(op: [*c]mpz_struct) void;
 
 extern fn __gmpz_add_ui(rop: [*c]mpz_struct, op1: [*c]const mpz_struct, op2: c_ulong) void;
 
-extern fn __gmpz_tdiv_q_ui(q: [*c]mpz_struct, n: [*c]const mpz_struct, d: c_ulong) c_ulong;
-
-extern fn __gmpz_tdiv_ui(n: [*c]const mpz_struct, d: c_ulong) c_ulong;
-
 extern fn __gmpz_sizeinbase(op: [*c]const mpz_struct, base: c_int) usize;
 extern fn __gmpz_cmp(a: *const mpz_struct, b: *const mpz_struct) c_int;
 extern fn __gmpz_cmpabs(a: *const mpz_struct, b: *const mpz_struct) c_int;
@@ -431,24 +427,17 @@ fn strlenC(str: [*c]const u8) usize {
 }
 
 pub export fn longIntegerToAllocatedString(lgInt: [*c]const mpz_struct, str: [*c]u8, strLen: i32) callconv(.c) void {
-    var numberOfDigits: i32 = undefined;
-    var stringLen: i32 = undefined;
-    var counter: i32 = undefined;
-    var x: longInteger_t = undefined;
-
     str[0] = '0';
     str[1] = 0;
     if (lgInt[0]._mp_size == 0) {
         return;
     }
 
-    numberOfDigits = @intCast(__gmpz_sizeinbase(lgInt, 10));
-    if (lgInt[0]._mp_size < 0) {
-        stringLen = numberOfDigits + 2;
-        str[0] = '-';
-    } else {
-        stringLen = numberOfDigits + 1;
-    }
+    const numberOfDigits: i32 = @intCast(longIntegerBase10Digits(lgInt)); // GMP documentation says the result can be 1 too big
+    const stringLen: i32 = if (lgInt[0]._mp_size < 0)
+        numberOfDigits + 2 // 1 for the trailing 0 and 1 for the minus sign
+    else
+        numberOfDigits + 1; // 1 for the trailing 0
 
     if (strLen < stringLen) {
         abi.fmtBufZ(errorMessage[0..512], "In function longIntegerToAllocatedString: the string str ({d} bytes) is too small to hold the base 10 representation of lgInt, {d} are needed!", .{ strLen, stringLen });
@@ -456,26 +445,7 @@ pub export fn longIntegerToAllocatedString(lgInt: [*c]const mpz_struct, str: [*c
         return;
     }
 
-    str[@intCast(stringLen - 1)] = 0;
-
-    __gmpz_init2(&x[0], @intCast(__gmpz_sizeinbase(lgInt, 2)));
-    __gmpz_add_ui(&x[0], lgInt, 0);
-    x[0]._mp_size = if (x[0]._mp_size < 0) -x[0]._mp_size else x[0]._mp_size;
-
-    stringLen -= 2;
-    counter = numberOfDigits;
-    while (x[0]._mp_size != 0) {
-        str[@intCast(stringLen)] = '0' + @as(u8, @intCast(__gmpz_tdiv_ui(&x[0], 10)));
-        stringLen -= 1;
-        _ = __gmpz_tdiv_q_ui(&x[0], &x[0], 10);
-        counter -= 1;
-    }
-
-    if (counter == 1) {
-        _ = xcopy(str + @as(usize, @intCast(stringLen)), str + @as(usize, @intCast(stringLen + 1)), @intCast(numberOfDigits));
-    }
-
-    __gmpz_clear(&x[0]);
+    _ = mpz_get_str(str, 10, lgInt);
 }
 
 pub export fn badTypeError(reg: calcRegister_t) callconv(.c) void {
@@ -1192,12 +1162,21 @@ pub export fn convertReal34ToScaledLongInteger(real34: *const real34_t, coeffici
     exponent.* = real34GetExponent(real34);
 
     mpz_init(coefficient);
-    mpz_set_ui(coefficient, bcd[0]);
 
-    var i: usize = 1;
-    while (i < DECQUAD_Pmax) : (i += 1) {
-        mpz_mul_ui(coefficient, coefficient, 10);
-        mpz_add_ui(coefficient, coefficient, bcd[i]);
+    // The 34 digits go in as one group of 7 and three groups of 9, each group added after a multiplication by 10^9
+    var group: u32 = 0;
+    for (bcd[0 .. DECQUAD_Pmax % 9]) |digit| {
+        group = group * 10 + digit;
+    }
+    mpz_set_ui(coefficient, group);
+    var i: usize = DECQUAD_Pmax % 9;
+    while (i < DECQUAD_Pmax) : (i += 9) {
+        group = 0;
+        for (bcd[i..][0..9]) |digit| {
+            group = group * 10 + digit;
+        }
+        mpz_mul_ui(coefficient, coefficient, 1_000_000_000);
+        mpz_add_ui(coefficient, coefficient, group);
     }
 
     if (sign != 0) {

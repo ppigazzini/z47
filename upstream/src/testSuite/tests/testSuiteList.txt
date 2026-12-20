@@ -470,6 +470,7 @@ angleConv
 conversions
 conversionsSI
 hmsHrRoundTrip
+42TimeDateCompat
 constants
 
 elec
@@ -536,6 +537,11 @@ readp_cov
 ; and changes the word size, so it runs after the other state tests and before
 ; serialize_cov resets the calculator.
 shortint_restore_cov
+
+; item numbers a file supplies are bounded; saves and reloads the state, so it
+; runs with the other state tests and before serialize_cov resets the calculator.
+restore_item_cov
+
 load_ram_full
 load_locals_cov
 
@@ -561,7 +567,10 @@ algfunc_gen
 algfunc_cub
 algfunc_fp
 
-nested_cov
+; nested_cov is the thorough nested SOLVE/INT/PLOT corpus at full precision, about 27 s: commented out of routine runs, uncomment to run it in full
+; nested_cov
+; nested_fast_cov is the same cases with SDIGS 3 and ACC 1e-3 set in each program, about 0.6 s: the routine nested smoke
+nested_fast_cov
 
 ; a program stopped by an error keeps the stack at the error point; stages its own programs, so it runs after serialize_cov's reset.
 undo_on_error

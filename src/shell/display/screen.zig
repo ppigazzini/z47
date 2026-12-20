@@ -362,7 +362,7 @@ const ITM_dotD: i16 = 1741;
 const ITM_HASH_JM: i16 = 1872;
 const ITM_toINT: i16 = 1687;
 const ITM_CLRMOD: i16 = 2005;
-const LAST_ITEM: i16 = 3536;
+const LAST_ITEM: i16 = 3541;
 const MNU_DYNAMIC: i16 = 3052;
 const FIRST_CONSTANT: i16 = 128;
 const LAST_CONSTANT: i16 = 212;
@@ -570,6 +570,7 @@ const TI_BACKUP_RESTORED: u8 = 33;
 const TI_XMIN_YMIN: u8 = 34;
 const TI_XMAX_YMAX: u8 = 35;
 const TI_DAY_OF_WEEK: u8 = 36;
+const TI_DAY_OF_WEEK_42: u8 = 180;
 const TI_CORR: u8 = 39;
 const TI_SMI: u8 = 40;
 const TI_LR: u8 = 41;
@@ -881,19 +882,20 @@ const STD_e_ACUTE = "\x80\xe9";
 // The contributor roll under whoStr1, in the tiny font, dated on its last line.
 // Upstream generates it with a script that justifies each line with figure and
 // four-per-em spaces, so the spacing is data: carry it token for token. The count
-// is non-merge commits with author aliases merged, over c43 master e109d763c
+// is non-merge commits with author aliases merged, over c43 master cf2ba05c7
 // plus Over_score's origin/Convert-to-32-bit-pointers and origin/FIN-12C
 // (Jaco code, Sviatoslav docs), less any commit whose patch-id the base already
 // has. Coders are code-path commits; doccers are docs-path commits plus the
-// c47-wiki manual repo and its page edits, and a commit on both paths counts as
-// code. The bands are commit counts -- 400+, 100+, and the plain band for the
-// rest -- with the most commits first inside each band, except that Robbert Jan
-// leads the doccers by decision. Testers and porters are not tracked in git.
+// c47-wiki manual repo and its page edits, and a commit on both paths, or on
+// neither, counts as code. The bands are commit counts -- 400+, 100+, and the
+// plain band for the rest -- with the most commits first inside each band,
+// except that Robbert Jan leads the doccers by decision. Walter Bonin is a
+// doccer only. Testers and porters are not tracked in git.
 const whoStr2: [*:0]const u8 = "Coders 400+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jaco" ++ spc ++ "Mostert," ++ spc ++ "Martin" ++ spc ++ "Lorang," ++ spc ++ "MihailJP," ++ spc ++ "Paul" ++ spc ++
     "Dale." ++ "\n" ++
     "Coders 100+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Didier" ++ spc ++ STD_SPACE_FIGURE ++ "Lachieze," ++ spc ++ STD_SPACE_FIGURE ++
     "Bj" ++ STD_o_DIARESIS ++ "rn" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jadelius," ++ spc ++ STD_SPACE_FIGURE ++ "Benjamin" ++ spc ++ STD_SPACE_4_PER_EM ++ "Titmus," ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Walter" ++ spc ++ "Bonin," ++ spc ++ "Pasquale" ++ spc ++ "Pigazzini." ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Pasquale" ++ spc ++ "Pigazzini." ++ "\n" ++
     "Coders" ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "David" ++ spc ++ STD_SPACE_4_PER_EM ++ "Emerson," ++ spc ++ "Warren" ++ spc ++ "Young," ++ spc ++
     STD_SPACE_4_PER_EM ++ "Philippe" ++ spc ++ "Martens," ++ spc ++ "Ralf" ++ "\n" ++
     spc ++ STD_SPACE_4_PER_EM ++ "Ahlbrink," ++ spc ++ spc ++ "Gert" ++ spc ++ STD_SPACE_FIGURE ++ "Menke," ++ spc ++ STD_SPACE_FIGURE ++ "John" ++ spc ++ STD_SPACE_FIGURE ++
@@ -901,13 +903,13 @@ const whoStr2: [*:0]const u8 = "Coders 400+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4
     "Trotin," ++ "\n" ++
     spc ++ STD_SPACE_4_PER_EM ++ "fridlmue," ++ spc ++ "Harald" ++ STD_SPACE_FIGURE ++ "Overbeek," ++ STD_SPACE_FIGURE ++ "Dani" ++ STD_SPACE_FIGURE ++ "Rau," ++ spc ++
     "Stan" ++ STD_SPACE_FIGURE ++ "Le," ++ STD_SPACE_FIGURE ++ "Nigel" ++ STD_SPACE_FIGURE ++ "Dowrick," ++ STD_SPACE_FIGURE ++ "Thomas" ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Pijper," ++ spc ++ "Malcolm" ++ spc ++ "Miller," ++ spc ++ "Eric" ++ spc ++ "Brown," ++ spc ++ "Will" ++ spc ++ "Rutherdale." ++ "\n" ++
-    "Doccers 400+" ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Robbert" ++ spc ++ "Jan" ++ spc ++ "van" ++ spc ++ "Meenen," ++ spc ++ "Ralf" ++ spc ++ "Ahlbrink." ++ "\n" ++
-    "Doccers" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jaco" ++ spc ++ "Mostert," ++ STD_SPACE_FIGURE ++ "Hartmut" ++ STD_SPACE_FIGURE ++
-    "Bromkamp," ++ spc ++ "Mike" ++ STD_SPACE_FIGURE ++ "Leffel," ++ STD_SPACE_FIGURE ++ "Philippe" ++ "\n" ++
-    spc ++ STD_SPACE_4_PER_EM ++ "Martens," ++ spc ++ STD_SPACE_4_PER_EM ++ "Walter" ++ spc ++ STD_SPACE_4_PER_EM ++ "Bonin," ++ spc ++ "Marcel" ++ spc ++
-    STD_SPACE_4_PER_EM ++ "Dan," ++ spc ++ STD_SPACE_4_PER_EM ++ "H" ++ STD_a_RING ++ "kon" ++ spc ++ "Hansen," ++ spc ++ STD_SPACE_4_PER_EM ++ "Michael" ++ spc ++ "Peter," ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Pijper," ++ spc ++ "Malcolm" ++ spc ++ "Miller," ++ spc ++ "Will" ++ spc ++ "Rutherdale," ++ spc ++ "Eric" ++ spc ++ "Brown," ++ spc ++ "valdesvj." ++
     "\n" ++
+    "Doccers 400+" ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Robbert" ++ spc ++ "Jan" ++ spc ++ "van" ++ spc ++ "Meenen," ++ spc ++ "Ralf" ++ spc ++ "Ahlbrink." ++ "\n" ++
+    "Doccers" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Jaco" ++ spc ++ STD_SPACE_4_PER_EM ++ "Mostert," ++ spc ++ STD_SPACE_4_PER_EM ++ "Walter" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Bonin," ++ spc ++ STD_SPACE_4_PER_EM ++ "Hartmut" ++ spc ++ STD_SPACE_4_PER_EM ++ "Bromkamp," ++ spc ++ "Mike" ++ "\n" ++
+    spc ++ STD_SPACE_4_PER_EM ++ "Leffel," ++ spc ++ "Philippe" ++ STD_SPACE_FIGURE ++ "Martens," ++ spc ++ "Marcel" ++ STD_SPACE_FIGURE ++ "Dan," ++ spc ++
+    "H" ++ STD_a_RING ++ "kon" ++ STD_SPACE_FIGURE ++ "Hansen," ++ spc ++ "Michael" ++ STD_SPACE_FIGURE ++ "Peter," ++ "\n" ++
     spc ++ STD_SPACE_4_PER_EM ++ "David" ++ spc ++ "Emerson," ++ STD_SPACE_FIGURE ++ "Sviatoslav" ++ spc ++ "Feshchenko," ++ STD_SPACE_FIGURE ++ "Will" ++ spc ++
     "Rutherdale," ++ STD_SPACE_FIGURE ++ "A." ++ STD_SPACE_FIGURE ++ "Vosough," ++ "\n" ++
     spc ++ STD_SPACE_4_PER_EM ++ "Didier" ++ spc ++ STD_SPACE_4_PER_EM ++ "Lachieze," ++ spc ++ STD_SPACE_4_PER_EM ++ "Warren" ++ spc ++ STD_SPACE_4_PER_EM ++ "Young," ++
@@ -921,7 +923,7 @@ const whoStr2: [*:0]const u8 = "Coders 400+" ++ spc ++ ":" ++ spc ++ STD_SPACE_4
     "Porters" ++ spc ++ spc ++ spc ++ spc ++ spc ++ ":" ++ spc ++ STD_SPACE_4_PER_EM ++ "Marcel" ++ spc ++ "Dan" ++ STD_SPACE_FIGURE ++ "(iOS," ++ STD_SPACE_FIGURE ++ "Android," ++
     spc ++ "Web)," ++ STD_SPACE_FIGURE ++ "paletochen" ++ STD_SPACE_FIGURE ++ "(Android)," ++ "\n" ++
     spc ++ STD_SPACE_4_PER_EM ++ "Pasquale" ++ spc ++ "Pigazzini" ++ spc ++ "(Android)." ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++ spc ++
-    STD_SPACE_FIGURE ++ "(commits 12Dec2026)";
+    STD_SPACE_FIGURE ++ "(commits 15Dec2026)";
 
 // MODELTEXT: CALCMODEL == USER_R47 ? "R47" : "C47". The model comes from the
 // passed calcmodel build option -- the R47 simulator and the R47 firmware
@@ -4980,15 +4982,15 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
         }
     } else if (temporaryInformation == TI_MRR) {
         if (regist == REGISTER_X) {
-            prefixWidth_p.* = setPrefix(prefix, "MRR%=CAGR=", indent);
+            prefixWidth_p.* = setPrefix(prefix, "%MRR=CAGR=", indent);
         }
     } else if (temporaryInformation == TI_HPR) {
         if (regist == REGISTER_X) {
-            prefixWidth_p.* = setPrefix(prefix, "HPR%=CUM%=", indent);
+            prefixWidth_p.* = setPrefix(prefix, "%HPR=CUM%=", indent);
         }
     } else if (temporaryInformation == TI_MG) {
         if (regist == REGISTER_X) {
-            prefixWidth_p.* = setPrefix(prefix, "%MG=%MARGIN=", indent);
+            prefixWidth_p.* = setPrefix(prefix, "%MG=MARGIN%=", indent);
         }
     } else if (temporaryInformation == TI_PMG) {
         if (regist == REGISTER_X) {
@@ -5742,17 +5744,27 @@ fn refreshLongInteger(regist: calcRegister_t, origRegist: calcRegister_t, baseY:
         viewRegName(prefix, prefixWidth_p, indent);
     } else if (temporaryInformation == TI_VIEW_REGISTER) {
         userTI(@intCast(currentViewRegister), regist, prefix, prefixWidth_p);
-    } else if (temporaryInformation == TI_DAY_OF_WEEK) {
+    } else if (temporaryInformation == TI_DAY_OF_WEEK or temporaryInformation == TI_DAY_OF_WEEK_42) {
         if (regist == REGISTER_X) {
             var day: i32 = undefined;
             var li: longInteger_t = undefined;
             _ = frontier_register_value_conversions.getRegisterAsLongInt(REGISTER_X, &li[0], null);
             longIntegerToInt32(&li, &day);
             longIntegerFree(&li);
-            if (day < 1 or day > 7) {
+            if (temporaryInformation == TI_DAY_OF_WEEK_42) {
+                if (day >= 0 and day <= 6) {
+                    if (day == 0) {
+                        day = 7; // 0=Sun...6=Sat -> ISO 1=Mon...7=Sun, the indexing of nameOfWday_en
+                    }
+                } else {
+                    day = 0;
+                }
+            } else if (day < 1 or day > 7) {
                 day = 0;
             }
-            _ = strcpy(prefix, "[ISO day] ");
+            if (temporaryInformation == TI_DAY_OF_WEEK) {
+                _ = strcpy(prefix, "[ISO day] ");
+            }
             _ = strcat(prefix, &nameOfWday_en[@intCast(day)].itemName);
             prefixWidth_p.* = prefixWidthAt(prefix, indent);
         }
@@ -5942,13 +5954,20 @@ fn _showAngularModeGlyph(angularMode: angularMode_t, font: *const font_t, x: u32
     _ = showString(glyph, font, x, y, vmNormal, 1, 1);
 }
 
-pub export fn displayNim(nim: [*c]const u8, lastBase: [*c]const u8, wLastBaseNumeric: i16, wLastBaseStandard: i16) callconv(.c) void {
+pub export fn displayNim(nim: [*c]const u8, lastBase: [*c]const u8, wLastBaseNumericOfBase: i16, wLastBaseStandardOfBase: i16) callconv(.c) void {
     var w: i16 = undefined;
+    var wLastBaseNumeric = wLastBaseNumericOfBase;
+    var wLastBaseStandard = wLastBaseStandardOfBase;
     const showLastBase = lastIntegerBase != 0 or (aimBuffer[0] != 0 and aimBuffer[strlen(aimBuffer) - 1] == '/');
     var xangularMode: angularMode_t = if (getRegisterDataType(REGISTER_X) == dtReal34) getRegisterAngularMode(REGISTER_X) else amNone;
     if (comptime option_drg_cfg) {
         if (nimPolarAngularMode != amNone and frontier_bufferize.nimComplexPart()) {
             xangularMode = nimPolarAngularMode; // a polar entry shows the unit DRG chose for its angle
+        }
+        if (xangularMode < amNone) { // the unit after the cursor takes room on the line as well
+            const unit = if (xangularMode == amDMS) frontier_bufferize.nimDmsMark() else frontier_display.angularUnitGlyph(@intCast(xangularMode));
+            wLastBaseNumeric +%= frontier_char_string.stringWidth(unit, &numericFont, true, true);
+            wLastBaseStandard +%= frontier_char_string.stringWidth(unit, &standardFont, true, true);
         }
     } else if (showLastBase) {
         xangularMode = amNone; // the base or the denominator takes the place of the unit

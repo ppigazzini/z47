@@ -589,49 +589,40 @@ fn IS_FINITE(x: *const real_t) bool {
 // ===========================================================================
 // exp_sinh_opt_d  (USE_NEW_DEI_INTEGRATION_CODE == 2)
 // ===========================================================================
+const ExpSinhOptDWork = struct {
+    fl: real_t,
+    fr: real_t,
+    h2: real_t,
+    r: real_t,
+    h: real_t,
+    lfl: real_t,
+    lfr: real_t,
+    lr: real_t,
+    s: real_t,
+    s1: real_t, // scratch variable
+};
+
 fn exp_sinh_opt_d(regist: calcRegister_t, a: *const real_t, eps: *const real_t, d: *real_t, realContext: *realContext_t) linksection(runtime.code_section) *real_t {
     _ = eps;
     // The ten p39 working reals use heap storage because the plotted-integral
-    // call depth leaves insufficient DM42 stack space. Every exit reaches the
-    // deferred frees. Upstream sizes each buffer for 39 digits; here each is a
-    // real_t, and the arithmetic at realContext writes no more units than 39
-    // digits need.
-    const fl_p = runtime.mallocReal();
-    const fr_p = runtime.mallocReal();
-    const h2_p = runtime.mallocReal();
-    const r_p = runtime.mallocReal();
-    const h_p = runtime.mallocReal();
-    const lfl_p = runtime.mallocReal();
-    const lfr_p = runtime.mallocReal();
-    const lr_p = runtime.mallocReal();
-    const s_p = runtime.mallocReal();
-    const s1_p = runtime.mallocReal(); // scratch variable
-    defer {
-        runtime.freeReal(fl_p);
-        runtime.freeReal(fr_p);
-        runtime.freeReal(h2_p);
-        runtime.freeReal(r_p);
-        runtime.freeReal(h_p);
-        runtime.freeReal(lfl_p);
-        runtime.freeReal(lfr_p);
-        runtime.freeReal(lr_p);
-        runtime.freeReal(s_p);
-        runtime.freeReal(s1_p);
-    }
-    if (fl_p == null or fr_p == null or h2_p == null or r_p == null or h_p == null or lfl_p == null or lfr_p == null or lr_p == null or s_p == null or s1_p == null) {
+    // call depth leaves insufficient DM42 stack space, in one block that every
+    // exit gives back. Upstream sizes each for 39 digits; here each is a real_t,
+    // and the arithmetic at realContext writes no more units than 39 digits need.
+    const work = abi.allocWorkBlock(ExpSinhOptDWork) orelse {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         return d;
-    }
-    const fl = fl_p.?;
-    const fr = fr_p.?;
-    const h2 = h2_p.?;
-    const r = r_p.?;
-    const h = h_p.?;
-    const lfl = lfl_p.?;
-    const lfr = lfr_p.?;
-    const lr = lr_p.?;
-    const s = s_p.?;
-    const s1 = s1_p.?;
+    };
+    defer abi.freeWorkBlock(work);
+    const fl = &work.fl;
+    const fr = &work.fr;
+    const h2 = &work.h2;
+    const r = &work.r;
+    const h = &work.h;
+    const lfl = &work.lfl;
+    const lfr = &work.lfr;
+    const lr = &work.lr;
+    const s = &work.s;
+    const s1 = &work.s1;
 
     DEI_xeq_user_adr(regist, a, d, const_2(), fl, fr, h2, realContext);
 
@@ -750,73 +741,44 @@ fn exp_sinh_opt_d(regist: calcRegister_t, a: *const real_t, eps: *const real_t, 
 // ===========================================================================
 // dbl_exp_int_new  (USE_NEW_DEI_INTEGRATION_CODE > 0)
 // ===========================================================================
+const DblExpIntWork = struct {
+    c: real_t,
+    d: real_t,
+    s: real_t,
+    v: real_t,
+    h: real_t,
+    y: real_t,
+    eps: real_t,
+    s1: real_t, // scratch variables
+    s2: real_t,
+    s3: real_t,
+    p: real_t,
+    q: real_t,
+    fp: real_t,
+    fm: real_t,
+    t: real_t,
+    eh: real_t,
+};
+
 fn dbl_exp_int_new(regist: calcRegister_t, a: *const real_t, b: *const real_t, errorp: *real_t, result: *real_t, sign_in: c_int, realContext: *realContext_t) linksection(runtime.code_section) void {
     const interruptedLoop: i16 = 0;
     currentKeyCode = 255;
     var exitSignalled: bool_t = false;
 
     // The sixteen p39 working reals use heap storage because the plotted-integral
-    // call depth leaves insufficient DM42 stack space. Every exit reaches the
-    // deferred frees. The six outer-iteration values are allocated once for this
-    // invocation and written before use. Upstream sizes each buffer for 39
-    // digits; here each is a real_t, and the arithmetic at realContext writes no
-    // more units than 39 digits need.
-    const c_p = runtime.mallocReal();
-    const d_p = runtime.mallocReal();
-    const s_p = runtime.mallocReal();
-    const v_p = runtime.mallocReal();
-    const h_p = runtime.mallocReal();
-    const y_p = runtime.mallocReal();
-    const eps_p = runtime.mallocReal();
-    const s1_p = runtime.mallocReal(); // scratch variables
-    const s2_p = runtime.mallocReal();
-    const s3_p = runtime.mallocReal();
-    const p_p = runtime.mallocReal();
-    const q_p = runtime.mallocReal();
-    const fp_p = runtime.mallocReal();
-    const fm_p = runtime.mallocReal();
-    const t_p = runtime.mallocReal();
-    const eh_p = runtime.mallocReal();
-    defer {
-        runtime.freeReal(c_p);
-        runtime.freeReal(d_p);
-        runtime.freeReal(s_p);
-        runtime.freeReal(v_p);
-        runtime.freeReal(h_p);
-        runtime.freeReal(y_p);
-        runtime.freeReal(eps_p);
-        runtime.freeReal(s1_p);
-        runtime.freeReal(s2_p);
-        runtime.freeReal(s3_p);
-        runtime.freeReal(p_p);
-        runtime.freeReal(q_p);
-        runtime.freeReal(fp_p);
-        runtime.freeReal(fm_p);
-        runtime.freeReal(t_p);
-        runtime.freeReal(eh_p);
-    }
-    if (c_p == null or d_p == null or s_p == null or v_p == null or h_p == null or y_p == null or eps_p == null or s1_p == null or s2_p == null or s3_p == null or
-        p_p == null or q_p == null or fp_p == null or fm_p == null or t_p == null or eh_p == null)
-    {
+    // call depth leaves insufficient DM42 stack space, in one block that every
+    // exit gives back. The six outer-iteration values are taken once for this
+    // invocation and written before use. Upstream sizes each for 39 digits; here
+    // each is a real_t, and the arithmetic at realContext writes no more units
+    // than 39 digits need. The body reaches each one as a field of `work`, not
+    // through a pointer bound to it once: Zig 0.17.1's self-hosted x86_64
+    // backend, which compiles Debug builds on x86_64 Linux, miscomputes a run of
+    // sixteen field pointers held live at once.
+    const work = abi.allocWorkBlock(DblExpIntWork) orelse {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         return;
-    }
-    const c = c_p.?;
-    const d = d_p.?;
-    const s = s_p.?;
-    const v = v_p.?;
-    const h = h_p.?;
-    const y = y_p.?;
-    const eps = eps_p.?;
-    const s1 = s1_p.?;
-    const s2 = s2_p.?;
-    const s3 = s3_p.?;
-    const p = p_p.?;
-    const q = q_p.?;
-    const fp = fp_p.?;
-    const fm = fm_p.?;
-    const t = t_p.?;
-    const eh = eh_p.?;
+    };
+    defer abi.freeWorkBlock(work);
 
     var sign: c_int = sign_in;
     var k: c_int = 0;
@@ -824,11 +786,11 @@ fn dbl_exp_int_new(regist: calcRegister_t, a: *const real_t, b: *const real_t, e
 
     var loop: c_int = 0;
 
-    realCopy(errorp, eps);
+    realCopy(errorp, &work.eps);
 
-    realSetZero(c);
-    realSetOne(d);
-    realCopy(const_2(), h);
+    realSetZero(&work.c);
+    realSetOne(&work.d);
+    realCopy(const_2(), &work.h);
 
     if (realIsNaN(a) or realIsNaN(b)) { // check for invalid limits
         realSetNaN(result);
@@ -846,47 +808,47 @@ fn dbl_exp_int_new(regist: calcRegister_t, a: *const real_t, b: *const real_t, e
     realSetZero(result); // initial result is zero
 
     if ((!realIsInfinite(a)) and (!realIsInfinite(b))) {
-        _ = realAdd(a, b, c, realContext);
-        _ = realMultiply(c, const_1on2(), c, realContext);
+        _ = realAdd(a, b, &work.c, realContext);
+        _ = realMultiply(&work.c, const_1on2(), &work.c, realContext);
 
-        _ = realSubtract(b, a, d, realContext);
-        _ = realMultiply(d, const_1on2(), d, realContext);
+        _ = realSubtract(b, a, &work.d, realContext);
+        _ = realMultiply(&work.d, const_1on2(), &work.d, realContext);
 
-        realCopy(c, v);
+        realCopy(&work.c, &work.v);
     } else if (!realIsInfinite(a)) { // int from a to infinity
         mode = 1; // Exp-Sinh
-        realCopy(a, c); // c = a
+        realCopy(a, &work.c); // c = a
         // USE_NEW_DEI_INTEGRATION_CODE == 2: optimise d
-        realCopy(exp_sinh_opt_d(regist, a, eps, d, realContext), d);
-        _ = realAdd(a, d, v, realContext); // v = a + d
+        realCopy(exp_sinh_opt_d(regist, a, &work.eps, &work.d, realContext), &work.d);
+        _ = realAdd(a, &work.d, &work.v, realContext); // v = a + d
     } else if (!realIsInfinite(b)) { // int from -infinity to b
         mode = 1; // Exp-Sinh
-        realCopy(b, c); // c = b
+        realCopy(b, &work.c); // c = b
         sign = -sign;
 
-        realMinus(d, d, realContext); // d = -1
+        realMinus(&work.d, &work.d, realContext); // d = -1
         // USE_NEW_DEI_INTEGRATION_CODE == 2: optimise d
-        realCopy(exp_sinh_opt_d(regist, b, eps, d, realContext), d);
-        _ = realAdd(b, d, v, realContext); // v = b + d
+        realCopy(exp_sinh_opt_d(regist, b, &work.eps, &work.d, realContext), &work.d);
+        _ = realAdd(b, &work.d, &work.v, realContext); // v = b + d
     } else {
         mode = 2; // Sinh-Sinh
-        realSetZero(v);
+        realSetZero(&work.v);
     }
 
-    DEI_xeq_user(regist, v, s, realContext);
+    DEI_xeq_user(regist, &work.v, &work.s, realContext);
 
     // Now a, b, c, d, v, and mode have the correct values.
     while (true) {
-        realSetZero(p);
-        realSetZero(fp);
-        realSetZero(fm);
+        realSetZero(&work.p);
+        realSetZero(&work.fp);
+        realSetZero(&work.fm);
 
-        _ = realMultiply(h, const_1on2(), h, realContext);
-        realExp(h, eh, realContext);
-        realCopy(eh, t);
+        _ = realMultiply(&work.h, const_1on2(), &work.h, realContext);
+        realExp(&work.h, &work.eh, realContext);
+        realCopy(&work.eh, &work.t);
 
         if (k > 0) {
-            _ = realMultiply(eh, eh, eh, realContext);
+            _ = realMultiply(&work.eh, &work.eh, &work.eh, realContext);
         }
 
         if (mode == 0) { // Tanh-Sinh
@@ -927,47 +889,47 @@ fn dbl_exp_int_new(regist: calcRegister_t, a: *const real_t, b: *const real_t, e
                     }
                 }
 
-                _ = realDivide(const_1(), t, s1, realContext); // s1 stores 1/t
-                _ = realSubtract(s1, t, &u, realContext);
+                _ = realDivide(const_1(), &work.t, &work.s1, realContext); // s1 stores 1/t
+                _ = realSubtract(&work.s1, &work.t, &u, realContext);
                 realExp(&u, &u, realContext); // u = exp(1/t-t)
 
                 _ = realAdd(&u, const_1(), &r, realContext);
                 _ = realDivide(&u, &r, &r, realContext);
                 _ = realMultiply(&r, const_2(), &r, realContext); // r = 2*u/(1+u);
 
-                _ = realAdd(t, s1, s2, realContext);
-                _ = realMultiply(&r, s2, &w, realContext);
-                _ = realAdd(&u, const_1(), s2, realContext);
-                _ = realDivide(&w, s2, &w, realContext); // w = (t+1/t)*r/(1+u);
+                _ = realAdd(&work.t, &work.s1, &work.s2, realContext);
+                _ = realMultiply(&r, &work.s2, &w, realContext);
+                _ = realAdd(&u, const_1(), &work.s2, realContext);
+                _ = realDivide(&w, &work.s2, &w, realContext); // w = (t+1/t)*r/(1+u);
 
-                _ = realMultiply(d, &r, &xx, realContext); // x = d*r;
+                _ = realMultiply(&work.d, &r, &xx, realContext); // x = d*r;
 
-                _ = realAdd(a, &xx, s1, realContext);
-                if (runtime.realCompareGreaterThan(s1, a)) { // if too close to a then reuse previous fp
-                    DEI_xeq_user(regist, s1, y, realContext);
-                    if (!realIsInfinite(y)) {
-                        realCopy(y, fp);
+                _ = realAdd(a, &xx, &work.s1, realContext);
+                if (runtime.realCompareGreaterThan(&work.s1, a)) { // if too close to a then reuse previous fp
+                    DEI_xeq_user(regist, &work.s1, &work.y, realContext);
+                    if (!realIsInfinite(&work.y)) {
+                        realCopy(&work.y, &work.fp);
                     }
                 }
 
-                _ = realSubtract(b, &xx, s1, realContext);
-                if (runtime.realCompareLessThan(s1, b)) {
-                    DEI_xeq_user(regist, s1, y, realContext);
-                    if (!realIsInfinite(y)) {
-                        realCopy(y, fm);
+                _ = realSubtract(b, &xx, &work.s1, realContext);
+                if (runtime.realCompareLessThan(&work.s1, b)) {
+                    DEI_xeq_user(regist, &work.s1, &work.y, realContext);
+                    if (!realIsInfinite(&work.y)) {
+                        realCopy(&work.y, &work.fm);
                     }
                 }
 
-                _ = realAdd(fp, fm, s1, realContext);
-                _ = realMultiply(s1, &w, q, realContext); // q = w*(fp+fm)
-                _ = realAdd(p, q, p, realContext); // p += q
-                _ = realMultiply(t, eh, t, realContext); // t *= eh
+                _ = realAdd(&work.fp, &work.fm, &work.s1, realContext);
+                _ = realMultiply(&work.s1, &w, &work.q, realContext); // q = w*(fp+fm)
+                _ = realAdd(&work.p, &work.q, &work.p, realContext); // p += q
+                _ = realMultiply(&work.t, &work.eh, &work.t, realContext); // t *= eh
 
-                _ = realMultiply(eps, realCopyAbs(p, s1), s2, realContext); // s2 = eps*abs(p)
-                if (!runtime.realCompareGreaterThan(realCopyAbs(q, s1), s2)) break; // while abs(q) > eps*abs(p)
+                _ = realMultiply(&work.eps, realCopyAbs(&work.p, &work.s1), &work.s2, realContext); // s2 = eps*abs(p)
+                if (!runtime.realCompareGreaterThan(realCopyAbs(&work.q, &work.s1), &work.s2)) break; // while abs(q) > eps*abs(p)
             }
         } else {
-            _ = realMultiply(t, const_1on2(), t, realContext);
+            _ = realMultiply(&work.t, const_1on2(), &work.t, realContext);
             while (true) {
                 var r: real_t = undefined;
                 var w: real_t = undefined;
@@ -1003,70 +965,70 @@ fn dbl_exp_int_new(regist: calcRegister_t, a: *const real_t, b: *const real_t, e
                     }
                 }
 
-                _ = realMultiply(t, const_4(), s1, realContext); // s1 = 4t
-                _ = realDivide(const_1(), s1, s1, realContext); // s1 = 0.25/t
-                _ = realSubtract(t, s1, s1, realContext); // s1 = t - 0.25/t
-                realExp(s1, &r, realContext); // r = exp(t-0.25/t)
+                _ = realMultiply(&work.t, const_4(), &work.s1, realContext); // s1 = 4t
+                _ = realDivide(const_1(), &work.s1, &work.s1, realContext); // s1 = 0.25/t
+                _ = realSubtract(&work.t, &work.s1, &work.s1, realContext); // s1 = t - 0.25/t
+                realExp(&work.s1, &r, realContext); // r = exp(t-0.25/t)
 
                 realCopy(&r, &w);
 
-                realSetZero(q);
+                realSetZero(&work.q);
 
                 if (mode == 1) { // Exp-Sinh
-                    _ = realAdd(c, realDivide(d, &r, s1, realContext), &xx, realContext); // x = c+d/r;
-                    if (realCompareEqual(&xx, c)) {
+                    _ = realAdd(&work.c, realDivide(&work.d, &r, &work.s1, realContext), &xx, realContext); // x = c+d/r;
+                    if (realCompareEqual(&xx, &work.c)) {
                         break;
                     }
-                    DEI_xeq_user(regist, &xx, y, realContext);
-                    if (!realIsInfinite(y)) {
-                        _ = realAdd(q, realDivide(y, &w, s1, realContext), q, realContext);
+                    DEI_xeq_user(regist, &xx, &work.y, realContext);
+                    if (!realIsInfinite(&work.y)) {
+                        _ = realAdd(&work.q, realDivide(&work.y, &w, &work.s1, realContext), &work.q, realContext);
                     }
                 } else { // Sinh-Sinh
-                    _ = realSubtract(&r, realDivide(const_1(), &r, s2, realContext), s1, realContext);
-                    _ = realMultiply(s1, const_1on2(), &r, realContext); // r = (r-1/r)/2
+                    _ = realSubtract(&r, realDivide(const_1(), &r, &work.s2, realContext), &work.s1, realContext);
+                    _ = realMultiply(&work.s1, const_1on2(), &r, realContext); // r = (r-1/r)/2
 
-                    _ = realAdd(&w, realDivide(const_1(), &w, s2, realContext), s1, realContext);
-                    _ = realMultiply(s1, const_1on2(), &w, realContext); // w = (w+1/w)/2
+                    _ = realAdd(&w, realDivide(const_1(), &w, &work.s2, realContext), &work.s1, realContext);
+                    _ = realMultiply(&work.s1, const_1on2(), &w, realContext); // w = (w+1/w)/2
 
-                    _ = realSubtract(c, realMultiply(d, &r, s1, realContext), &xx, realContext); // x = c-d*r;
-                    DEI_xeq_user(regist, &xx, y, realContext);
-                    if (!realIsInfinite(y)) {
-                        _ = realAdd(q, realMultiply(y, &w, s1, realContext), q, realContext);
+                    _ = realSubtract(&work.c, realMultiply(&work.d, &r, &work.s1, realContext), &xx, realContext); // x = c-d*r;
+                    DEI_xeq_user(regist, &xx, &work.y, realContext);
+                    if (!realIsInfinite(&work.y)) {
+                        _ = realAdd(&work.q, realMultiply(&work.y, &w, &work.s1, realContext), &work.q, realContext);
                     }
                 }
 
-                _ = realAdd(c, realMultiply(d, &r, s1, realContext), &xx, realContext); // x = c+d*r;
-                DEI_xeq_user(regist, &xx, y, realContext);
+                _ = realAdd(&work.c, realMultiply(&work.d, &r, &work.s1, realContext), &xx, realContext); // x = c+d*r;
+                DEI_xeq_user(regist, &xx, &work.y, realContext);
 
-                if (!realIsInfinite(y)) {
-                    _ = realAdd(q, realMultiply(y, &w, s1, realContext), q, realContext);
+                if (!realIsInfinite(&work.y)) {
+                    _ = realAdd(&work.q, realMultiply(&work.y, &w, &work.s1, realContext), &work.q, realContext);
                 }
 
-                _ = realDivide(const_1(), realMultiply(t, const_4(), s2, realContext), s1, realContext); // s1 = 1/(4t)
-                _ = realMultiply(q, realAdd(t, s1, s2, realContext), q, realContext); // q = q * (t + 1/4t)
-                _ = realAdd(p, q, p, realContext); // p += q;
-                _ = realMultiply(t, eh, t, realContext); // t *= eh;
-                _ = realMultiply(eps, realCopyAbs(p, s1), s2, realContext); // s2 = eps*abs(p)
-                if (!runtime.realCompareGreaterThan(realCopyAbs(q, s1), s2)) break; // while abs(q) > eps*abs(p)
+                _ = realDivide(const_1(), realMultiply(&work.t, const_4(), &work.s2, realContext), &work.s1, realContext); // s1 = 1/(4t)
+                _ = realMultiply(&work.q, realAdd(&work.t, &work.s1, &work.s2, realContext), &work.q, realContext); // q = q * (t + 1/4t)
+                _ = realAdd(&work.p, &work.q, &work.p, realContext); // p += q;
+                _ = realMultiply(&work.t, &work.eh, &work.t, realContext); // t *= eh;
+                _ = realMultiply(&work.eps, realCopyAbs(&work.p, &work.s1), &work.s2, realContext); // s2 = eps*abs(p)
+                if (!runtime.realCompareGreaterThan(realCopyAbs(&work.q, &work.s1), &work.s2)) break; // while abs(q) > eps*abs(p)
             }
         }
 
-        _ = realSubtract(s, p, v, realContext); // v = s - p
-        _ = realAdd(s, p, s, realContext); // s+=p
+        _ = realSubtract(&work.s, &work.p, &work.v, realContext); // v = s - p
+        _ = realAdd(&work.s, &work.p, &work.s, realContext); // s+=p
 
-        _ = realCopyAbs(s, s1); // s1 = abs(s)
-        _ = realCopyAbs(v, s2); // s2 = abs(v)
+        _ = realCopyAbs(&work.s, &work.s1); // s1 = abs(s)
+        _ = realCopyAbs(&work.v, &work.s2); // s2 = abs(v)
         k += 1;
         // estimate of the integral here = sign*s*h*d.
-        _ = realMultiply(d, realMultiply(s, h, s3, realContext), result, realContext);
+        _ = realMultiply(&work.d, realMultiply(&work.s, &work.h, &work.s3, realContext), result, realContext);
         if (sign == -1) {
             realMinus(result, result, realContext); // result = sign*s*h*d
         }
-        _ = realDivide(s2, realAdd(s1, s2, s3, realContext), errorp, realContext); // error = abs(v)/(abs(s)+abs(v))
+        _ = realDivide(&work.s2, realAdd(&work.s1, &work.s2, &work.s3, realContext), errorp, realContext); // error = abs(v)/(abs(s)+abs(v))
         if (realIsNaN(errorp)) {
             realSetOne(errorp); // only happens when v, s both zero
         }
-        if (!(runtime.realCompareGreaterThan(s2, realMultiply(const_10(), realMultiply(eps, s1, s3, realContext), s3, realContext)) and k <= maxlevel)) break; // while abs(v) > 10*eps*abs(s)
+        if (!(runtime.realCompareGreaterThan(&work.s2, realMultiply(const_10(), realMultiply(&work.eps, &work.s1, &work.s3, realContext), &work.s3, realContext)) and k <= maxlevel)) break; // while abs(v) > 10*eps*abs(s)
     }
     return;
 }

@@ -466,6 +466,12 @@ pub fn extraInfoOnCalcError(board: Board, linkage: Linkage) bool {
     return !board.isDmcp() and linkage != .testsuite;
 }
 
+/// EXTRA_FILE_CHECKS as defines.h resolves it: 1, forced to 0 for DMCP_BUILD.
+/// It bounds the item numbers a file or a config register supplies.
+pub fn extraFileChecks(board: Board) bool {
+    return !board.isDmcp();
+}
+
 /// SERIAL_CONSOLE_AVAILABLE as serialConsole.h resolves it: OPTION_SERCON, which
 /// every target defines, and a console port. The DMCP5 firmware has one in DMCP5
 /// 3.58 (SERCON_DMCP5), and the simulators emulate it (SERCON_SIM); the DM42

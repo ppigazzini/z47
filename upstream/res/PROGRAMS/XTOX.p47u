@@ -1,0 +1,13 @@
+@ Index:   XTOX the root x of x^x = k, by the Lambert W function.
+@ Author:  Barry Mead
+@ Tested:  Barry Mead
+@ input:   Run with the constant k in X, then  XEQ 'XTOX'.
+@ output:  X is left with the root: for k = 16, X = 2.745368023567463484709849289551205.
+# Barry Mead  XtoX: x^x = k
+
+LBL 'XTOX'
+  # the root x of x^x = k
+  ln(𝑥)    ; natural log of the constant k
+  W⒫      ; principal branch of the Lambert W
+  ⅇˣ       ; e to that power, the root x
+  RTN

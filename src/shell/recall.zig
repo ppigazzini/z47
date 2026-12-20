@@ -15,6 +15,7 @@
 const std = @import("std");
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const extra_file_checks: bool = frontier_build_options.extra_file_checks;
 const option_atext_fonts: bool = frontier_build_options.option_atext_fonts;
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
 // The units DRG steps through after RESET: radian, grad and degree.
@@ -579,6 +580,9 @@ pub export fn fnRecallConfig(regist: u16) callconv(.c) void {
             field[cut] = 0;
         }
         Norm_Key_00.used = configToRecall.Norm_Key_00.used;
+        if (comptime extra_file_checks) {
+            frontier_config.boundItemNumbers();
+        }
         grpGroupingHex = configToRecall.grpGroupingHex;
         grpGroupingBin = configToRecall.grpGroupingBin;
         grpGroupingHexBinDefault();

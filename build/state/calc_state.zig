@@ -124,6 +124,8 @@ fn addRuntimeObject(
     build_options.addOption(bool, "option_drg_cfg", options.option_drg_cfg);
     // EXTRA_INFO_ON_CALC_ERROR, for the owners rooted in this object.
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    // EXTRA_FILE_CHECKS: the loads and the backup restore bound item numbers.
+    build_options.addOption(bool, "extra_file_checks", build_common.extraFileChecks(options.board));
     module.addOptions("calc_state_build_options", build_options);
 
     return b.addObject(.{

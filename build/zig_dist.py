@@ -355,6 +355,10 @@ def prepare_dm_base(
     copy_file(
         UPSTREAM_SOURCE_ROOT / "res/keymaps/keymap_DM42.bin", resources_dir / "keymap_DM42.bin"
     )
+    for viewer_file in ("47view.html", "SERIAL_CONSOLE_QUICKSTART.pdf"):
+        copy_file(
+            UPSTREAM_SOURCE_ROOT / "tools/47view" / viewer_file, stage_dir / "47view" / viewer_file
+        )
     copy_testpgms_bundle(stage_dir, testpgms_bin, testpgms_txt, testpgms_zip, "resources")
 
 

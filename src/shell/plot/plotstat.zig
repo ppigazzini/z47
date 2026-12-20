@@ -333,13 +333,6 @@ fn realIsSpecial(src: *const real_t) bool_t {
 fn realMultiply(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
     _ = decNumberMultiply(res, op1, op2, ctxt);
 }
-extern fn decNumberSquareRoot(res: *real_t, rhs: *const real_t, ctx: *realContext_t) *real_t;
-fn realSquareRoot(op: *const real_t, res: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberSquareRoot(res, op, ctxt);
-}
-fn realSetPositiveSign(v: *real_t) void {
-    v.bits &= 0x7F;
-}
 // Additional real_t primitives for the decimal range flow / screen mapping.
 extern fn decNumberCopy(res: *real_t, src: *const real_t) *real_t;
 extern fn decNumberCopyAbs(res: *real_t, src: *const real_t) *real_t;
@@ -1384,26 +1377,15 @@ pub export fn graphPlotstat(selection: u16) callconv(.c) void {
             frontier_graphs.graph_Include0(PLOTSTAT, numberOfPlotPoints);
 
             if (drawHistogram == 1 and selection == CF_GAUSS_FITTING) {
-                // HNORM window covers the fitted bell: x = a1 +- 3 sigma (1.1% of peak) unioned with the bar
-                // range, y_max clears the peak by 10%; a flipped fit (a2 >= 0) has no finite tails and keeps the bar range
+                // HNORM keeps the x range of the bars, so the bars are where HPLOT puts them; y_max clears the peak of the fitted bell by 10%
                 var rr: real_t = undefined;
                 var smi: real_t = undefined;
                 var ga0: real_t = undefined;
                 var ga1: real_t = undefined;
                 var ga2: real_t = undefined;
                 var t: real_t = undefined;
-                var sig3: real_t = undefined;
                 frontier_curve_fitting.processCurvefitSelection(selection, &rr, &smi, &ga0, &ga1, &ga2);
                 if (!realIsNaN(&ga0) and !realIsNaN(&ga1) and !realIsNaN(&ga2) and realIsNegative(&ga2)) {
-                    realMultiply(&ga2, consts.const_1on2(), &sig3, &ctxtReal39); // sigma^2 = -a2/2
-                    realSetPositiveSign(&sig3);
-                    realSquareRoot(&sig3, &sig3, &ctxtReal39); // sigma
-                    int32ToReal(3, &t);
-                    realMultiply(&sig3, &t, &sig3, &ctxtReal39); // 3 sigma
-                    realSubtract(&ga1, &sig3, &t, &ctxtReal39); // a1 - 3 sigma
-                    if (realCompareLessThan(&t, x_min)) realCopy(&t, x_min);
-                    realAdd(&ga1, &sig3, &t, &ctxtReal39); // a1 + 3 sigma
-                    if (realCompareGreaterThan(&t, x_max)) realCopy(&t, x_max);
                     convertDoubleToReal(1.1, &t, &ctxtReal39);
                     realMultiply(&ga0, &t, &t, &ctxtReal39); // 1.1 * a0
                     if (realCompareGreaterThan(&t, y_max)) realCopy(&t, y_max);

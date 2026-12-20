@@ -202,7 +202,7 @@ In:  FL_ASLIFT=1 PGM="G6"
 Out: EC=0
 Func: fnHashBmpCov
 In:  FARG=6
-Out: EC=0 RX=Stri:"8C35A5E15473ACB49BAE5A1A968AE7D5782AC14B1CB940D213C312C4B282593F"
+Out: EC=0 RX=Stri:"D0244645EC4B929A9C8E0AAA9F94B3B7C9F3E653ECE902A799D86EE4FABF6065"
 
 ; histogram with normal fit (G8: HISTOX builds the HISTO matrix, HNORM overlays
 ; the Gauss fit). The window auto-ranges to the fitted bell (x to a1 +- 3 sigma,
@@ -217,7 +217,7 @@ In:  FL_ASLIFT=1 PGM="G8"
 Out: EC=0
 Func: fnHashBmpCov
 In:  FARG=8
-Out: EC=0 RX=Stri:"D80DB39C0A6137B69EBC23961C420DEFC81D0E9BEB56D2B3BF67FB268A23BF88"
+Out: EC=0 RX=Stri:"CA31ACC94271ECA8CCD38DB29026C3D1EE9B96CAA6288E264E353B95EABBA8BD"
 
 ; clear the statistical sums so they do not leak past this file
 Func: fnClSigma

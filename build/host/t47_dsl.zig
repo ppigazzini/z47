@@ -26,7 +26,7 @@ const softmenu_t = abi.Softmenu;
 const DSL_NUM_LEN = 24;
 
 // items.h, defines.h, the calculator's headers.
-const LAST_ITEM: i16 = 3536;
+const LAST_ITEM: i16 = 3541;
 const ITM_NULL: i16 = 0;
 const ITM_XEQ: i16 = 3;
 const ITM_INPUT: i16 = 43;
@@ -1532,9 +1532,9 @@ fn expnrgCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
     return JIM_OK;
 }
 
-/// tsvfnSet <path> - Set the TSV file name override
-fn tsvfnSet(baseName: [*:0]const u8) void {
-    const name = printTruncated(&filename_csv, "{s}.T47.TSV", .{std.mem.span(baseName)});
+/// tsvfnSet <basename> <kind> - Set the TSV file name override to basename.kind.TSV
+fn tsvfnSet(baseName: []const u8, kind: []const u8) void {
+    const name = printTruncated(&filename_csv, "{s}.{s}.TSV", .{ baseName, kind });
     preventFilenameTimeout();
     clearSystemFlag(FLAG_PRTACT);
     _ = printf("Overrode TSV file name to %s\n", name.ptr);
@@ -1555,13 +1555,11 @@ fn snapAnyCmd(argc: c_int, argv: [*c]const [*c]Obj, capture: *const fn (u16) cal
     if (argc > 1) {
         const baseName = std.mem.span(argString(argv, 1));
         var bmpFileName: [C47_PATH_MAX]u8 = undefined;
-        var regsPath: [FILENAMELEN]u8 = undefined;
 
         const bmp = printTruncated(&bmpFileName, "{s}.bmp", .{baseName});
         copyTruncated(&_ioFileNameOverride, bmp.ptr);
 
-        const regs = printTruncated(&regsPath, "{s}.REGS.TSV", .{baseName});
-        tsvfnSet(regs.ptr);
+        tsvfnSet(baseName, "REGS");
     }
 
     capture(0);
@@ -1677,7 +1675,7 @@ fn disprealxCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) call
 fn tsvfnCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
     _ = interp_c;
     if (argc > 1) {
-        tsvfnSet(argString(argv, 1));
+        tsvfnSet(std.mem.span(argString(argv, 1)), "T47");
     } else {
         tsvfnClear();
     }

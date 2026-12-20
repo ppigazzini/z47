@@ -1,0 +1,94 @@
+@ Index:    3rd-order super-root, solves x^(x^x) = t
+@ Author:   Jaco Mostert
+@ Version:  1
+@ Modified: 2026-12-16, rework: dead steps removed, the two climbs merged,
+@           scratch now named variables deleted on exit; t<=0 aborts with FINISH
+@ Tested:   t=2, t=0.5, t=10 against the original to 34 digits; t=-1 and t=0 abort
+@ Input:    t in X, t > 0 (x^(x^x) for real x>0 is always positive)
+@ Output:   Y = the root x,  X = x^(x^x) recomputed as a check (lands on t)
+@           t <= 0 ends the run with FINISH, displaying 'Not supported'
+@
+@ The function has no closed form, so bracket the root by marching a
+@ probe until the tower first exceeds t, then hand the straddling pair
+@ to the built-in SOLVE.  :TWR: is the function SOLVE drives to zero.
+@ Scratch variables 'tgt', 'stp' and 'xx' are deleted before return.
+@
+; Jaco Mostert  3rd-order super-root
+
+LBL :TWR:
+  # f(x) = x^(x^x) - t
+  MVAR ‘xx’          ; the variable SOLVE varies
+  RCL ‘xx’
+  RCL ‘xx’
+  𝑦ˣ                 ; x^x
+  RCL ‘xx’
+  𝑥⇄𝑦
+  𝑦ˣ                 ; x^(x^x)
+  RCL ‘tgt’          ; t, parked by TETRT
+  -                  ; tower - t
+  RTN
+
+LBL :BRK:
+  # bracket -> [lo, hi]
+  𝑥≥? 1.             ; target 1 or more ?
+    GTO :UNIT:       ; yes: unit march from x = 1
+
+@ t < 1: the root is small.  Shrink a probe by /10 until the tower
+@ drops below t, giving a point under the root.
+  1
+  STO ‘xx’
+  LBL :SHRK:
+    XEQ :TWR:
+    𝑥<? 0.
+      GTO :FINE:     ; tower below t: probe sits under the root
+    10
+    STO÷ ‘xx’        ; xx = xx / 10
+    GTO :SHRK:
+
+  LBL :FINE:         ; fine march: step = probe / 2
+    RCL ‘xx’
+    STO ‘stp’
+    2
+    STO÷ ‘stp’
+    GTO :CLMB:
+
+  LBL :UNIT:         ; unit march: start 1, step 1
+    1
+    STO ‘xx’
+    STO ‘stp’
+
+  LBL :CLMB:         ; step xx up until the tower passes t
+    XEQ :TWR:
+    𝑥>? 0.
+      GTO :STRD:
+    RCL ‘stp’
+    STO+ ‘xx’
+    GTO :CLMB:
+
+  LBL :STRD:         ; straddle found: [xx - stp, xx]
+    RCL ‘xx’
+    ENTER
+    RCL ‘stp’
+    -
+    𝑥⇄𝑦              ; Y = xx - stp (lo), X = xx (hi)
+    RTN
+
+LBL ‘TETRT’
+  # super-root: t -> x
+  𝑥≤? 0.             ; t <= 0 has no real root the solver can bracket
+    FINISH ‘Not supported’
+  STO ‘tgt’          ; park the target t
+  XEQ :BRK:          ; bracket the root -> lo in Y, hi in X
+  PGMSLV :TWR:       ; the function to zero
+  SOLVE ‘xx’         ; root -> X
+  ENTER
+  ENTER
+  ENTER
+  𝑦ˣ
+  𝑦ˣ                 ; recompute x^(x^x); a check it returns t
+  CLV ‘xx’           ; delete the scratch variables
+  CLV ‘tgt’
+  CLV ‘stp’
+  RTN
+  END
+.END.

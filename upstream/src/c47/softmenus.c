@@ -19,6 +19,7 @@ TO_QSPI const int16_t menu_42[]          = { ITM_42STRING,                  ITM_
                                              ITM_42ALENG,                   ITM_42POSA,                 ITM_42AROT,               ITM_42ASHF,            ITM_42PROMPT,                ITM_42AIP,
                                              ITM_42KEYG,                    ITM_42KEYX,                 ITM_42VRMNU,              ITM_42PRA,             ITM_42ATOX,                  ITM_42XTOA,
 
+                                             ITM_42HMSPLUS,                 ITM_42HMSSUB,               ITM_42DATEPLUS,           ITM_42DDAYS,           ITM_42DOW,                   ITM_NULL,
                                              ITM_M_DIMQ,                    ITM_NULL,                   ITM_NULL,                 ITM_RTNSTP,            ITM_SET_42ALPHA,             ITM_GET_42ALPHA                };
 
 
@@ -4390,11 +4391,14 @@ void showSoftmenuCurrentPart(void) {
 void fnPseudoMenu(uint16_t target) {
   uint16_t menu = (int16_t)(target & 0x3fff);
   if(menu == MNU_PLOT_FUNC) {
-    if(!(graphToRemainOnScreen || (calcMode == CM_GRAPH))) {
+    if(!(graphToRemainOnScreen || (calcMode == CM_GRAPH) || (calcMode == CM_PLOT_STAT && plotStatMx[0] == 'H'))) {
       return;                              // no graph on screen
     }
     if(plotStatMx[0] == 'S') {
       menu = MNU_PLOT_STAT;
+    }
+    else if(plotStatMx[0] == 'H') {
+      menu = MNU_HPLOT;                    // a histogram is on screen: its menu, HNORM and -ZOOM
     }
     else if(plotStatMx[0] != 'D') {
       return;                              // graph up, tag neither D nor S

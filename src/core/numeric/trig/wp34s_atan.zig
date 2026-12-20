@@ -20,6 +20,7 @@
 // bodies out of that image.
 
 const owner = @import("../special/wp34s.zig");
+const abi = @import("abi");
 const xfn = @import("../special/xfn.zig");
 const real_t = owner.real_t;
 const realContext_t = owner.realContext_t;
@@ -402,6 +403,14 @@ fn atanPoly(k: usize) *const real_t {
     };
 }
 
+// WP34S_Atan_table_compute's working reals, one heap block of them.
+const AtanTableWork = struct {
+    a: real_t, // also the accumulator further down
+    u: real_t,
+    v: real_t,
+    c: real_t,
+};
+
 /// atan for requests at or below 39 digits.
 ///
 /// Reduces through the addition formula against a tenth spaced table
@@ -420,31 +429,21 @@ fn atanPoly(k: usize) *const real_t {
 /// the polynomial is not what limits the answer. At 39 digits this returns about
 /// 38 correct digits, a little better than the Taylor path it replaces.
 fn WP34S_Atan_table_compute(x: *const real_t, angle: *real_t, realContext: *realContext_t) void {
-    // Upstream declares these four REAL_T_ALLOC(name, 39), but the first thing the
+    // Upstream sizes these four for 39 digits, but the first thing the
     // function does is copy the caller's real_t whole, and decNumberCopyAbs copies
     // the SOURCE's digit count: a wide argument -- a long integer converted at 75
     // digits, say -- overruns a 39-digit buffer and corrupts the heap. Every write
     // after that is bounded by realContext->digits, which this path caps at 39, so
     // taking the full real_t here changes no value and only stops the overrun.
-    const a_p = runtime.mallocReal(); // also the accumulator further down
-    const u_p = runtime.mallocReal();
-    const v_p = runtime.mallocReal();
-    const c_p = runtime.mallocReal();
-    defer {
-        runtime.freeReal(a_p);
-        runtime.freeReal(u_p);
-        runtime.freeReal(v_p);
-        runtime.freeReal(c_p);
-    }
-
-    if (a_p == null or u_p == null or v_p == null or c_p == null) {
+    const work = abi.allocWorkBlock(AtanTableWork) orelse {
         runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
         return;
-    }
-    const a = a_p.?;
-    const u = u_p.?;
-    const v = v_p.?;
-    const c = c_p.?;
+    };
+    defer abi.freeWorkBlock(work);
+    const a = &work.a;
+    const u = &work.u;
+    const v = &work.v;
+    const c = &work.c;
 
     if (realIsNaN(x)) {
         realSetNaN(angle);
@@ -529,33 +528,31 @@ fn WP34S_Atan_table_compute(x: *const real_t, angle: *real_t, realContext: *real
 // ===========================================================================
 // WP34S_Atan_75_compute (static)
 // ===========================================================================
+// The Taylor's working reals, one heap block of them: `Real` is real_t for the
+// 75-digit path and BigReal(1071) for the 1071-digit one.
+fn AtanTaylorWork(comptime Real: type) type {
+    return struct {
+        a: Real,
+        b: Real,
+        a2: Real,
+        t: Real,
+        j: Real,
+        z: Real,
+        last: Real,
+        epsilon: Real, // added epsilon for convergence
+    };
+}
+
 // The Taylor series with sqrt halving, now reached only for requests above 39 digits.
 fn WP34S_Atan_75_compute(x: *const real_t, angle: *real_t, realContext: *realContext_t) void {
     var doEpsilon: bool = false;
 
     // The eight working reals come from the heap, not the frame: eight
     // decNumbers at 60 bytes is 480 of this function's 656 byte frame, and it
-    // sits on the integrand path of a plotted integral. The 1071 digit twin
-    // below keeps its stack buffers. Mirrors upstream's REAL_T_ALLOC(name, 75)
-    // block -- REAL_SIZE_IN_BYTES(75) is @sizeOf(real_t).
-    const a_p = runtime.mallocReal();
-    const b_p = runtime.mallocReal();
-    const a2_p = runtime.mallocReal();
-    const t_p = runtime.mallocReal();
-    const j_p = runtime.mallocReal();
-    const z_p = runtime.mallocReal();
-    const last_p = runtime.mallocReal();
-    const epsilon_p = runtime.mallocReal();
-    defer {
-        runtime.freeReal(a_p);
-        runtime.freeReal(b_p);
-        runtime.freeReal(a2_p);
-        runtime.freeReal(t_p);
-        runtime.freeReal(j_p);
-        runtime.freeReal(z_p);
-        runtime.freeReal(last_p);
-        runtime.freeReal(epsilon_p);
-    }
+    // sits on the integrand path of a plotted integral. REAL_SIZE_IN_BYTES(75) is
+    // @sizeOf(real_t).
+    const work = abi.allocWorkBlock(AtanTaylorWork(real_t));
+    defer if (work) |w| abi.freeWorkBlock(w);
 
     var doubles: i32 = 0;
     var invert: c_int = undefined;
@@ -573,15 +570,13 @@ fn WP34S_Atan_75_compute(x: *const real_t, angle: *real_t, realContext: *realCon
         doEpsilon = false;
     }
 
-    if (a_p == null or b_p == null or a2_p == null or t_p == null or
-        j_p == null or z_p == null or last_p == null or epsilon_p == null)
-    {
+    const w = work orelse {
         runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
         realContext.digits = savedContextDigits;
         return;
-    }
+    };
 
-    if (!doAtan(a_p.?, angle, a2_p.?, t_p.?, j_p.?, z_p.?, x, b_p.?, epsilon_p.?, last_p.?, doEpsilon, epsilonDigits, &doubles, &invert, &neg, realContext)) {
+    if (!doAtan(&w.a, angle, &w.a2, &w.t, &w.j, &w.z, x, &w.b, &w.epsilon, &w.last, doEpsilon, epsilonDigits, &doubles, &invert, &neg, realContext)) {
         realContext.digits = savedContextDigits;
         return; // NaN
     }
@@ -595,34 +590,17 @@ fn WP34S_Atan_75_compute(x: *const real_t, angle: *real_t, realContext: *realCon
 // decNumbers at 724 bytes each is 5792 bytes, nearly all of what was the largest
 // frame in the build.
 fn C47do_WP34S_Atan_1071temp(x: *const real_t, angle: *real_t, realContext: *realContext_t) void {
-    const a = mallocBigReal(1071);
-    const b = mallocBigReal(1071);
-    const a2 = mallocBigReal(1071);
-    const t = mallocBigReal(1071);
-    const j = mallocBigReal(1071);
-    const z = mallocBigReal(1071);
-    const last = mallocBigReal(1071);
-    const epsilon = mallocBigReal(1071);
-    defer {
-        freeBigReal(a);
-        freeBigReal(b);
-        freeBigReal(a2);
-        freeBigReal(t);
-        freeBigReal(j);
-        freeBigReal(z);
-        freeBigReal(last);
-        freeBigReal(epsilon);
-    }
-    if (a == null or b == null or a2 == null or t == null or j == null or z == null or last == null or epsilon == null) {
+    const work = abi.allocWorkBlock(AtanTaylorWork(BigReal(1071))) orelse {
         runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
         return;
-    }
+    };
+    defer abi.freeWorkBlock(work);
     var doubles: i32 = 0;
     var invert: c_int = undefined;
     var neg: c_int = undefined;
     var rc: realContext_t = realContext.*;
     rc.digits = xfn.xfnWorkingDigits(); // XFN-only wide arctan at the XSDIGS working width
-    if (!doAtan(a.?, angle, a2.?, t.?, j.?, z.?, x, b.?, epsilon.?, last.?, true, xfn.xfnTargetDigits() + 6, &doubles, &invert, &neg, &rc)) { // convergence target, 1040 at the default 1034
+    if (!doAtan(work.a.ptr(), angle, work.a2.ptr(), work.t.ptr(), work.j.ptr(), work.z.ptr(), x, work.b.ptr(), work.epsilon.ptr(), work.last.ptr(), true, xfn.xfnTargetDigits() + 6, &doubles, &invert, &neg, &rc)) { // convergence target, 1040 at the default 1034
         return; // NaN
     }
 }

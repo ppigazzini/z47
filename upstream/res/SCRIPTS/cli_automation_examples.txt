@@ -358,7 +358,7 @@ Notes:
   markers        set a register before the run (reg 01 -1) and read it after, to tell "the step ran and did nothing" from "the step never ran".
   stale binary   a t47 older than the source fails silently, with a NaN result or a run that never returns, never an error. Check ls -l t47 against your last
                  edit and rebuild before believing a reading.
-  snap <name>    writes <name>.bmp plus <name>.REGS.TSV.T47.TSV (stack as TSV) instead of the timestamp name.
+  snap <name>    writes <name>.bmp plus <name>.REGS.TSV (stack as TSV) instead of the timestamp name.
   snapmenu <name>  captures the softkey menu band only, 400 by 69. Same two files, same path rules, same optional name as snap.
   snapx <name>     captures the register X line only, 400 by 39, the big bold numericFont band above the menu.
   prttext        returns the HP 82240 print-out text;  prttext clear  empties it. Needs  flag ⎙ACT 1  before the print op.
@@ -431,13 +431,13 @@ The same keystroke through each front end: GTK or non-GTK: See in brackets below
 snap takes a path:
   The capture name holds a full path, so a script can write straight into the folder it wants without changing folder first. Both files follow the name.
     ./t47 --reset -e 'nim 5; snap _Project_Improvements/_scratch/mywork/case1'
-  writes case1.bmp and case1.REGS.TSV.T47.TSV in that folder. The path is used verbatim and is relative to the folder you ran the sim from, so a c47 run
+  writes case1.bmp and case1.REGS.TSV in that folder. The path is used verbatim and is relative to the folder you ran the sim from, so a c47 run
   needs an absolute one. The folder must already exist: a missing folder prints ">>> SNAP: cannot open" and the script carries on.
   Sim only. On the calculator the name stays short, for the DMCP DATA\ folder.
 
 snapmenu and snapx, the two part-screen captures:
   snapmenu writes the softkey menu band alone, the three rows at the bottom of the screen. snapx writes the band above it, the register X line drawn in the big bold
-  numericFont. Both take the same optional name as snap and write the same two files, so  snapmenu case1  gives case1.bmp and case1.REGS.TSV.T47.TSV. Everything
+  numericFont. Both take the same optional name as snap and write the same two files, so  snapmenu case1  gives case1.bmp and case1.REGS.TSV. Everything
   else is snap as well: the redraw, --snapskiprefresh, a path in the name, and the stack written to the TSV.
     ./t47 --reset -e 'press ENTER; nim 2; nim 3; xeq +; menu STK; snapmenu mnu; snapx xln'
   mnu.bmp comes out 400 by 69 and xln.bmp 400 by 39, against 400 by 240 for a plain snap. The two bands are screen rows 171 to 239 and 132 to 170, and each one is

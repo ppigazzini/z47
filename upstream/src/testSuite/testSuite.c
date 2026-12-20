@@ -65,12 +65,14 @@ void covBackupTextNul(uint16_t unusedButMandatoryParameter);
 void covUtf8Encode(uint16_t unusedButMandatoryParameter);
 void covKeyLabelRestore(uint16_t unusedButMandatoryParameter);
 void covBackupCorruptRegionCount(uint16_t which);
+void covBackupCorruptTamFunction(uint16_t which);
 void covDataDecimalRoundtrip(uint16_t unusedButMandatoryParameter);
 void covDataShortIntSign(uint16_t unusedButMandatoryParameter);
 void covConvToSI(uint16_t itemNr);
 void covConvFromSI(uint16_t itemNr);
 void covStateRoundtrip(uint16_t unusedButMandatoryParameter);
 void covShortIntWordSizeRestore(uint16_t unusedButMandatoryParameter);
+void covRestoreItemNumbers(uint16_t which);
 void covLoadRamFull(uint16_t which);
 void covLoadLocalsAfterRefusal(uint16_t which);
 void covConfigRounding(uint16_t which);
@@ -143,6 +145,7 @@ void covRestoreShortIntBase(uint16_t which);
 void covLoadUndoErrPgms(uint16_t unusedButMandatoryParameter);
 void covErrThenUndo(uint16_t unusedButMandatoryParameter);
 void covLoadNestedPgms(uint16_t unusedButMandatoryParameter);
+void covLoadNestedFastPgms(uint16_t unusedButMandatoryParameter);
 void covShowShortInteger(uint16_t unusedButMandatoryParameter);
 void covBmpName(uint16_t which);
 void covHashBmp(uint16_t which);
@@ -326,6 +329,7 @@ const funcTest_t funcTestNoParam[] = {
   {"fnUtf8EncodeCov",            covUtf8Encode,               1 },
   {"fnKeyLabelRestoreCov",       covKeyLabelRestore,          1 },
   {"fnBackupBadRegionCount",     covBackupCorruptRegionCount, 1 },
+  {"fnBackupBadTamFunction",     covBackupCorruptTamFunction, 1 },
   {"fnDataDecimalRoundtripCov",  covDataDecimalRoundtrip,      1 },
   {"fnDataShortIntSignCov",      covDataShortIntSign,          1 },
   {"covConvToSI",                covConvToSI,                 1 },
@@ -336,6 +340,7 @@ const funcTest_t funcTestNoParam[] = {
   {"fnLoadGraphPgmsCov",         covLoadGraphPgms,            1 },
   {"fnRestoreIntBaseCov",        covRestoreShortIntBase,      1 },
   {"fnLoadNestedPgmsCov",        covLoadNestedPgms,           1 },
+  {"fnLoadNestedFastPgmsCov",    covLoadNestedFastPgms,       1 },
   {"fnShowShortIntCov",          covShowShortInteger,         1 },
   {"fnBmpNameCov",               covBmpName,                  1 },
   {"fnHashBmpCov",               covHashBmp,                  1 },
@@ -345,6 +350,7 @@ const funcTest_t funcTestNoParam[] = {
   {"fnTimerInputCov",            covTimerInput,                1 },
   {"fnStateRoundtrip",           covStateRoundtrip,           1 },
   {"fnShortIntWSRestoreCov",     covShortIntWordSizeRestore,  1 },
+  {"fnRestoreItemNumCov",        covRestoreItemNumbers,       1 },
   {"fnLoadRamFullCov",           covLoadRamFull,              1 },
   {"fnLoadLocalsCov",            covLoadLocalsAfterRefusal,   1 },
   {"fnConfigRoundingCov",        covConfigRounding,           1 },
@@ -1104,6 +1110,25 @@ void covBackupCorruptRegionCount(uint16_t which) {
   longIntegerFree(li);
 }
 
+void covBackupCorruptTamFunction(uint16_t which) {
+  // tam.function, the item of a pending entry such as STO __, is an index into indexOfItems[]. Save a genuine backup, shadow its line with LAST_ITEM (0), 30000 (1) or
+  // -1 (2), all outside the table, or with LAST_ITEM - 1 (3), the last item, and restore. X is 1 when a number outside the table comes back as ITM_NULL and the last item
+  // comes back unchanged. restoreCalc() returns at once when the sample programs are loaded, so that flag is cleared first.
+  const int16_t item[] = {LAST_ITEM, 30000, -1, LAST_ITEM - 1};
+  char shadowLine[40];
+  bool_t correct;
+
+  loadTestPrograms = false;
+  saveCalc();
+  sprintf(shadowLine, "tam.function:int16:%d", item[which]);
+  covShadowBackupLine(shadowLine);
+  restoreCalc();
+  correct = (tam.function == (which == 3 ? LAST_ITEM - 1 : ITM_NULL));
+  tam.function = ITM_NULL;
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(correct ? 1 : 0, REGISTER_REAL34_DATA(REGISTER_X));
+}
+
 /**
  * Round-trip a complex Real34 value through the human-readable register data
  * file and report whether both special-value and signed-zero components were
@@ -1415,6 +1440,62 @@ void covShortIntWordSizeRestore(uint16_t unusedButMandatoryParameter) {
   fnSetWordSize(64);                                             // shortIntegerMask := -1
   fnLoad(LM_STATE_LOAD);                                         // restores word size 8; the fix rederives the mask
   convertUInt64ToShortIntegerRegister(0, 300u, 10u, REGISTER_X); // masks with shortIntegerMask -> 44 or 300
+}
+
+void covRestoreItemNumbers(uint16_t which) {
+  // A state file (0) or a config register (1) supplies the items of the user keyboard, the Norm key and the grouping items, and a state file also the items of the key
+  // menus and of a user menu. Each is an index into indexOfItems[]: a number outside the table comes back as ITM_NULL, the radix mark as another item, and a number
+  // inside it unchanged.
+  static calcKey_t keys[37];
+  static userMenuItem_t menu[18], alpha[18];
+  const int16_t bad[] = {LAST_ITEM, 30000, -LAST_ITEM, -30000, INT16_MIN};
+  const int16_t good = -(int16_t)(LAST_ITEM - 1);
+  const int16_t norm = Norm_Key_00.func;
+  const uint16_t left = gapItemLeft, right = gapItemRight, radix = gapItemRadix;
+  const uint16_t user = numberOfUserMenus;
+  bool_t correct = true;
+
+  createMenu("COVITM");
+  xcopy(keys, kbd_usr, sizeof(keys));
+  xcopy(menu, userMenuItems, sizeof(menu));
+  xcopy(alpha, userAlphaItems, sizeof(alpha));
+  for(uint16_t i = 0; i < nbrOfElements(bad); i++) {
+    kbd_usr[0].primary        = bad[i];
+    kbd_usr[1].primaryTam     = bad[i];
+    kbd_usr[2].primary        = good;
+    kbd_usr[2].primaryTam     = keys[2].primaryTam;
+    Norm_Key_00.func          = bad[i];
+    gapItemLeft = gapItemRight = gapItemRadix = (uint16_t)bad[i];
+    if(which == 0) {
+      userMenuItems[3].item   = bad[i];
+      userMenuItems[4].item   = good;
+      userAlphaItems[5].item  = bad[i];
+      userMenus[user].menuItem[6].item = bad[i];
+      userMenus[user].menuItem[7].item = good;
+      fnSave(SM_STATE_SAVE);
+      fnLoad(LM_STATE_LOAD);
+      correct = correct && userMenuItems[3].item == ITM_NULL && userMenuItems[4].item == good && userAlphaItems[5].item == ITM_NULL;
+      correct = correct && userMenus[user].menuItem[6].item == ITM_NULL && userMenus[user].menuItem[7].item == good;
+    }
+    else {
+      fnStoreConfig(0);
+      xcopy(kbd_usr, keys, sizeof(keys));
+      fnRecallConfig(0);
+    }
+    correct = correct && kbd_usr[0].primary == ITM_NULL && kbd_usr[1].primaryTam == ITM_NULL && kbd_usr[2].primary == good;
+    correct = correct && Norm_Key_00.func == ITM_NULL;
+    correct = correct && gapItemLeft == ITM_NULL && gapItemRight == ITM_NULL && gapItemRadix < LAST_ITEM && gapItemRadix != ITM_NULL;
+  }
+  fnDeleteMenu(user);
+  xcopy(kbd_usr, keys, sizeof(keys));
+  xcopy(userMenuItems, menu, sizeof(menu));
+  xcopy(userAlphaItems, alpha, sizeof(alpha));
+  Norm_Key_00.func = norm;
+  gapItemLeft = left;
+  gapItemRight = right;
+  gapItemRadix = radix;
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(correct ? 1 : 0, REGISTER_REAL34_DATA(REGISTER_X));
 }
 
 void covLoadRamFull(uint16_t which) {
@@ -5134,6 +5215,261 @@ void covLoadNestedPgms(uint16_t unusedButMandatoryParameter) {
     OP2(ITM_SNAP),                                  // SNAP
     ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // 0
     ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC' (restore the full-precision default; after SNAP so the capture is untouched)
+    ITM_DROP,                                       // DROP the 0
+    OP2(ITM_END),                                   // END
+  };
+  covWriteAndLoadPgm(pgmFX, sizeof(pgmFX));
+  covWriteAndLoadPgm(pgmRT, sizeof(pgmRT));
+  covWriteAndLoadPgm(pgmHT, sizeof(pgmHT));
+  covWriteAndLoadPgm(pgmIT, sizeof(pgmIT));
+  covWriteAndLoadPgm(pgmIY, sizeof(pgmIY));
+  covWriteAndLoadPgm(pgmIG, sizeof(pgmIG));
+  covWriteAndLoadPgm(pgmIU, sizeof(pgmIU));
+  covWriteAndLoadPgm(pgmSI, sizeof(pgmSI));
+  covWriteAndLoadPgm(pgmEQ, sizeof(pgmEQ));
+  covWriteAndLoadPgm(pgmF2, sizeof(pgmF2));
+  covWriteAndLoadPgm(pgmFP, sizeof(pgmFP));
+  covWriteAndLoadPgm(pgmDBLINT, sizeof(pgmDBLINT));
+  covWriteAndLoadPgm(pgmTRPINT, sizeof(pgmTRPINT));
+  covWriteAndLoadPgm(pgmSLVINT, sizeof(pgmSLVINT));
+  covWriteAndLoadPgm(pgmSLVSLV, sizeof(pgmSLVSLV));
+  covWriteAndLoadPgm(pgmSLVF2, sizeof(pgmSLVF2));
+  covWriteAndLoadPgm(pgmINTPI, sizeof(pgmINTPI));
+  covWriteAndLoadPgm(pgmPLTROOT, sizeof(pgmPLTROOT));
+  covWriteAndLoadPgm(pgmPLTINTG, sizeof(pgmPLTINTG));
+  covWriteAndLoadPgm(pgmPLTINT3, sizeof(pgmPLTINT3));
+  covWriteAndLoadPgm(pgmPLTDBL, sizeof(pgmPLTDBL));
+}
+
+// Reduced-accuracy copies of the nested drivers for nested_fast_cov.txt. Same helper programs and same outer structure as covLoadNestedPgms; each driver first
+// sets SDIGS 3 (solver convergence) and stores 1e-3 into ACC (integrator convergence), so every engine stops at about three digits. The run is a smoke of the
+// nesting paths, not a 34-digit gate: nested_cov.txt keeps the full-precision gate.
+void covLoadNestedFastPgms(uint16_t unusedButMandatoryParameter) {
+  static const uint8_t pgmFX[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'F', 'X',    // LBL "FX"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'x',   // MVAR 'x'
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'p',   // MVAR 'p'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',         // RCL 'x'
+    ITM_ENTER,                                      // ENTER
+    ITM_MULT,                                       // x^2
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',         // RCL 'x'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'p',         // RCL 'p'
+    ITM_MULT,                                       // p*x
+    ITM_SUB,                                        // x^2 - p*x
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // 2
+    ITM_SUB,                                        // x^2 - p*x - 2
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmRT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'R', 'T',    // LBL "RT"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 2, 'F', 'X', // PGMSLV 'FX'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // guess lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '8',       // guess hi
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'x',  // SOLVE 'x'
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmHT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'H', 'T',    // LBL "HT"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 't',   // MVAR 't'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 't',         // h(t) = t
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmIT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'I', 'T',    // LBL "IT"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'x',   // MVAR 'x'
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'H', 'T', // PGMINT 'HT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',         // upper limit x
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 't', // INT(0..x) t dt
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmIY[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'I', 'Y',    // LBL "IY"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'y',   // MVAR 'y'
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'I', 'T', // PGMINT 'IT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'y',         // upper limit y
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'x', // INT(0..y) IT dx
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmIG[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'I', 'G',    // LBL "IG"
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'F', 'X', // PGMINT 'FX'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '8',       // upper limit
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'x', // INT(0..8) f dx
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmIU[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'I', 'U',    // LBL "IU"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'u',   // MVAR 'u'
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'F', 'X', // PGMINT 'FX'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'u',         // upper limit u
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'x', // INT(0..u) f dx
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmSI[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'S', 'I',    // LBL "SI"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'x',   // MVAR 'x'
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'H', 'T', // PGMINT 'HT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',         // upper limit x
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 't', // INT(0..x) t dt = x^2/2
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // 2
+    ITM_SUB,                                        // x^2/2 - 2
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmEQ[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'E', 'Q',    // LBL "EQ"
+    ITM_XEQ, STRING_LABEL_VARIABLE, 2, 'R', 'T',    // XEQ 'RT' (inner solve -> root in X)
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // 2
+    ITM_SUB,                                        // root - 2
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmF2[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'F', '2',    // LBL "F2"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'x',   // MVAR 'x'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',         // RCL 'x'
+    ITM_ENTER,                                      // ENTER
+    ITM_MULT,                                       // x^2
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // 2
+    ITM_SUB,                                        // x^2 - 2
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmFP[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 2, 'F', 'P',    // LBL "FP"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'x',   // MVAR 'x'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '4',       // 4
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',         // RCL 'x'
+    ITM_ENTER,                                      // ENTER
+    ITM_MULT,                                       // x^2
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',       // 1
+    ITM_ADD,                                        // 1 + x^2
+    ITM_DIV,                                        // 4 / (1 + x^2)
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmDBLINT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 6, 'D', 'B', 'L', 'I', 'N', 'T', // LBL "DBLINT"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC'
+    ITM_DROP,                                       // DROP the 1e-3
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'I', 'T', // PGMINT 'IT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // upper limit
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'x', // INT(0..2) (x^2/2) dx = 4/3
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmTRPINT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 6, 'T', 'R', 'P', 'I', 'N', 'T', // LBL "TRPINT"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC'
+    ITM_DROP,                                       // DROP the 1e-3
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'I', 'Y', // PGMINT 'IY'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // upper limit
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'y', // INT(0..2) (y^3/6) dy = 2/3
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // 0
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC' (restore the 0 default)
+    ITM_DROP,                                       // DROP the 0, result back in X
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmSLVINT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 6, 'S', 'L', 'V', 'I', 'N', 'T', // LBL "SLVINT"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC'
+    ITM_DROP,                                       // DROP the 1e-3
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 2, 'S', 'I', // PGMSLV 'SI'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // guess lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',       // guess hi
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'x',  // SOLVE 'x' -> x = 2
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmSLVSLV[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 6, 'S', 'L', 'V', 'S', 'L', 'V', // LBL "SLVSLV"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 2, 'E', 'Q', // PGMSLV 'EQ'
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '-', '5',  // guess lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',       // guess hi
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'p',  // SOLVE 'p' -> p = 1
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmSLVF2[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 5, 'S', 'L', 'V', 'F', '2', // LBL "SLVF2"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 2, 'F', '2', // PGMSLV 'F2'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // guess lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',       // guess hi
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'x',  // SOLVE 'x' -> sqrt(2)
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmINTPI[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 5, 'I', 'N', 'T', 'P', 'I', // LBL "INTPI"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC'
+    ITM_DROP,                                       // DROP the 1e-3
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 2, 'F', 'P', // PGMINT 'FP'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // lower limit
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',       // upper limit
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'x', // INT(0..1) 4/(1+x^2) dx = pi
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmPLTROOT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 7, 'P', 'L', 'T', 'R', 'O', 'O', 'T', // LBL "PLTROOT"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    OP2(ITM_PGMPLT), STRING_LABEL_VARIABLE, 2, 'R', 'T', // PGMPLT 'RT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '-', '5',  // plot range lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',       // plot range hi
+    OP2(ITM_PLTf), STRING_LABEL_VARIABLE, 1, 'p',   // PLTf 'p' (root locus over p)
+    OP2(ITM_SNAP),                                  // SNAP
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmPLTINTG[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 7, 'P', 'L', 'T', 'I', 'N', 'T', 'G', // LBL "PLTINTG"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC'
+    ITM_DROP,                                       // DROP the 1e-3
+    OP2(ITM_PGMPLT), STRING_LABEL_VARIABLE, 2, 'I', 'G', // PGMPLT 'IG'
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '-', '5',  // plot range lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',       // plot range hi
+    OP2(ITM_PLTf), STRING_LABEL_VARIABLE, 1, 'p',   // PLTf 'p' (linear in p)
+    OP2(ITM_SNAP),                                  // SNAP
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmPLTINT3[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 7, 'P', 'L', 'T', 'I', 'N', 'T', '3', // LBL "PLTINT3"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC'
+    ITM_DROP,                                       // DROP the 1e-3
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // 0
+    ITM_STO, STRING_LABEL_VARIABLE, 1, 'p',         // STO 'p' (clamp the FX parameter at 0 for a clean cubic)
+    ITM_DROP,                                       // DROP the 0
+    OP2(ITM_PGMPLT), STRING_LABEL_VARIABLE, 2, 'I', 'U', // PGMPLT 'IU'
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '-', '5',  // plot range lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',       // plot range hi
+    OP2(ITM_PLTf), STRING_LABEL_VARIABLE, 1, 'u',   // PLTf 'u' (cubic in u)
+    OP2(ITM_SNAP),                                  // SNAP
+    OP2(ITM_END),                                   // END
+  };
+  static const uint8_t pgmPLTDBL[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 6, 'P', 'L', 'T', 'D', 'B', 'L', // LBL "PLTDBL"
+    OP2(ITM_SETSIG2), 3,                            // SDIGS 3
+    ITM_LITERAL, STRING_REAL34, 4, '1', 'e', '-', '3', // 1e-3
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC' (a double integral per plotted sample; see the TRPINT note)
+    ITM_DROP,                                       // DROP the 1e-3
+    OP2(ITM_PGMPLT), STRING_LABEL_VARIABLE, 2, 'I', 'Y', // PGMPLT 'IY'
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '-', '5',  // plot range lo
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',       // plot range hi
+    OP2(ITM_PLTf), STRING_LABEL_VARIABLE, 1, 'y',   // PLTf 'y' (cubic in y)
+    OP2(ITM_SNAP),                                  // SNAP
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',       // 0
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'A', 'C', 'C', // STO 'ACC' (restore the 0 default; after SNAP so the capture is untouched)
     ITM_DROP,                                       // DROP the 0
     OP2(ITM_END),                                   // END
   };
@@ -8986,14 +9322,15 @@ int processTests(const char *listPath) {
     exit(-1);
   }
 
-  setSystemFlag(FLAG_DENANY);                              //JM Default
-  setSystemFlag(FLAG_DENFIX);                              //JM default
-  denMax = 9999;                                           //JM default
-
   fgets(line, 9999, fileList);
   while(!feof(fileList)) {
     standardizeLine();
     if(line[0] != 0 && isSelectedEntry(line)) {
+      // Every file starts from the same state, whether the list runs in one process or one process per file
+      fnReset(CONFIRMED);
+      setSystemFlag(FLAG_DENANY);                          //JM Default
+      setSystemFlag(FLAG_DENFIX);                          //JM default
+      denMax = 9999;                                       //JM default
       processOneFile();
     }
     ignoreReturnedValue(fgets(line, 9999, fileList));

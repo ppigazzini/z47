@@ -33,7 +33,6 @@ const is_dmcp_build: bool = solve_build_options.is_dmcp_build;
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-const std = @import("std");
 const abi = @import("abi"); // shared ABI bindings
 const equation = @import("equation.zig");
 const solve_owned = @import("solve_owned.zig");
@@ -1281,13 +1280,6 @@ const GraphWork = extern struct {
     tmpB: PlotReal,
     asymptotes: [MAX_ASYMPTOTES]AsymptoteInfo,
 };
-fn allocGraphWork() ?*GraphWork {
-    const bytes = malloc(@sizeOf(GraphWork)) orelse return null;
-    return std.mem.bytesAsValue(GraphWork, bytes[0..@sizeOf(GraphWork)]);
-}
-fn freeGraphWork(w: *GraphWork) void {
-    free(w);
-}
 
 fn graph_eqn(mode: u16) void {
     var plotAborted: bool = false; // R/S/EXIT or a nested-engine abort: skip the draw and exit dead
@@ -1296,11 +1288,11 @@ fn graph_eqn(mode: u16) void {
     // per call, so a nested plot through PGMPLT gets its own set. The allocation
     // comes first, so a RAM-full refusal is raised from CM_NORMAL, where the
     // error line renders, and takes no undo snapshot.
-    const wk = allocGraphWork() orelse {
+    const wk = abi.allocWorkBlock(GraphWork) orelse {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         return;
     };
-    defer freeGraphWork(wk);
+    defer abi.freeWorkBlock(wk);
 
     currentKeyCode = 255;
     calcMode = CM_GRAPH;
@@ -1980,21 +1972,30 @@ fn printComplexToConsole(z: *const cplx_t, before: [*:0]const u8, after: [*:0]co
     }
 }
 
-// Heap twin of runtime.mallocReal for the cplx_t working values: upstream's
-// CPLX_T_ALLOC/CPLX_T_FREE (realType.h), which is plain malloc/free. A cplx_t is
-// two full reals and takes no digits, so it cannot be shortened the way a real_t
-// can.
-extern fn malloc(size: usize) ?[*]align(8) u8;
-extern fn free(ptr: ?*const anyopaque) void;
-
-fn mallocCplx() ?*cplx_t {
-    const bytes = malloc(@sizeOf(cplx_t)) orelse return null;
-    return std.mem.bytesAsValue(cplx_t, bytes[0..@sizeOf(cplx_t)]);
-}
-
-fn freeCplx(ptr: ?*cplx_t) void {
-    free(ptr);
-}
+// complexSolver's working values, one heap block of them.
+const ComplexSolverWork = struct {
+    f: real_t,
+    tol: real_t,
+    tolClose: real_t,
+    oldMagnitudeY: real_t,
+    magnitudeY: real_t,
+    X0: cplx_t,
+    X1: cplx_t,
+    X2: cplx_t,
+    X2N: cplx_t,
+    dX: cplx_t,
+    dXold: cplx_t,
+    Y0: cplx_t,
+    Y1: cplx_t,
+    Y2: cplx_t,
+    Y2N: cplx_t,
+    dY: cplx_t,
+    dYold: cplx_t,
+    temp0: cplx_t,
+    temp1: cplx_t,
+    temp2: cplx_t,
+    temp3: cplx_t,
+};
 
 fn copyComplex(from: *const cplx_t, to: *cplx_t) void {
     realCopy(&from.Real, &to.Real);
@@ -2063,137 +2064,79 @@ fn complexSolver() void {
     // The working values come from the heap, not the frame: five reals at 60 bytes
     // and sixteen complex at 120 is 2220 bytes, and the frame stands for the whole
     // solve while every evaluation of the user formula runs below it. Upstream
-    // measured the DM42 frame falling from 2320 bytes to 208. `defer` frees them on
-    // every exit, which is what upstream's `goto freeWork` does for each of its
-    // returns.
-    const f_p = runtime.mallocReal();
-    const tol_p = runtime.mallocReal();
-    const tolClose_p = runtime.mallocReal();
-    const oldMagnitudeY_p = runtime.mallocReal();
-    const magnitudeY_p = runtime.mallocReal();
-    const X0_p = mallocCplx();
-    const X1_p = mallocCplx();
-    const X2_p = mallocCplx();
-    const X2N_p = mallocCplx();
-    const dX_p = mallocCplx();
-    const dXold_p = mallocCplx();
-    const Y0_p = mallocCplx();
-    const Y1_p = mallocCplx();
-    const Y2_p = mallocCplx();
-    const Y2N_p = mallocCplx();
-    const dY_p = mallocCplx();
-    const dYold_p = mallocCplx();
-    const temp0_p = mallocCplx();
-    const temp1_p = mallocCplx();
-    const temp2_p = mallocCplx();
-    const temp3_p = mallocCplx();
-    defer {
-        runtime.freeReal(f_p);
-        runtime.freeReal(tol_p);
-        runtime.freeReal(tolClose_p);
-        runtime.freeReal(oldMagnitudeY_p);
-        runtime.freeReal(magnitudeY_p);
-        freeCplx(X0_p);
-        freeCplx(X1_p);
-        freeCplx(X2_p);
-        freeCplx(X2N_p);
-        freeCplx(dX_p);
-        freeCplx(dXold_p);
-        freeCplx(Y0_p);
-        freeCplx(Y1_p);
-        freeCplx(Y2_p);
-        freeCplx(Y2N_p);
-        freeCplx(dY_p);
-        freeCplx(dYold_p);
-        freeCplx(temp0_p);
-        freeCplx(temp1_p);
-        freeCplx(temp2_p);
-        freeCplx(temp3_p);
-    }
-    if (f_p == null or tol_p == null or tolClose_p == null or oldMagnitudeY_p == null or magnitudeY_p == null or X0_p == null or X1_p == null or X2_p == null or X2N_p == null or dX_p == null or dXold_p == null or Y0_p == null or Y1_p == null or Y2_p == null or Y2N_p == null or dY_p == null or dYold_p == null or temp0_p == null or temp1_p == null or temp2_p == null or temp3_p == null) {
+    // measured the DM42 frame falling from 2320 bytes to 208. `defer` gives the
+    // block back on every exit, which is what upstream's `goto freeWork` does for
+    // each of its returns.
+    //
+    // The body reaches each value as a field of `work` rather than through a
+    // pointer bound to it once, as upstream's names are. Zig 0.17.1's self-hosted
+    // x86_64 backend, which compiles Debug builds on x86_64 Linux, miscomputes a
+    // run of that many field pointers held live at once: it rebuilt one from a
+    // register it had just reused, and the NaN test read past the block.
+    const work = abi.allocWorkBlock(ComplexSolverWork) orelse {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         calcMode = CM_NORMAL;
         return;
-    }
-    const f = f_p.?;
-    const tol = tol_p.?;
-    const tolClose = tolClose_p.?;
-    const oldMagnitudeY = oldMagnitudeY_p.?;
-    const magnitudeY = magnitudeY_p.?;
-    const X0 = X0_p.?;
-    const X1 = X1_p.?;
-    const X2 = X2_p.?;
-    const X2N = X2N_p.?;
-    const dX = dX_p.?;
-    const dXold = dXold_p.?;
-    const Y0 = Y0_p.?;
-    const Y1 = Y1_p.?;
-    const Y2 = Y2_p.?;
-    const Y2N = Y2N_p.?;
-    const dY = dY_p.?;
-    const dYold = dYold_p.?;
-    const temp0 = temp0_p.?;
-    const temp1 = temp1_p.?;
-    const temp2 = temp2_p.?;
-    const temp3 = temp3_p.?;
+    };
+    defer abi.freeWorkBlock(work);
 
     // Initialize
-    _ = getRegisterAsComplex(REGISTER_X, X1);
-    _ = getRegisterAsComplex(REGISTER_Y, X0);
-    copyComplex(X0, &cpxSlvBestX);
+    _ = getRegisterAsComplex(REGISTER_X, &work.X1);
+    _ = getRegisterAsComplex(REGISTER_Y, &work.X0);
+    copyComplex(&work.X0, &cpxSlvBestX);
 
     realCopy(consts.c5568(), &cpxSlvBestMagnitudeY);
 
     // if input parameters X0 and X1 are the same, add a random number to X0
-    if (realCompareEqual(&X0.Real, &X1.Real) and realCompareEqual(&X0.Imag, &X1.Imag)) {
+    if (realCompareEqual(&work.X0.Real, &work.X1.Real) and realCompareEqual(&work.X0.Imag, &work.X1.Imag)) {
         if (comptime !is_dmcp_build) {
             _ = printf(">>> ADD 1 to second input parameter to prevent infinite result\n");
         }
-        realAdd(&X1.Real, consts.c4856(), &X1.Real, ctxtSolver2);
+        realAdd(&work.X1.Real, consts.c4856(), &work.X1.Real, ctxtSolver2);
     }
 
-    realSetZero(&dXold.Real);
-    realSetZero(&dXold.Imag);
-    copyComplex(dXold, dYold);
-    copyComplex(dXold, X2N);
-    copyComplex(dXold, dX);
+    realSetZero(&work.dXold.Real);
+    realSetZero(&work.dXold.Imag);
+    copyComplex(&work.dXold, &work.dYold);
+    copyComplex(&work.dXold, &work.X2N);
+    copyComplex(&work.dXold, &work.dX);
     // initial value for difference comparison must be larger than tolerance
-    realCopy(consts.c4520(), &dX.Real);
-    copyComplex(dX, dY);
+    realCopy(consts.c4520(), &work.dX.Real);
+    copyComplex(&work.dX, &work.dY);
 
-    realCopy(consts.c4580(), f); // factor ()
+    realCopy(consts.c4580(), &work.f); // factor ()
 
     // set tolerance from significantDigits and use higher precision in execute_rpn_function();
     const signDig: u16 = if (significantDigits != 0) significantDigits else 34;
 
-    realSetOne(tol);
-    tol.exponent -= if (signDig <= 4) 4 else (if (signDig > 32) 32 else @as(i32, signDig));
-    realSetOne(tolClose);
-    tolClose.exponent -= if (signDig <= 4) 3 else (if (signDig > 27) 27 else @as(i32, signDig) - 1);
+    realSetOne(&work.tol);
+    work.tol.exponent -= if (signDig <= 4) 4 else (if (signDig > 32) 32 else @as(i32, signDig));
+    realSetOne(&work.tolClose);
+    work.tolClose.exponent -= if (signDig <= 4) 3 else (if (signDig > 27) 27 else @as(i32, signDig) - 1);
     fnSetSignificantDigits(34);
 
-    _ = execute_rpn_function_reals(X0, Y0, magnitudeY);
-    _ = execute_rpn_function_reals(X1, Y1, oldMagnitudeY);
+    _ = execute_rpn_function_reals(&work.X0, &work.Y0, &work.magnitudeY);
+    _ = execute_rpn_function_reals(&work.X1, &work.Y1, &work.oldMagnitudeY);
 
     // check if an initial value is a solution
-    if (checkRealZeroTol(&cpxSlvBestMagnitudeY, tol)) {
+    if (checkRealZeroTol(&cpxSlvBestMagnitudeY, &work.tol)) {
         Y2IsZero = true;
     } else {
-        subComplex(Y1, Y0, temp1, ctxtSolver2); // dy=y1-y0
+        subComplex(&work.Y1, &work.Y0, &work.temp1, ctxtSolver2); // dy=y1-y0
         // avoid equal Y as it causes double iterations
-        if (checkComplexZeroTol(temp1, tol)) {
-            realCopy(consts.c4508(), &temp0.Real);
-            realSetZero(&temp0.Imag);
-            addComplex(X0, temp0, X0, ctxtSolver2);
-            _ = execute_rpn_function_reals(X0, Y0, magnitudeY);
-            subComplex(Y1, Y0, temp1, ctxtSolver2); // dy=y1-y0
+        if (checkComplexZeroTol(&work.temp1, &work.tol)) {
+            realCopy(consts.c4508(), &work.temp0.Real);
+            realSetZero(&work.temp0.Imag);
+            addComplex(&work.X0, &work.temp0, &work.X0, ctxtSolver2);
+            _ = execute_rpn_function_reals(&work.X0, &work.Y0, &work.magnitudeY);
+            subComplex(&work.Y1, &work.Y0, &work.temp1, ctxtSolver2); // dy=y1-y0
         }
-        subComplex(X1, X0, temp0, ctxtSolver2); // dx=x1-x0
-        divFunctionComplex(temp0, temp1, temp0); // dx/dy
-        mulComplexComplex(temp0, Y1, temp0, ctxtSolver2); // deltaX = Y1 x dx/dy
-        subComplex(X1, temp0, X2, ctxtSolver2); // x2=x1-deltaX
-        if (realIsZero(&X2.Imag)) {
-            realMultiply(&X2.Real, consts.c4544(), &X2.Imag, ctxtSolver2);
+        subComplex(&work.X1, &work.X0, &work.temp0, ctxtSolver2); // dx=x1-x0
+        divFunctionComplex(&work.temp0, &work.temp1, &work.temp0); // dx/dy
+        mulComplexComplex(&work.temp0, &work.Y1, &work.temp0, ctxtSolver2); // deltaX = Y1 x dx/dy
+        subComplex(&work.X1, &work.temp0, &work.X2, ctxtSolver2); // x2=x1-deltaX
+        if (realIsZero(&work.X2.Imag)) {
+            realMultiply(&work.X2.Real, consts.c4544(), &work.X2.Imag, ctxtSolver2);
         }
     }
 
@@ -2208,20 +2151,20 @@ fn complexSolver() void {
         }
 
         // Identify oscillations in real or imag: increment osc flag
-        osc = @intFromBool(check_osc(&dY.Real, &dYold.Real, &DYR));
-        osc = (osc << 1) + @as(i16, @intFromBool(check_osc(&dY.Imag, &dYold.Imag, &DYI)));
-        osc = (osc << 1) + @as(i16, @intFromBool(check_osc(&dX.Real, &dXold.Real, &DXR)));
-        osc = (osc << 1) + @as(i16, @intFromBool(check_osc(&dX.Imag, &dXold.Imag, &DXI)));
+        osc = @intFromBool(check_osc(&work.dY.Real, &work.dYold.Real, &DYR));
+        osc = (osc << 1) + @as(i16, @intFromBool(check_osc(&work.dY.Imag, &work.dYold.Imag, &DYI)));
+        osc = (osc << 1) + @as(i16, @intFromBool(check_osc(&work.dX.Real, &work.dXold.Real, &DXR)));
+        osc = (osc << 1) + @as(i16, @intFromBool(check_osc(&work.dX.Imag, &work.dXold.Imag, &DXI)));
 
         // If osc flag is active, that is any delta polarity change, then increment oscillation count
-        if (osc != 0 and (realGetExponent(magnitudeY) - realGetExponent(oldMagnitudeY) >= -2)) { // only increment if convergence is less than ca. 1 %, otherwise assume it is a damped oscillation
+        if (osc != 0 and (realGetExponent(&work.magnitudeY) - realGetExponent(&work.oldMagnitudeY) >= -2)) { // only increment if convergence is less than ca. 1 %, otherwise assume it is a damped oscillation
             oscillations += 1;
         } else {
             oscillations = @max(0, oscillations - 1);
         }
 
         // If converging, increment convergence counter
-        if (runtime.realCompareLessThan(magnitudeY, oldMagnitudeY)) {
+        if (runtime.realCompareLessThan(&work.magnitudeY, &work.oldMagnitudeY)) {
             convergent += 1;
         } else {
             if (Y2IsCloseToZero) {
@@ -2230,7 +2173,7 @@ fn complexSolver() void {
                 convergent = @max(-3, convergent - 2);
             }
         }
-        realCopy(magnitudeY, oldMagnitudeY);
+        realCopy(&work.magnitudeY, &work.oldMagnitudeY);
 
         if (!Y2IsZero) { // only do the convergence and oscillation checks if Y is not zero
             if (convergent > 6 and oscillations > 3) {
@@ -2244,14 +2187,14 @@ fn complexSolver() void {
                 oscillations = 0;
                 kicker = 3;
                 if (yPower > 1) {
-                    _ = execute_rpn_function_reals(X0, Y0, oldMagnitudeY);
-                    _ = execute_rpn_function_reals(X1, Y1, magnitudeY);
+                    _ = execute_rpn_function_reals(&work.X0, &work.Y0, &work.oldMagnitudeY);
+                    _ = execute_rpn_function_reals(&work.X1, &work.Y1, &work.magnitudeY);
                 }
                 yPower += 2;
-                powCplxNat(Y0, &yPower, Y0);
-                powCplxNat(Y1, &yPower, Y1);
+                powCplxNat(&work.Y0, &yPower, &work.Y0);
+                powCplxNat(&work.Y1, &yPower, &work.Y1);
             }
-            copyComplex(X2, temp0);
+            copyComplex(&work.X2, &work.temp0);
             // If increment is oscillating it is assumed that it is unstable and needs to have a complex starting value
             if (iterationCounter == 0 or ((oscillations >= 2) and (oscillationIterationCounter > 10) // prime - 1 to not sync with oscillation
             and (convergent <= 2))) {
@@ -2267,12 +2210,12 @@ fn complexSolver() void {
                     while (k2 < 0) : (k2 += 1) p2 *= 0.5;
                 }
                 const kick: f64 = 0.8123 * @as(f64, @floatFromInt(kicker)) * @as(f64, @floatFromInt(kicker)) * p2;
-                convertDoubleToReal(if (@rem(kicker, 2) != 0) -kick else kick, &temp1.Real, ctxtSolver2);
-                convertDoubleToReal(kick, &temp1.Imag, ctxtSolver2);
-                addComplex(temp1, X0, X2, ctxtSolver2);
+                convertDoubleToReal(if (@rem(kicker, 2) != 0) -kick else kick, &work.temp1.Real, ctxtSolver2);
+                convertDoubleToReal(kick, &work.temp1.Imag, ctxtSolver2);
+                addComplex(&work.temp1, &work.X0, &work.X2, ctxtSolver2);
                 if (comptime !is_dmcp_build) {
                     _ = printf("------- Kick #%d, iter:%u ", @as(c_int, kicker), @as(c_uint, @intCast(iterationCounter)));
-                    printComplexToConsole(temp1, "added: ", "\n");
+                    printComplexToConsole(&work.temp1, "added: ", "\n");
                 }
                 kicker += 1;
             }
@@ -2280,80 +2223,80 @@ fn complexSolver() void {
 
         //@@@@@@@@@@@@@@@@@ CALCULATE NEW Y2, AND PLAUSIBILITY @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
         // if same as cpxSlvBestX we probably hit the precision limit for this equation?
-        subComplex(&cpxSlvBestX, X2, temp1, ctxtSolver2);
-        complexMagnitude(temp1, &temp1.Real, ctxtSolver2);
-        Y2IsCloseToZero = Y2IsCloseToZero or (runtime.realCompareLessThan(&cpxSlvBestMagnitudeY, consts.c4508()) and realIsZero(&temp1.Real) and realIsZero(&temp1.Imag));
+        subComplex(&cpxSlvBestX, &work.X2, &work.temp1, ctxtSolver2);
+        complexMagnitude(&work.temp1, &work.temp1.Real, ctxtSolver2);
+        Y2IsCloseToZero = Y2IsCloseToZero or (runtime.realCompareLessThan(&cpxSlvBestMagnitudeY, consts.c4508()) and realIsZero(&work.temp1.Real) and realIsZero(&work.temp1.Imag));
 
-        iterAfterBest = if (execute_rpn_function_reals(X2, Y2N, magnitudeY)) 0 else iterAfterBest + 1;
-        powCplxNat(Y2N, &yPower, Y2);
-        if (realIsInfinite(&Y2.Real) or realIsInfinite(&Y2.Imag)) {
+        iterAfterBest = if (execute_rpn_function_reals(&work.X2, &work.Y2N, &work.magnitudeY)) 0 else iterAfterBest + 1;
+        powCplxNat(&work.Y2N, &yPower, &work.Y2);
+        if (realIsInfinite(&work.Y2.Real) or realIsInfinite(&work.Y2.Imag)) {
             // Revert kick
             if (comptime !is_dmcp_build) {
                 _ = printf("----- Inf.Y iter:%u  revert kick", @as(c_uint, @intCast(iterationCounter)));
             }
-            copyComplex(temp0, X2);
-            _ = execute_rpn_function_reals(X2, Y2N, magnitudeY);
-            powCplxNat(Y2N, &yPower, Y2);
+            copyComplex(&work.temp0, &work.X2);
+            _ = execute_rpn_function_reals(&work.X2, &work.Y2N, &work.magnitudeY);
+            powCplxNat(&work.Y2N, &yPower, &work.Y2);
             kicker -= 2;
         }
 
         // check if an acceptable solution is found
-        Y2IsZero = Y2IsZero or checkRealZeroTol(magnitudeY, tol);
-        checkNaN = checkNaN or realIsNaN(&X2.Real) or realIsNaN(&X2.Imag) or
-            realIsNaN(&Y2N.Real) or realIsNaN(&Y2N.Imag);
-        Y2IsCloseToZero = Y2IsCloseToZero or checkRealZeroTol(magnitudeY, tolClose);
+        Y2IsZero = Y2IsZero or checkRealZeroTol(&work.magnitudeY, &work.tol);
+        checkNaN = checkNaN or realIsNaN(&work.X2.Real) or realIsNaN(&work.X2.Imag) or
+            realIsNaN(&work.Y2N.Real) or realIsNaN(&work.Y2N.Imag);
+        Y2IsCloseToZero = Y2IsCloseToZero or checkRealZeroTol(&work.magnitudeY, &work.tolClose);
 
         //*************** DETERMINE DX and DY, to calculate the slope (or the inverse of the slope in this case) *******************
-        copyComplex(dX, dXold); // store old DELTA values, for oscillation check
-        copyComplex(dY, dYold); // store old DELTA values, for oscillation check
+        copyComplex(&work.dX, &work.dXold); // store old DELTA values, for oscillation check
+        copyComplex(&work.dY, &work.dYold); // store old DELTA values, for oscillation check
 
         // ---------- Modified 3 point Secant ------------
         if ((iterationCounter == 0) or (!Y2IsZero and !dXdYIsZero and !checkNaN)) {
-            subComplex(Y2, Y1, dY, ctxtSolver2); // Y2-Y1 = dY
-            subComplex(X2, X1, dX, ctxtSolver2); // X2-X1 = dX
-            divFunctionComplex(dY, dX, temp0); // dY/dX = temp0
+            subComplex(&work.Y2, &work.Y1, &work.dY, ctxtSolver2); // Y2-Y1 = dY
+            subComplex(&work.X2, &work.X1, &work.dX, ctxtSolver2); // X2-X1 = dX
+            divFunctionComplex(&work.dY, &work.dX, &work.temp0); // dY/dX = temp0
 
-            subComplex(Y2, Y0, temp3, ctxtSolver2);
+            subComplex(&work.Y2, &work.Y0, &work.temp3, ctxtSolver2);
 
-            mulComplexComplex(temp0, temp3, temp3, ctxtSolver2);
+            mulComplexComplex(&work.temp0, &work.temp3, &work.temp3, ctxtSolver2);
 
-            subComplex(Y0, Y1, temp1, ctxtSolver2);
-            subComplex(X0, X1, temp2, ctxtSolver2);
-            divFunctionComplex(temp1, temp2, temp1);
+            subComplex(&work.Y0, &work.Y1, &work.temp1, ctxtSolver2);
+            subComplex(&work.X0, &work.X1, &work.temp2, ctxtSolver2);
+            divFunctionComplex(&work.temp1, &work.temp2, &work.temp1);
 
-            subComplex(temp0, temp1, temp1, ctxtSolver2);
-            mulComplexComplex(temp1, Y2, temp1, ctxtSolver2);
-            subComplex(temp3, temp1, temp1, ctxtSolver2);
+            subComplex(&work.temp0, &work.temp1, &work.temp1, ctxtSolver2);
+            mulComplexComplex(&work.temp1, &work.Y2, &work.temp1, ctxtSolver2);
+            subComplex(&work.temp3, &work.temp1, &work.temp1, ctxtSolver2);
 
-            subComplex(Y2, Y0, X2N, ctxtSolver2);
+            subComplex(&work.Y2, &work.Y0, &work.X2N, ctxtSolver2);
             // get the 1/slope
-            divFunctionComplex(X2N, temp1, X2N);
-            mulComplexComplex(X2N, Y1, X2N, ctxtSolver2); // increment to x is: y1 . DX/DY
+            divFunctionComplex(&work.X2N, &work.temp1, &work.X2N);
+            mulComplexComplex(&work.X2N, &work.Y1, &work.X2N, ctxtSolver2); // increment to x is: y1 . DX/DY
             // if converges slow without oscillating then accelerate.
             if (convergent > 10) {
-                convertDoubleToReal(1.0 + @as(f64, @floatFromInt(convergent)) * 0.1, f, ctxtSolver2); // factor ()
-                realCopy(f, &temp3.Real);
-                realSetZero(&temp3.Imag);
-                mulComplexComplex(X2N, temp3, X2N, ctxtSolver2); // increment to x is: y1 . DX/DY
+                convertDoubleToReal(1.0 + @as(f64, @floatFromInt(convergent)) * 0.1, &work.f, ctxtSolver2); // factor ()
+                realCopy(&work.f, &work.temp3.Real);
+                realSetZero(&work.temp3.Imag);
+                mulComplexComplex(&work.X2N, &work.temp3, &work.X2N, ctxtSolver2); // increment to x is: y1 . DX/DY
             }
 
-            subComplex(X1, X2N, X2N, ctxtSolver2); // subtract as per Newton, x1 - f/f' store temporarily to new x2n
+            subComplex(&work.X1, &work.X2N, &work.X2N, ctxtSolver2); // subtract as per Newton, x1 - f/f' store temporarily to new x2n
         }
 
         //#############################################
 
-        copyComplex(Y1, Y0); // old y1 copied to y0
-        copyComplex(X1, X0); // old x1 copied to x0
-        copyComplex(Y2, Y1); // old y2 copied to y1
-        copyComplex(X2, X1); // old x2 copied to x1
-        copyComplex(X2N, X2); // new x2
+        copyComplex(&work.Y1, &work.Y0); // old y1 copied to y0
+        copyComplex(&work.X1, &work.X0); // old x1 copied to x0
+        copyComplex(&work.Y2, &work.Y1); // old y2 copied to y1
+        copyComplex(&work.X2, &work.X1); // old x2 copied to x1
+        copyComplex(&work.X2N, &work.X2); // new x2
 
         iterationCounter += 1;
         oscillationIterationCounter += 1;
 
         if (checkHalfSec()) {
             if (progressHalfSecUpdate_Integer(timed, "Iter: ", iterationCounter, halfSec_clearZ, halfSec_clearT, halfSec_disp)) { // timed
-                sumprod.showProgressReal(X1, !realIsZero(&X1.Imag));
+                sumprod.showProgressReal(&work.X1, !realIsZero(&work.X1.Imag));
             }
         }
 
@@ -2376,24 +2319,24 @@ fn complexSolver() void {
     refreshScreen(200);
 
     checkNaN = checkNaN or
-        realIsNaN(&X1.Real) or realIsNaN(&X1.Imag) or
-        realIsNaN(&X2.Real) or realIsNaN(&X2.Imag);
+        realIsNaN(&work.X1.Real) or realIsNaN(&work.X1.Imag) or
+        realIsNaN(&work.X2.Real) or realIsNaN(&work.X2.Imag);
 
     var conjugates: bool = false;
     // Test if zeroed complex parts is better
-    copyComplex(&cpxSlvBestX, temp0);
-    if (checkRealZeroTol(&temp0.Real, tolClose)) {
-        realSetZero(&temp0.Real);
-        _ = execute_rpn_function_reals(temp0, temp1, magnitudeY);
+    copyComplex(&cpxSlvBestX, &work.temp0);
+    if (checkRealZeroTol(&work.temp0.Real, &work.tolClose)) {
+        realSetZero(&work.temp0.Real);
+        _ = execute_rpn_function_reals(&work.temp0, &work.temp1, &work.magnitudeY);
     }
-    copyComplex(&cpxSlvBestX, temp0);
-    if (checkRealZeroTol(&temp0.Imag, tolClose)) {
-        realSetZero(&temp0.Imag);
-        _ = execute_rpn_function_reals(temp0, temp1, magnitudeY);
+    copyComplex(&cpxSlvBestX, &work.temp0);
+    if (checkRealZeroTol(&work.temp0.Imag, &work.tolClose)) {
+        realSetZero(&work.temp0.Imag);
+        _ = execute_rpn_function_reals(&work.temp0, &work.temp1, &work.magnitudeY);
     } else { // consider conjugates if X not close to Real
-        realChangeSign(&temp0.Imag);
-        _ = execute_rpn_function_reals(temp0, temp1, magnitudeY);
-        conjugates = checkRealZeroTol(magnitudeY, tolClose);
+        realChangeSign(&work.temp0.Imag);
+        _ = execute_rpn_function_reals(&work.temp0, &work.temp1, &work.magnitudeY);
+        conjugates = checkRealZeroTol(&work.magnitudeY, &work.tolClose);
     }
 
     const FLAG_FRACTN: bool = getSystemFlag(FLAG_FRACT);
@@ -2418,7 +2361,7 @@ fn complexSolver() void {
 
     setRoundingMode(cpxSlvUserRoundingMode); // the results are rounded once, by RM
     convertRealToResultRegister(&cpxSlvBestMagnitudeY, REGISTER_Z, amNone);
-    convertComplexToResultRegister(X1, REGISTER_Y);
+    convertComplexToResultRegister(&work.X1, REGISTER_Y);
     convertComplexRegisterToRealIfZeroImag(REGISTER_Y);
     convertComplexToResultRegister(&cpxSlvBestX, REGISTER_X);
     convertComplexRegisterToRealIfZeroImag(REGISTER_X);

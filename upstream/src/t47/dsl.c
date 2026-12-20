@@ -1287,10 +1287,10 @@ static int expnrgCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
 }
 
 /**
- * tsvfnSet <path> - Set the TSV file name override
+ * tsvfnSet <basename> <kind> - Set the TSV file name override to basename.kind.TSV
  */
-static void tsvfnSet(const char *baseName) {
-  snprintf(filename_csv, sizeof(filename_csv), "%s.T47.TSV", baseName);
+static void tsvfnSet(const char *baseName, const char *kind) {
+  snprintf(filename_csv, sizeof(filename_csv), "%s.%s.TSV", baseName, kind);
   preventFilenameTimeout();
   clearSystemFlag(FLAG_PRTACT);
   printf("Overrode TSV file name to %s\n", filename_csv);
@@ -1315,14 +1315,12 @@ static int snapAnyCmd(int argc, Jim_Obj *const *argv, void (*capture)(uint16_t))
   if(argc > 1) {
     const char *baseName = Jim_String(argv[1]);
     char bmpFileName[C47_PATH_MAX];
-    char regsPath[FILENAMELEN];
 
     snprintf(bmpFileName, sizeof(bmpFileName), "%s.bmp", baseName);
     strncpy(_ioFileNameOverride, bmpFileName, C47_PATH_MAX - 1);
     _ioFileNameOverride[C47_PATH_MAX - 1] = '\0';
 
-    snprintf(regsPath, sizeof(regsPath), "%s.REGS.TSV", baseName);
-    tsvfnSet(regsPath);
+    tsvfnSet(baseName, "REGS");
   }
 
   capture(0);
@@ -1445,7 +1443,7 @@ static int disprealxCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
  */
 static int tsvfnCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
   if(argc > 1) {
-    tsvfnSet(Jim_String(argv[1]));
+    tsvfnSet(Jim_String(argv[1]), "T47");
   } else {
     tsvfnClear();
   }

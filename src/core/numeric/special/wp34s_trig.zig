@@ -12,6 +12,7 @@
 // qualifiers to become the plain pub fns the wrappers call).
 
 const owner = @import("wp34s.zig");
+const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
 // The 1071 digit Taylor polls the exit key on firmware only (!PC_BUILD); the host
 // runs that loop to completion.
@@ -462,47 +463,42 @@ fn doTaylorIterations(
 // ===========================================================================
 // C47_WP34S_SinCosTanTaylor_temp75
 // ===========================================================================
+// The Taylor's working reals, one heap block of them: `Real` is real_t for the
+// 75-digit path and BigReal(1089) for the 1071-digit one.
+fn SinCosTanTaylorWork(comptime Real: type) type {
+    return struct {
+        angle: Real,
+        a2: Real,
+        t: Real,
+        j: Real,
+        z: Real,
+        sin: Real,
+        cos: Real,
+        epsilonOrCompare: Real,
+    };
+}
+
 pub fn C47_WP34S_SinCosTanTaylor_temp75(a: *const real_t, swap: bool, sinOut: ?*real_t, cosOut: ?*real_t, tanOut: ?*real_t, realContext: *realContext_t) void {
     var doEpsilon: bool = false;
     var epsilonDigits: i32 = undefined;
 
     // The eight working reals come from the heap, not the frame: eight
     // decNumbers at 60 bytes is 480 of this function's 672 byte frame, and it
-    // sits on the integrand path of a plotted integral. The 1071 digit twin
-    // below is untouched. Mirrors upstream's REAL_T_ALLOC(name, 75) block --
-    // REAL_SIZE_IN_BYTES(75) is @sizeOf(real_t), the 75-digit decNumber.
-    const angle_p = runtime.mallocReal();
-    const a2_p = runtime.mallocReal();
-    const t_p = runtime.mallocReal();
-    const j_p = runtime.mallocReal();
-    const z_p = runtime.mallocReal();
-    const sin_p = runtime.mallocReal();
-    const cos_p = runtime.mallocReal();
-    const epsilonOrCompare_p = runtime.mallocReal();
-    defer {
-        runtime.freeReal(angle_p);
-        runtime.freeReal(a2_p);
-        runtime.freeReal(t_p);
-        runtime.freeReal(j_p);
-        runtime.freeReal(z_p);
-        runtime.freeReal(sin_p);
-        runtime.freeReal(cos_p);
-        runtime.freeReal(epsilonOrCompare_p);
-    }
-    if (angle_p == null or a2_p == null or t_p == null or j_p == null or
-        z_p == null or sin_p == null or cos_p == null or epsilonOrCompare_p == null)
-    {
+    // sits on the integrand path of a plotted integral. REAL_SIZE_IN_BYTES(75) is
+    // @sizeOf(real_t), the 75-digit decNumber.
+    const work = abi.allocWorkBlock(SinCosTanTaylorWork(real_t)) orelse {
         runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
         return;
-    }
-    const angle = angle_p.?;
-    const a2 = a2_p.?;
-    const t = t_p.?;
-    const j = j_p.?;
-    const z = z_p.?;
-    const sin = sin_p.?;
-    const cos = cos_p.?;
-    const epsilonOrCompare = epsilonOrCompare_p.?;
+    };
+    defer abi.freeWorkBlock(work);
+    const angle = &work.angle;
+    const a2 = &work.a2;
+    const t = &work.t;
+    const j = &work.j;
+    const z = &work.z;
+    const sin = &work.sin;
+    const cos = &work.cos;
+    const epsilonOrCompare = &work.epsilonOrCompare;
 
     const savedContextDigits = realContext.digits;
 
@@ -604,39 +600,19 @@ fn C47_WP34S_SinCosTanTaylor_temp1071(a: *const real_t, swap: bool, sinOut: ?*re
     // decNumbers at 736 bytes each would be nearly all of this function's frame on
     // an arm build with OPTION_XFN_1000 forced on, and that frame is the stack
     // reason XFN 1000 is kept off the DM42.
-    const angle_p = owner.mallocBigReal(1089);
-    const a2_p = owner.mallocBigReal(1089);
-    const t_p = owner.mallocBigReal(1089);
-    const j_p = owner.mallocBigReal(1089);
-    const z_p = owner.mallocBigReal(1089);
-    const sin_p = owner.mallocBigReal(1089);
-    const cos_p = owner.mallocBigReal(1089);
-    const epsilon_p = owner.mallocBigReal(1089);
-    defer {
-        owner.freeBigReal(angle_p);
-        owner.freeBigReal(a2_p);
-        owner.freeBigReal(t_p);
-        owner.freeBigReal(j_p);
-        owner.freeBigReal(z_p);
-        owner.freeBigReal(sin_p);
-        owner.freeBigReal(cos_p);
-        owner.freeBigReal(epsilon_p);
-    }
-    if (angle_p == null or a2_p == null or t_p == null or j_p == null or
-        z_p == null or sin_p == null or cos_p == null or epsilon_p == null)
-    {
+    const work = abi.allocWorkBlock(SinCosTanTaylorWork(owner.BigReal(1089))) orelse {
         runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
         return;
-    }
-
-    const angle = angle_p.?;
-    const a2 = a2_p.?;
-    const t = t_p.?;
-    const j = j_p.?;
-    const z = z_p.?;
-    const sin = sin_p.?;
-    const cos = cos_p.?;
-    const epsilonOrCompare = epsilon_p.?;
+    };
+    defer abi.freeWorkBlock(work);
+    const angle = work.angle.ptr();
+    const a2 = work.a2.ptr();
+    const t = work.t.ptr();
+    const j = work.j.ptr();
+    const z = work.z.ptr();
+    const sin = work.sin.ptr();
+    const cos = work.cos.ptr();
+    const epsilonOrCompare = work.epsilonOrCompare.ptr();
 
     const workDigits: i32 = xfn.xfnWorkingDigits() + 15; // XFN-only wide Taylor at the XSDIGS working width plus 15 guard digits; default 1034 keeps the 1086 of 1071
     var workCtx: realContext_t = rampedContext(realContext, workDigits);

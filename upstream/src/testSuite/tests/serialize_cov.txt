@@ -86,3 +86,20 @@ Out: EC=0 RX=LonI:"1"
 Func: fnBackupBadRegionCount
 In:  FARG=1
 Out: EC=0 RX=LonI:"1"
+
+; the item of a pending entry: a number outside indexOfItems[] (FARG 0 to 2) must come back as ITM_NULL, the last item (FARG 3) unchanged
+Func: fnBackupBadTamFunction
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
+
+Func: fnBackupBadTamFunction
+In:  FARG=1
+Out: EC=0 RX=Real:"1"
+
+Func: fnBackupBadTamFunction
+In:  FARG=2
+Out: EC=0 RX=Real:"1"
+
+Func: fnBackupBadTamFunction
+In:  FARG=3
+Out: EC=0 RX=Real:"1"

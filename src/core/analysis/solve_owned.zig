@@ -761,11 +761,52 @@ pub export fn engineNestingRefused(isPlot: bool) linksection(runtime.code_sectio
 const SOLVER_METHOD_BRENT: u8 = 0;
 const SOLVER_METHOD_NEWTON: u8 = 1;
 
-// The OPTION_TVM_NEWTON working reals are allocated and null-checked together at
-// the head of solver(); with the option out none of them exists and nothing
-// reads the result.
-fn newtonReal(p: ?*real_t) *real_t {
-    return if (option_tvm_newton) p.? else undefined;
+// solver()'s working reals, one heap block of them. The OPTION_TVM_NEWTON ones
+// exist only where the option is in.
+const SolverWork = struct {
+    aa: real_t,
+    bb: real_t,
+    bb1: real_t,
+    bb2: real_t,
+    faa: real_t,
+    fbb: real_t,
+    fbb1: real_t,
+    mm: real_t,
+    ss: real_t,
+    secantSlopeA: real_t,
+    secantSlopeB: real_t,
+    deltaB: real_t,
+    smb: real_t,
+    fbp1: real_t,
+    tmp: real_t,
+    tolAlmostZero: real_t,
+    tol1: real_t,
+    minBracketSpacing: real_t,
+    antiLevel: real_t,
+    bracketWidth: real_t,
+    resXr: real_t,
+    resZr: real_t,
+    tvm: if (option_tvm_newton) SolverTvmWork else void,
+};
+const SolverTvmWork = struct {
+    newton_x: real_t,
+    prev_fx: real_t,
+    prev_x: real_t,
+    brent_best_x: real_t,
+    brent_best_fx: real_t,
+    relativeWidth: real_t,
+    fullBracket: real_t,
+    newton_trial: real_t,
+    newton_fx: real_t,
+    newton_deriv: real_t,
+    newton_step: real_t,
+    tol_converged: real_t,
+};
+
+// An OPTION_TVM_NEWTON working real; with the option out it does not exist and
+// every reader of it sits behind the same gate.
+fn newtonReal(work: *SolverWork, comptime name: []const u8) *real_t {
+    return if (option_tvm_newton) &@field(work.tvm, name) else undefined;
 }
 
 // cp/a and pp/a solves run the inward seed scan below when both seeds take the same sign, so Brent gets a bracket instead of marching the top end onto the asymptote;
@@ -795,129 +836,53 @@ pub export fn solver(variable: calcRegister_t, y: *const real34_t, x: *const rea
     setRoundingMode(RM_ENGINE); // the iteration takes no mode from RM
     defer setRoundingMode(userRoundingMode);
 
-    // The working reals come from the heap, not the frame: twenty-five decNumbers
+    // The working reals come from the heap, not the frame: twenty-two decNumbers
     // at 60 bytes, and twelve more where OPTION_TVM_NEWTON is in. The frame stands
     // for the whole solve while every evaluation of the user program or formula
     // runs below it; upstream measured the DM42 frame falling from 1952 bytes to
     // 552. The reals that were declared inside the iteration loop are taken here as
     // well, so the loop allocates nothing; each is still written before it is read
-    // on every pass. `defer` frees them on every exit, which is what upstream's
-    // `goto freeWork` does for each of its returns.
-    //
-    // Without OPTION_TVM_NEWTON the twelve Newton reals are neither declared nor
-    // allocated upstream; `null` stands for "not taken" here, and every reader of
-    // them sits behind the same gate.
-    const newton_x_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const prev_fx_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const prev_x_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const brent_best_x_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const brent_best_fx_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const relativeWidth_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const fullBracket_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const newton_trial_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const newton_fx_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const newton_deriv_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const newton_step_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const tol_converged_p = if (option_tvm_newton) runtime.mallocReal() else null;
-    const aa_p = runtime.mallocReal();
-    const bb_p = runtime.mallocReal();
-    const bb1_p = runtime.mallocReal();
-    const bb2_p = runtime.mallocReal();
-    const faa_p = runtime.mallocReal();
-    const fbb_p = runtime.mallocReal();
-    const fbb1_p = runtime.mallocReal();
-    const mm_p = runtime.mallocReal();
-    const ss_p = runtime.mallocReal();
-    const secantSlopeA_p = runtime.mallocReal();
-    const secantSlopeB_p = runtime.mallocReal();
-    const deltaB_p = runtime.mallocReal();
-    const smb_p = runtime.mallocReal();
-    const fbp1_p = runtime.mallocReal();
-    const tmp_p = runtime.mallocReal();
-    const tolAlmostZero_p = runtime.mallocReal();
-    const minBracketSpacing_p = runtime.mallocReal();
-    const antiLevel_p = runtime.mallocReal();
-    const bracketWidth_p = runtime.mallocReal();
-    const tol1_p = runtime.mallocReal();
-    const resXr_p = runtime.mallocReal();
-    const resZr_p = runtime.mallocReal();
-    defer if (option_tvm_newton) {
-        runtime.freeReal(newton_x_p);
-        runtime.freeReal(prev_fx_p);
-        runtime.freeReal(prev_x_p);
-        runtime.freeReal(brent_best_x_p);
-        runtime.freeReal(brent_best_fx_p);
-        runtime.freeReal(relativeWidth_p);
-        runtime.freeReal(fullBracket_p);
-        runtime.freeReal(newton_trial_p);
-        runtime.freeReal(newton_fx_p);
-        runtime.freeReal(newton_deriv_p);
-        runtime.freeReal(newton_step_p);
-        runtime.freeReal(tol_converged_p);
-    };
-    defer {
-        runtime.freeReal(aa_p);
-        runtime.freeReal(bb_p);
-        runtime.freeReal(bb1_p);
-        runtime.freeReal(bb2_p);
-        runtime.freeReal(faa_p);
-        runtime.freeReal(fbb_p);
-        runtime.freeReal(fbb1_p);
-        runtime.freeReal(mm_p);
-        runtime.freeReal(ss_p);
-        runtime.freeReal(secantSlopeA_p);
-        runtime.freeReal(secantSlopeB_p);
-        runtime.freeReal(deltaB_p);
-        runtime.freeReal(smb_p);
-        runtime.freeReal(fbp1_p);
-        runtime.freeReal(tmp_p);
-        runtime.freeReal(tolAlmostZero_p);
-        runtime.freeReal(minBracketSpacing_p);
-        runtime.freeReal(antiLevel_p);
-        runtime.freeReal(bracketWidth_p);
-        runtime.freeReal(tol1_p);
-        runtime.freeReal(resXr_p);
-        runtime.freeReal(resZr_p);
-    }
-    const newtonWorkMissing = option_tvm_newton and (newton_x_p == null or prev_fx_p == null or prev_x_p == null or brent_best_x_p == null or brent_best_fx_p == null or relativeWidth_p == null or fullBracket_p == null or newton_trial_p == null or newton_fx_p == null or newton_deriv_p == null or newton_step_p == null or tol_converged_p == null);
-    if (newtonWorkMissing or aa_p == null or bb_p == null or bb1_p == null or bb2_p == null or faa_p == null or fbb_p == null or fbb1_p == null or mm_p == null or ss_p == null or secantSlopeA_p == null or secantSlopeB_p == null or deltaB_p == null or smb_p == null or fbp1_p == null or tmp_p == null or tolAlmostZero_p == null or minBracketSpacing_p == null or antiLevel_p == null or bracketWidth_p == null or tol1_p == null or resXr_p == null or resZr_p == null) {
+    // on every pass. `defer` gives the block back on every exit, which is what
+    // upstream's `goto freeWork` does for each of its returns.
+    const work = abi.allocWorkBlock(SolverWork) orelse {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         return SOLVER_RESULT_OTHER_FAILURE;
-    }
-    const newton_x = newtonReal(newton_x_p);
-    const prev_fx = newtonReal(prev_fx_p);
-    const prev_x = newtonReal(prev_x_p);
-    const brent_best_x = newtonReal(brent_best_x_p);
-    const brent_best_fx = newtonReal(brent_best_fx_p);
-    const aa = aa_p.?;
-    const bb = bb_p.?;
-    const bb1 = bb1_p.?;
-    const bb2 = bb2_p.?;
-    const faa = faa_p.?;
-    const fbb = fbb_p.?;
-    const fbb1 = fbb1_p.?;
-    const mm = mm_p.?;
-    const ss = ss_p.?;
-    const secantSlopeA = secantSlopeA_p.?;
-    const secantSlopeB = secantSlopeB_p.?;
-    const deltaB = deltaB_p.?;
-    const smb = smb_p.?;
-    const fbp1 = fbp1_p.?;
-    const tmp = tmp_p.?;
-    const tolAlmostZero = tolAlmostZero_p.?;
-    const minBracketSpacing = minBracketSpacing_p.?;
-    const antiLevel = antiLevel_p.?;
-    const bracketWidth = bracketWidth_p.?;
-    const relativeWidth = newtonReal(relativeWidth_p);
-    const fullBracket = newtonReal(fullBracket_p);
-    const newton_trial = newtonReal(newton_trial_p);
-    const newton_fx = newtonReal(newton_fx_p);
-    const newton_deriv = newtonReal(newton_deriv_p);
-    const newton_step = newtonReal(newton_step_p);
-    const tol_converged = newtonReal(tol_converged_p);
-    const tol1 = tol1_p.?;
-    const resXr = resXr_p.?;
-    const resZr = resZr_p.?;
+    };
+    defer abi.freeWorkBlock(work);
+    const newton_x = newtonReal(work, "newton_x");
+    const prev_fx = newtonReal(work, "prev_fx");
+    const prev_x = newtonReal(work, "prev_x");
+    const brent_best_x = newtonReal(work, "brent_best_x");
+    const brent_best_fx = newtonReal(work, "brent_best_fx");
+    const aa = &work.aa;
+    const bb = &work.bb;
+    const bb1 = &work.bb1;
+    const bb2 = &work.bb2;
+    const faa = &work.faa;
+    const fbb = &work.fbb;
+    const fbb1 = &work.fbb1;
+    const mm = &work.mm;
+    const ss = &work.ss;
+    const secantSlopeA = &work.secantSlopeA;
+    const secantSlopeB = &work.secantSlopeB;
+    const deltaB = &work.deltaB;
+    const smb = &work.smb;
+    const fbp1 = &work.fbp1;
+    const tmp = &work.tmp;
+    const tolAlmostZero = &work.tolAlmostZero;
+    const minBracketSpacing = &work.minBracketSpacing;
+    const antiLevel = &work.antiLevel;
+    const bracketWidth = &work.bracketWidth;
+    const relativeWidth = newtonReal(work, "relativeWidth");
+    const fullBracket = newtonReal(work, "fullBracket");
+    const newton_trial = newtonReal(work, "newton_trial");
+    const newton_fx = newtonReal(work, "newton_fx");
+    const newton_deriv = newtonReal(work, "newton_deriv");
+    const newton_step = newtonReal(work, "newton_step");
+    const tol_converged = newtonReal(work, "tol_converged");
+    const tol1 = &work.tol1;
+    const resXr = &work.resXr;
+    const resZr = &work.resZr;
 
     var currentMethod: u8 = SOLVER_METHOD_BRENT;
     // OPTION_TVM_NEWTON state; inert where the option is out, since every reader

@@ -57,6 +57,26 @@ pub inline fn allocC47BlocksAs(comptime T: type, size_in_blocks: usize) ?[*]alig
     return first;
 }
 
+// C's malloc and free, over the bytes of a block: malloc's result is aligned for
+// any object, at least 8 bytes on every target.
+extern fn malloc(size: usize) ?[*]align(8) u8;
+extern fn free(ptr: ?[*]align(8) u8) void;
+
+/// realType.h's WORK_BLOCK: a function's working values in one heap block, one
+/// malloc and one free in place of one of each per value. `Work` is a struct with
+/// a field per value. Null when the heap cannot hold it; freeWorkBlock gives it
+/// back.
+pub fn allocWorkBlock(comptime Work: type) ?*align(8) Work {
+    comptime std.debug.assert(@alignOf(Work) <= 8);
+    const bytes = malloc(@sizeOf(Work)) orelse return null;
+    return std.mem.bytesAsValue(Work, bytes[0..@sizeOf(Work)]);
+}
+
+/// WORK_BLOCK_FREE: gives back the block allocWorkBlock returned.
+pub fn freeWorkBlock(work: anytype) void {
+    free(std.mem.asBytes(work));
+}
+
 /// A register's data block: asserts the register has one.
 fn block(reg: i16) [*]align(4) u8 {
     return getRegisterDataPointer(reg).?;

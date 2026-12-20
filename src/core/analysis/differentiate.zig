@@ -211,15 +211,6 @@ const TI_DERIV_STEP: u8 = 145;
 const DERIV_FIRST_SHIFT: i32 = 1;
 const DERIV_LAST_SHIFT: i32 = 16;
 const DERIV_TOLERANCE_DIGITS: i32 = 32;
-// calcDeriv's heap block: eight reals, then fx.
-const DERIV_WORK_REALS: usize = 8 + @as(usize, @intCast(MAX_F_EVAL));
-// realType.h's REAL_SIZE_IN_BYTES(75) / REAL_SIZE_IN_BLOCKS(75).
-const REAL_SIZE_IN_BYTES_75: usize = 10 + 2 * ((((75 + 2) / 6) * 6 + 3) / 3);
-const REAL_SIZE_IN_BLOCKS_75: usize = (REAL_SIZE_IN_BYTES_75 + 3) / 4;
-comptime {
-    // fx is indexed as a real_t array.
-    if (@sizeOf(real_t) != REAL_SIZE_IN_BYTES_75) @compileError("real_t is not REAL_SIZE_IN_BYTES(75)");
-}
 const ERROR_RAM_FULL: u8 = 11;
 
 const FIRST_UC_LOCAL_LABEL: u16 = 100; // A, the first upper-case local label
@@ -400,8 +391,6 @@ extern fn checkOpCodeOfStep(step: [*c]const u8, op: u16) bool;
 extern fn findNextStep(step: [*c]u8) [*c]u8;
 extern fn boundProgramNameLength(nameStart: [*c]const u8, claimedLength: u8) u8;
 extern fn xcopy(dest: ?*anyopaque, source: ?*const anyopaque, n: u32) ?*anyopaque;
-extern fn allocC47Blocks(size_in_blocks: usize) ?*anyopaque;
-extern fn freeC47Blocks(ptr: ?*anyopaque, size_in_blocks: usize) void;
 extern fn saveRegisterSnapshot(reg: calcRegister_t, s: *snap_t) callconv(.c) void;
 extern fn restoreRegisterSnapshot(reg: calcRegister_t, s: *snap_t) callconv(.c) void;
 // registerValueConversions.h's snap_t, shared as abi.RegisterSnapshot with the
@@ -805,27 +794,39 @@ fn calcFuncValues(label: calcRegister_t, variable: calcRegister_t, x: *const rea
     }
 }
 
+// calcDeriv's working values, one heap block of them.
+const DerivWork = struct {
+    x: real_t,
+    h: real_t,
+    scratch: real_t, // the MVAR probe, then working space for calcOneDeriv and deriv_agrees
+    estimate: real_t,
+    coarse: real_t,
+    gap: real_t,
+    best: real_t,
+    bestGap: real_t,
+    fx: [MAX_F_EVAL]real_t, // the samples
+};
+
 // Evaluate the function at stencil points and compute "best" estimate
 fn calcDeriv(label: calcRegister_t, finDiff: [*]const ?*const FINITE_DIFF_COEFF) linksection(runtime.code_section) void {
     // One heap block for the working reals: this frame is on the stack under every sample and every nested derivative.
-    const workBlocks = DERIV_WORK_REALS * REAL_SIZE_IN_BLOCKS_75;
-    const work = abi.allocC47BlocksAs(real_t, workBlocks) orelse {
+    const work = abi.allocWorkBlock(DerivWork) orelse {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         return;
     };
-    defer freeC47Blocks(work, workBlocks);
+    defer abi.freeWorkBlock(work);
     const userRoundingMode = roundingMode;
     setRoundingMode(RM_ENGINE); // the iteration takes no mode from RM
     defer setRoundingMode(userRoundingMode);
-    const x = &work[0];
-    const h = &work[1];
-    const scratch = &work[2]; // the MVAR probe, then working space for calcOneDeriv and deriv_agrees
-    const estimate = &work[3];
-    const coarse = &work[4];
-    const gap = &work[5];
-    const best = &work[6];
-    const bestGap = &work[7];
-    const fx: [*]real_t = work + 8; // MAX_F_EVAL samples
+    const x = &work.x;
+    const h = &work.h;
+    const scratch = &work.scratch;
+    const estimate = &work.estimate;
+    const coarse = &work.coarse;
+    const gap = &work.gap;
+    const best = &work.best;
+    const bestGap = &work.bestGap;
+    const fx: [*]real_t = &work.fx;
     var savedRegister: snap_t = undefined;
     var variable: calcRegister_t = @bitCast(INVALID_VARIABLE);
     var userStep: bool_t = false;

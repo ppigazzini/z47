@@ -1,0 +1,23 @@
+@ Index:   Clear Registers and Modes
+@ Author:  Barry Mead
+@ Version: 1
+@ Source:  https://forum.swissmicros.com/viewtopic.php?f=48&t=5002
+@ Tested:  Barry Mead
+@ input:   none
+@ output:  Registers STACK, I, J, K, L, R00, alpha cleared
+@ output:  .d, Rect, DEG modes set
+@
+LBL ‘CREG’
+  CL𝑥		@Remove any alpha characters so .d will work
+  →REAL		@.d end any BASE number modes
+  CLSTK		@Clear STACK registers 
+  CLRMOD	@Clear any menus
+  DEG		@Angular mode to Degrees
+  RECT		@Rectanular mode
+  STO I		@Clear matrix indexing registers
+  STO J
+  STO K		@Clear config save register
+  STO L		@Clear LastX register
+  STO R00	@Clear R00
+  𝑥⇄𝑦		@Remove sto R00: from screen
+.END.

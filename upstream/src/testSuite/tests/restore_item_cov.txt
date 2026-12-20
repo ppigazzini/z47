@@ -1,0 +1,20 @@
+;*************************************************************
+;** Item numbers a file supplies. FARG=0: the items of the  **
+;** user keyboard, the key menus, a user menu, the Norm key **
+;** and the grouping items, from a state file. FARG=1: the  **
+;** items of the user keyboard, the Norm key and the        **
+;** grouping items, from a config register. A number        **
+;** outside indexOfItems[] is restored as ITM_NULL, and as  **
+;** another item for the radix mark. A number inside it is  **
+;** unchanged. X is 1 when every item has its expected      **
+;** value.                                                  **
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+Func: fnRestoreItemNumCov
+In:  FARG=0
+Out: EC=0 RX=Real:"1"
+
+Func: fnRestoreItemNumCov
+In:  FARG=1
+Out: EC=0 RX=Real:"1"

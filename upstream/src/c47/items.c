@@ -1703,6 +1703,10 @@ bool_t isFunctionOldParam16(uint16_t func) {
   void fn42VarMnu                 (uint16_t unusedButMandatoryParameter) {}   //DL
   void fn42Prompt                 (uint16_t unusedButMandatoryParameter) {}   //DL
   void fn42Return                 (uint16_t unusedButMandatoryParameter) {}   //DL
+  void fn42HmsAddSub              (uint16_t unusedButMandatoryParameter) {}
+  void fn42DatePlus               (uint16_t unusedButMandatoryParameter) {}
+  void fn42DDays                  (uint16_t unusedButMandatoryParameter) {}
+  void fn42Dow                    (uint16_t unusedButMandatoryParameter) {}
   void fnDeltaToStar              (uint16_t unusedButMandatoryParameter) {}
   void fnStarToDelta              (uint16_t unusedButMandatoryParameter) {}
   void fnSymToAbc                 (uint16_t unusedButMandatoryParameter) {}
@@ -5586,6 +5590,12 @@ TO_QSPI const item_t indexOfItems[] = {
 /* 3534 */  { itemToBeCoded,                   NOPARAM,                     "3534",                                        "3534",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: GUM, spare
 /* 3535 */  { itemToBeCoded,                   NOPARAM,                     "3535",                                        "3535",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: GUM, spare
 
-/* 3536 */  { itemToBeCoded,                   NOPARAM,                     "",                                               "Last item",                                    (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_ENABLED   | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
+/* 3536 */  { fn42HmsAddSub,                   1,                           "42HMS+",                                      "42HMS+",                                      (0 << TAM_MAX_BITS) |     0, CAT_FNCT | SLS_ENABLED   | US_ENABLED   | EIM_DISABLED | PTP_NONE         | HG_ENABLED         | RESULT_IN_X },
+/* 3537 */  { fn42HmsAddSub,                   0,                           "42HMS-",                                      "42HMS-",                                      (0 << TAM_MAX_BITS) |     0, CAT_FNCT | SLS_ENABLED   | US_ENABLED   | EIM_DISABLED | PTP_NONE         | HG_ENABLED         | RESULT_IN_X },
+/* 3538 */  { fn42DatePlus,                    NOPARAM,                     "42DATE+",                                     "42DATE+",                                     (0 << TAM_MAX_BITS) |     0, CAT_FNCT | SLS_ENABLED   | US_ENABLED   | EIM_DISABLED | PTP_NONE         | HG_ENABLED         | RESULT_IN_X },
+/* 3539 */  { fn42DDays,                       NOPARAM,                     "42DDAYS",                                     "42DDAYS",                                     (0 << TAM_MAX_BITS) |     0, CAT_FNCT | SLS_ENABLED   | US_ENABLED   | EIM_DISABLED | PTP_NONE         | HG_ENABLED         | RESULT_IN_X },
+/* 3540 */  { fn42Dow,                         NOPARAM,                     "42DOW",                                       "42DOW",                                       (0 << TAM_MAX_BITS) |     0, CAT_FNCT | SLS_ENABLED   | US_ENABLED   | EIM_DISABLED | PTP_NONE         | HG_ENABLED         | RESULT_IN_X },
+
+/* 3541 */  { itemToBeCoded,                   NOPARAM,                     "",                                               "Last item",                                    (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_ENABLED   | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
 
 };

@@ -21,6 +21,8 @@ const option_atext_fonts: bool = build_options.option_atext_fonts;
 // OPTION_DRG_CFG: the units the DRG menu chose are saved beside DRG_Cycling. A
 // file without the key leaves the RESET default standing.
 const option_drg_cfg: bool = build_options.option_drg_cfg;
+// EXTRA_FILE_CHECKS: the item numbers backup.cfg supplies are bounded.
+const extra_file_checks: bool = build_options.extra_file_checks;
 const FOR_MAX_LOOPS: u32 = if (state_old_hw) 4 else 18;
 const FOR_LOOP_TABLE_BYTES: u32 = FOR_MAX_LOOPS * 10; // sizeof(forLoop_t) is 10 on every target
 // backup.cfg is the simulator's own state store: upstream wraps the whole file
@@ -34,6 +36,7 @@ const FILE_OK: c_int = 1;
 const ioPathBackup: c_int = 4;
 const ioModeWrite: c_int = 1;
 const ITM_NOP: u16 = 1542;
+const ITM_NULL: i16 = 0;
 const NOPARAM: u16 = 9876;
 const StrLgIntHeader = abi.StrLgIntHeader;
 const REAL34_SIZE_IN_BYTES: usize = 16;
@@ -1066,6 +1069,8 @@ extern fn getSystemFlag(sf: i32) bool;
 extern fn setSystemFlag(sf: c_uint) void;
 extern fn clearSystemFlag(sf: c_uint) void;
 extern fn setLongPressFg(calc_model0: c_int, menu_item: i16) void;
+extern fn boundItemNumbers() void; // config.c, under EXTRA_FILE_CHECKS
+extern fn boundItemNumber(item: i16) i16;
 const ioModeRead: c_int = 0;
 const CONFIRMED: u16 = 9877;
 const loadAutoSav: bool = true;
@@ -1318,6 +1323,9 @@ pub fn restoreCalc() void {
     rv(std.mem.asBytes(&lastParam[0]), 2, "lastParam", "int16");
     rv(std.mem.asBytes(&tam.mode), @sizeOf(@TypeOf(tam.mode)), "tam.mode", "uint16");
     rv(std.mem.asBytes(&tam.function), @sizeOf(@TypeOf(tam.function)), "tam.function", "int16");
+    if (tam.function < 0 or tam.function >= calc_state_restore.LAST_ITEM) { // tam.function indexes indexOfItems[] when the pending entry is completed
+        tam.function = ITM_NULL;
+    }
     rv(std.mem.asBytes(&tam.alpha), @sizeOf(@TypeOf(tam.alpha)), "tam.alpha", "bool");
     rv(std.mem.asBytes(&tam.currentOperation), @sizeOf(@TypeOf(tam.currentOperation)), "tam.currentOperation", "int16");
     rv(std.mem.asBytes(&tam.dot), @sizeOf(@TypeOf(tam.dot)), "tam.dot", "bool");
@@ -1585,6 +1593,10 @@ pub fn restoreCalc() void {
         // lastFunc and its param are cleared where the menu items were replaced.
         wrU16(&lastFunc[0], ITM_NOP);
         wrU16(&lastParam[0], NOPARAM);
+    }
+    if (comptime extra_file_checks) {
+        boundItemNumbers();
+        wr(i16, &lastFunc, boundItemNumber(rd(i16, &lastFunc)));
     }
     if (getSystemFlag(@intCast(FLAG_FRACT))) {
         setSystemFlag(FLAG_FRACT);

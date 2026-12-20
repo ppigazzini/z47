@@ -459,7 +459,7 @@ when all of these hold:
 
 The graph engine's `PlotReal`, in `../src/core/analysis/graph.zig`, is the one
 pointer cast in the tree. Upstream sizes every graph value for `PLOT_DIGITS`
-digits, in `REAL_T_PTR`, `REAL_T_ALLOC` and the point records alike: storage
+digits, in `REAL_T_PTR`, the `WORK_BLOCK` and the point records alike: storage
 that decNumber fills in 24 bytes where a `real_t` takes 60, read through
 `real_t` pointers. `graph_eqn` keeps buffers of plot points on its frame, three
 values to a point, and takes the rest of its working set from the heap, against

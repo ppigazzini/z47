@@ -100,7 +100,7 @@ const vmNormal: c_int = 0;
 
 const STD_SPACE_EM = "\xa0\x03";
 
-const LAST_ITEM: u32 = 3536;
+const LAST_ITEM: u32 = 3541;
 
 // ---------------------------------------------------------------------------
 // Constant blob

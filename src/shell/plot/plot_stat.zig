@@ -32,6 +32,10 @@ const CF_GAUSS_FITTING: u16 = 256;
 const MNU_PLOT_SCATR: i16 = 3101;
 const MNU_PLOT_ASSESS: i16 = 3099;
 const MNU_HPLOT: i16 = 3071;
+const MNU_SHOW: i16 = 3119;
+
+const PGM_RUNNING: u8 = 1;
+const PGM_PAUSED: u8 = 3;
 
 const PlotStatModeClass = enum {
     regression,
@@ -158,14 +162,26 @@ fn refreshPlotLcd() void {
     rom.lcd_refresh();
 }
 
+// The menu of a histogram plot: none under a programmed plot, as fnPlotSQ;
+// PLTFCNS shows it there.
+fn showHistoMenu() void {
+    if (programRunStop == PGM_RUNNING or programRunStop == PGM_PAUSED) {
+        if (frontier_softmenus.currentMenu() != -MNU_SHOW) {
+            frontier_softmenus.showSoftmenu(-MNU_SHOW);
+        }
+    } else {
+        frontier_softmenus.showSoftmenu(-MNU_HPLOT);
+    }
+}
+
 fn showSoftmenuForMode(ctx: PlotStatContext) void {
     switch (ctx.effective_mode) {
-        H_PLOT, H_NORM => frontier_softmenus.showSoftmenu(-MNU_HPLOT),
+        H_PLOT, H_NORM => showHistoMenu(),
         PLOT_LR => {
             if (drawHistogram == 0) {
                 frontier_softmenus.showSoftmenu(-MNU_PLOT_ASSESS);
             } else {
-                frontier_softmenus.showSoftmenu(-MNU_HPLOT);
+                showHistoMenu();
             }
         },
         PLOT_NXT, PLOT_REV => frontier_softmenus.showSoftmenu(-MNU_PLOT_ASSESS),
@@ -216,6 +232,7 @@ pub fn run(plot_mode: u16) void {
 }
 
 extern var calcMode: u8;
+extern var programRunStop: u8;
 extern var hourGlassIconEnabled: bool;
 extern var drawHistogram: u8;
 extern var roundedTicks: bool;

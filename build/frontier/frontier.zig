@@ -297,6 +297,8 @@ pub fn addBuildOptions(
     // does. Left in, the hints would write the shared errorMessage buffer and
     // print on paths the C oracle compiles out.
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    // EXTRA_FILE_CHECKS: config.c's item number bounds and their callers.
+    build_options.addOption(bool, "extra_file_checks", build_common.extraFileChecks(options.board));
     // SERIAL_CONSOLE_AVAILABLE: the serial console owner and the main loop take
     // the console port only in a build that has one.
     build_options.addOption(bool, "serial_console", build_common.serialConsoleAvailable(options.board, options.linkage));

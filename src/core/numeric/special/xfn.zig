@@ -356,7 +356,6 @@ fn uInt32ToLongInteger(source: u32, destination: *mpz_struct) void {
 fn longIntegerToString(source: *const mpz_struct, radix: c_int, destination: [*]u8) void {
     _ = __gmpz_get_str(destination, radix, source);
 }
-const longIntegerIsZero = math_real_predicates.longIntegerIsZero;
 
 // libc string ops.
 extern fn strlen(s: [*]const u8) usize;
@@ -467,6 +466,7 @@ fn decomposeReal(x: *const real_t, integerPart: *mpz_struct, fractionalPart: *re
         runtime.__gmpz_mul_ui(integerPart, integerPart, 1000);
         runtime.__gmpz_add_ui(integerPart, integerPart, lsu[@intCast(uIdx)]);
     }
+    mantissa.exponent = 0; // mantissa = integerPart, in the form convertLongIntegerToReal gives it
 
     if (actualExponent >= 0 and actualExponent <= 34 and fullIntLen > actualExponent and redDigits < actualExponent + 1) {
         const padZeros: u32 = @intCast(actualExponent + 1 - redDigits);
@@ -475,16 +475,10 @@ fn decomposeReal(x: *const real_t, integerPart: *mpz_struct, fractionalPart: *re
         runtime.__gmpz_ui_pow_ui(&tenPad, 10, padZeros);
         runtime.__gmpz_mul(integerPart, integerPart, &tenPad);
         longIntegerFree(&tenPad);
+        convertLongIntegerToReal(integerPart, mantissa, c);
     }
 
-    if (longIntegerIsZero(integerPart)) {
-        return decomposeRealUnity(x, integerPart, fractionalPart);
-    }
-    var integerAsReal_b: BigReal(1071) = undefined;
-    const integerAsReal = integerAsReal_b.ptr();
-    convertLongIntegerToReal(integerPart, integerAsReal, c);
-    realDivide(x, integerAsReal, fractionalPart, c);
-    return;
+    realDivide(x, mantissa, fractionalPart, &runtime.ctxtReal75); // the only caller rounds the quotient to 75 digits
 }
 
 // decomposeReal's returnUnity: the value fits a real34, so the integer part is 1

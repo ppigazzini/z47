@@ -1,0 +1,116 @@
+;*******************************************************************************************************************************
+;** Coverage: nested SOLVE/INT/PLOT smoke at reduced accuracy. Same AN0022 nested examples as nested_cov, but fnLoadNestedFast  **
+;** PgmsCov loads drivers that set SDIGS 3 and store 1e-3 into ACC first, so every engine stops at about three digits and the  **
+;** file runs in under a second. It gates that the nesting paths run and render; the 34-digit accuracy gate stays in           **
+;** nested_cov. The four program plots are hashed as c47plotTest11..14.bmp at the reduced render. Own file, so it can be       **
+;** commented out like graphs_cov if an upstream change legitimately alters the render.                                        **
+;*******************************************************************************************************************************
+In: AM=RAD FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+; Set the display state the axis-label render depends on, so an upstream test leaking a display setting cannot change the plot bitmap:
+In: DSP=ALL3 FL_TRL0=1 FL_ENGOVR=0 FL_FRACT=0 GAP=3
+
+; stage the AN0022 nested programs in their reduced-accuracy form
+Func: fnLoadNestedFastPgmsCov
+In:  FARG=0
+Out: EC=0
+
+; INT inside INT, fixed limits: DBLINT = INT(0..2) [INT(0..x) t dt] dx = INT(0..2) (x^2/2) dx = 4/3
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="DBLINT"
+Out: EC=0 RX=Real:"1.333333333333333333333333333333333"
+
+; coupled triple INT: TRPINT = INT(0..2) [INT(0..y) [INT(0..x) t dt] dx] dy = INT(0..2) (y^3/6) dy = 2/3
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="TRPINT"
+Out: EC=0 RX=Real:"0.6666666666390"
+
+; SOLVE over an INT: SI(x) = INT(0..x) t dt - 2 = x^2/2 - 2 = 0 -> x = 2
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="SLVINT"
+Out: EC=0 RX=Real:"2"
+
+; SOLVE inside SOLVE: EQ(p) = [root of x^2-p*x-2 from the inner solve] - 2 = 0 -> p = 1
+; the nested solver at SDIGS 3 stops about 1% from the root, so the floor is one correct digit
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="SLVSLV"
+Out: EC=0 RX=Real:"0.9999999999999999999999999999999998" ACC=1
+
+; standalone SOLVE: x^2 - 2 = 0 -> sqrt(2)
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="SLVF2"
+Out: EC=0 RX=Real:"1.414213562373095048801688724209698"
+
+; standalone INT: INT(0..1) 4/(1+x^2) dx = pi
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="INTPI"
+Out: EC=0 RX=Real:"3.141592653589793238462643383279503"
+
+; The four program plots run from a genuine no-formula state (the G2b pattern): a program plot needs no formula, so an over-broad
+; no-equation guard aborts the program and the gate fails three ways at once (EC set, no bitmap written, X not the hash string).
+Func: fnEqClearCov
+In:  FARG=0
+Out: EC=0
+
+; PLTRST before every plot and after the last one: the official clear, restoring the default plot state and style
+; (the stat plots in graphs_cov leave line-drawing off, which would otherwise change these bitmaps)
+Func: fnPlotReset
+In:  FARG=0
+Out: EC=0
+
+; PLOT of SOLVE (PLTROOT): the root locus x*(p) of x^2-p*x-2 over p in [-5,5], a solver run per plotted sample
+Func: fnBmpNameCov
+In:  FARG=11
+Out: EC=0
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="PLTROOT"
+Out: EC=0
+Func: fnHashBmpCov
+In:  FARG=11
+Out: EC=0 RX=Stri:"021E4723B5A4D014F605BC487DFC51D52504EA836545EAAA3308C7003137C282"
+
+; PLOT of INT (PLTINTG): INT(0..8) f dx over p in [-5,5], linear in p, an integrator run per plotted sample
+Func: fnPlotReset
+In:  FARG=0
+Out: EC=0
+Func: fnBmpNameCov
+In:  FARG=12
+Out: EC=0
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="PLTINTG"
+Out: EC=0
+Func: fnHashBmpCov
+In:  FARG=12
+Out: EC=0 RX=Stri:"04384064FE73880A481AE9494F50BEA77739CAB99141DF77F2D9E6B5ACA54B33"
+
+; PLOT of INT over a variable limit (PLTINT3): INT(0..u) f dx over u in [-5,5], cubic in u (p stored 0 in-program)
+Func: fnPlotReset
+In:  FARG=0
+Out: EC=0
+Func: fnBmpNameCov
+In:  FARG=13
+Out: EC=0
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="PLTINT3"
+Out: EC=0
+Func: fnHashBmpCov
+In:  FARG=13
+Out: EC=0 RX=Stri:"7F66464C9370A37D4F784285F915DFA14FDAC8086088D45A8F2D6DFB71D380ED"
+
+; PLOT of INT inside INT (PLTDBL): IY(y) = INT(0..y) (x^2/2) dx = y^3/6 over y in [-5,5], two integrator levels per plotted sample
+Func: fnPlotReset
+In:  FARG=0
+Out: EC=0
+Func: fnBmpNameCov
+In:  FARG=14
+Out: EC=0
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="PLTDBL"
+Out: EC=0
+Func: fnHashBmpCov
+In:  FARG=14
+Out: EC=0 RX=Stri:"8B973D545E56A0769DB7034B13ABAF5A02A90ACF82AE5A6CAA99E97568FE02D9"
+
+; the official clear again after the graphs, so no plot state leaks past this file
+Func: fnPlotReset
+In:  FARG=0
+Out: EC=0

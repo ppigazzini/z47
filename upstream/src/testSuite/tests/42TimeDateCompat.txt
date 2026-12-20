@@ -1,0 +1,300 @@
+;*************************************************************
+;*************************************************************
+;**                                                         **
+;**     42HMS+ / 42HMS- / 42DATE+ / 42DDAYS (Free42 compat) **
+;**                                                         **
+;*************************************************************
+;*************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0
+
+;============================ 42HMS+ / 42HMS- ============================
+
+; 1.30 + 2.45 = 4.15
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1.3" RX=Real:"2.45"
+Out: EC=0 RX=Real:"4.15"
+
+; 1.45 + 0.20 = 2.05 (minute carry)
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1.45" RX=Real:"0.2"
+Out: EC=0 RX=Real:"2.05"
+
+; 1.0050 + 0.0020 = 1.0110 (second carry into minutes)
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1.005" RX=Real:"0.002"
+Out: EC=0 RX=Real:"1.011"
+
+; 3.00 - 1.30 = 1.30
+Item: ITM_42HMSSUB
+In:  RY=Real:"3" RX=Real:"1.3"
+Out: EC=0 RX=Real:"1.3"
+
+; 1.00 - 0.0030 = 0.5930 (30 seconds → borrow to 0h59m30s)
+Item: ITM_42HMSSUB
+In:  RY=Real:"1" RX=Real:"0.003"
+Out: EC=0 RX=Real:"0.593"
+
+; 1.00 - 0.30 = 0.30 (30 minutes)
+Item: ITM_42HMSSUB
+In:  RY=Real:"1" RX=Real:"0.3"
+Out: EC=0 RX=Real:"0.3"
+
+; Long integer operand
+Item: ITM_42HMSSUB
+In:  RY=LonI:"3" RX=Real:"1.3"
+Out: EC=0 RX=Real:"1.3"
+
+; Negative result
+Item: ITM_42HMSSUB
+In:  RY=Real:"1" RX=Real:"2.3"
+Out: EC=0 RX=Real:"-1.3"
+
+; Repeating-third minutes stay exact at 34 digits
+Item: ITM_42HMSPLUS
+In:  RY=Real:"10.02" RX=Real:"10.02"
+Out: EC=0 RX=Real:"20.04"
+
+; Second-to-hour rollover
+Item: ITM_42HMSPLUS
+In:  RY=Real:"0.5959" RX=Real:"0.0001"
+Out: EC=0 RX=Real:"1"
+
+; 12-hour display flag does not alter H.MMSS arithmetic
+Item: ITM_42HMSPLUS
+In:  FL_TDM24=0 RY=Real:"12.3" RX=Real:"1"
+Out: EC=0 RX=Real:"13.3"
+
+; Classic convert-path trap (museum / Karl Schneider): Free42, WP34s and HP-42S yield 4.56 exactly;
+; HP-41C Nonpareil still shows 4.5560 under FIX 4 (historical digit loss). 42-compat follows Free42.
+Item: ITM_42HMSSUB
+In:  RY=Real:"10000.20" RX=Real:"9995.24"
+Out: EC=0 RX=Real:"4.56"
+
+; Seconds digit-pair at 60 after pack: 1.0060 → 1.01 (Free42 fix_hms / WP34s +0.004)
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1.006" RX=Real:"0"
+Out: EC=0 RX=Real:"1.01"
+
+; Small negative result (|result| < 59 s)
+Item: ITM_42HMSSUB
+In:  RY=Real:"0" RX=Real:"0.003"
+Out: EC=0 RX=Real:"-0.003"
+
+; Negative result under 59 s with non-zero minuend
+Item: ITM_42HMSSUB
+In:  RY=Real:"0.0001" RX=Real:"0.003"
+Out: EC=0 RX=Real:"-0.0029"
+
+; Minutes field >= 120 (1.75 = 1h 75m → 2.15)
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1.75" RX=Real:"0"
+Out: EC=0 RX=Real:"2.15"
+
+; Seconds-like field 0.0120 (0h 1m 20s) passes through add with zero
+Item: ITM_42HMSPLUS
+In:  RY=Real:"0" RX=Real:"0.012"
+Out: EC=0 RX=Real:"0.012"
+
+;============================ 42DATE+ / 42DDAYS (YMD) ============================
+
+In: FL_YMD=1 FL_MDY=0 FL_DMY=0
+
+; 2020.0314 + 1 = 2020.0315
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0314" RX=Real:"1"
+Out: EC=0 FL_YMD=1 RX=Real:"2020.0315"
+
+; 2020.0228 + 1 = 2020.0229 (leap year)
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0228" RX=Real:"1"
+Out: EC=0 FL_YMD=1 RX=Real:"2020.0229"
+
+; 2020.0229 + 1 = 2020.0301
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0229" RX=Real:"1"
+Out: EC=0 FL_YMD=1 RX=Real:"2020.0301"
+
+; 2020.0315 - 2020.0314 = 1
+Item: ITM_42DDAYS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0314" RX=Real:"2020.0315"
+Out: EC=0 FL_YMD=1 RX=Real:"1"
+
+; 2020.0314 - 2020.0315 = -1
+Item: ITM_42DDAYS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0315" RX=Real:"2020.0314"
+Out: EC=0 FL_YMD=1 RX=Real:"-1"
+
+;============================ 42DATE+ / 42DDAYS (MDY) ============================
+
+; 3.1420200 + 1 = 3.1520200
+Item: ITM_42DATEPLUS
+In:  FL_YMD=0 FL_MDY=1 FL_DMY=0 RY=Real:"3.142020" RX=Real:"1"
+Out: EC=0 FL_MDY=1 RX=Real:"3.152020"
+
+Item: ITM_42DDAYS
+In:  FL_YMD=0 FL_MDY=1 FL_DMY=0 RY=Real:"3.142020" RX=Real:"3.152020"
+Out: EC=0 FL_MDY=1 RX=Real:"1"
+
+;============================ 42DATE+ / 42DDAYS (DMY) ============================
+
+; 14.0320200 + 1 = 15.0320200
+Item: ITM_42DATEPLUS
+In:  FL_YMD=0 FL_MDY=0 FL_DMY=1 RY=Real:"14.032020" RX=Real:"1"
+Out: EC=0 FL_DMY=1 RX=Real:"15.032020"
+
+Item: ITM_42DDAYS
+In:  FL_YMD=0 FL_MDY=0 FL_DMY=1 RY=Real:"14.032020" RX=Real:"15.032020"
+Out: EC=0 FL_DMY=1 RX=Real:"1"
+
+;============================ 42DOW (0=Sun … 6=Sat) ============================
+
+; 2020.0315 was Sunday → 0
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RX=Real:"2020.0315"
+Out: EC=0 FL_YMD=1 RX=LonI:"0"
+
+; 2020.0314 was Saturday → 6
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RX=Real:"2020.0314"
+Out: EC=0 FL_YMD=1 RX=LonI:"6"
+
+; 2020.0316 was Monday → 1
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RX=Real:"2020.0316"
+Out: EC=0 FL_YMD=1 RX=LonI:"1"
+
+; MDY: 3.152020 = 2020-03-15 Sunday → 0
+Item: ITM_42DOW
+In:  FL_YMD=0 FL_MDY=1 FL_DMY=0 RX=Real:"3.152020"
+Out: EC=0 FL_MDY=1 RX=LonI:"0"
+
+;============================ Truncation, JG & Boundaries ============================
+
+; Negative fractional days truncate toward zero (-1.9 -> -1)
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0315" RX=Real:"-1.9"
+Out: EC=0 FL_YMD=1 RX=Real:"2020.0314"
+
+; Active JG=2361222 (1752-09-14): 1700 is a Julian leap year
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2361222 RY=Real:"1700.0228" RX=Real:"1"
+Out: EC=0 FL_YMD=1 JG=2361222 RX=Real:"1700.0229"
+
+; Active JG=2299161 (1582-10-15): 1700 is a Gregorian non-leap year
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2299161 RY=Real:"1700.0228" RX=Real:"1"
+Out: EC=0 FL_YMD=1 JG=2299161 RX=Real:"1700.0301"
+
+; Active JG=2361222: 1752-09-02 + 1 skips to 1752-09-14
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2361222 RY=Real:"1752.0902" RX=Real:"1"
+Out: EC=0 FL_YMD=1 JG=2361222 RX=Real:"1752.0914"
+
+; Active JG=2361222: 42DDAYS across the 1752 cutover gap
+Item: ITM_42DDAYS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2361222 RY=Real:"1752.0902" RX=Real:"1752.0914"
+Out: EC=0 FL_YMD=1 JG=2361222 RX=Real:"1"
+
+; Active JG=2361222: 1582-10-14 is Julian JD 2299170 (Sunday -> 0)
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2361222 RX=Real:"1582.1014"
+Out: EC=0 FL_YMD=1 JG=2361222 RX=LonI:"0"
+
+; Active JG=2299161: 1582-10-10 falls inside the Julian-Gregorian gap
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2299161 RX=Real:"1582.1010"
+Out: EC=2 FL_YMD=1 JG=2299161
+
+; Dates past Okken's 4320-09-10 cap remain valid under R47 range
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"4320.0910" RX=Real:"1"
+Out: EC=0 FL_YMD=1 RX=Real:"4320.0911"
+
+; Pre-1582 Julian date accepted under R47 range (1582-10-04 = JD 2299160, Thursday -> 4)
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2299161 RX=Real:"1582.1004"
+Out: EC=0 FL_YMD=1 JG=2299161 RX=LonI:"4"
+
+; Year before -4712 is outside R47's date range
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2299161 RX=Real:"-4713.1231"
+Out: EC=2 FL_YMD=1 JG=2299161
+
+; Stepping before -4712-01-01 overflows R47's internal date range
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2299161 RY=Real:"-4712.0101" RX=Real:"-1"
+Out: EC=8 FL_YMD=1 JG=2299161
+
+;============================ Type Rejection ============================
+
+; Tagged angle
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1" RX=Real:"2":DEG
+Out: EC=24
+
+; Tagged time
+Item: ITM_42HMSPLUS
+In:  RY=Real:"1" RX=Time:"01:30:00"
+Out: EC=24
+
+; Tagged date
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RX=Date:"2020.0315"
+Out: EC=24 FL_YMD=1
+
+; String
+Item: ITM_42DDAYS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0315" RX=Stri:"abc"
+Out: EC=24 FL_YMD=1
+
+; Complex with zero imaginary part
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RY=Real:"2020.0315" RX=Cplx:"1 i 0"
+Out: EC=24 FL_YMD=1
+
+;============================ LASTX Preservation ============================
+
+; 42DOW preserves LASTX on invalid date
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RL=Real:"42" RX=Real:"2020.0230"
+Out: EC=2 FL_YMD=1 RL=Real:"42" RX=Real:"2020.0230"
+
+; 42DOW preserves LASTX on invalid type
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RL=Real:"42" RX=Date:"2020.0315"
+Out: EC=24 FL_YMD=1 RL=Real:"42" RX=Date:"2020.0315"
+
+; 42DOW updates LASTX on success
+Item: ITM_42DOW
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RL=Real:"42" RX=Real:"2020.0315"
+Out: EC=0 FL_YMD=1 RL=Real:"2020.0315" RX=LonI:"0"
+
+; 42DATE+ preserves LASTX on out-of-range result
+Item: ITM_42DATEPLUS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 JG=2299161 RL=Real:"42" RY=Real:"-4712.0101" RX=Real:"-1"
+Out: EC=8 FL_YMD=1 JG=2299161 RL=Real:"42" RX=Real:"-1"
+
+; 42DDAYS preserves LASTX on invalid date
+Item: ITM_42DDAYS
+In:  FL_YMD=1 FL_MDY=0 FL_DMY=0 RL=Real:"42" RY=Real:"2020.0315" RX=Real:"2020.1301"
+Out: EC=2 FL_YMD=1 RL=Real:"42" RX=Real:"2020.1301"
+
+; 42HMS+ preserves LASTX on invalid type
+Item: ITM_42HMSPLUS
+In:  RL=Real:"42" RY=Real:"1" RX=Stri:"abc"
+Out: EC=24 RL=Real:"42" RX=Stri:"abc"
+
+; 42HMS+ preserves LASTX on overflow when SPCRES is off
+Item: ITM_42HMSPLUS
+In:  FL_SPCRES=0 RL=Real:"42" RY=Real:"1E6144" RX=Real:"9E6144"
+Out: EC=8 FL_SPCRES=0 RL=Real:"42" RX=Real:"9E6144"
+
+; 42HMS+ preserves LASTX when the sum exceeds time range
+Item: ITM_42HMSPLUS
+In:  FL_SPCRES=0 RL=Real:"42" RY=Real:"1E16" RX=Real:"0"
+Out: EC=8 FL_SPCRES=0 RL=Real:"42" RX=Real:"0"
+
+; 42HMS+ updates LASTX to the original X on success
+Item: ITM_42HMSPLUS
+In:  FL_SPCRES=0 RL=Real:"42" RY=Real:"1.3" RX=Real:"2.45"
+Out: EC=0 FL_SPCRES=0 RL=Real:"2.45" RX=Real:"4.15"

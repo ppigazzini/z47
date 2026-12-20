@@ -1,0 +1,18 @@
+@ Index:   LAMBX the three real roots of x^2 = 2^x, by the Lambert W function.
+@ Author:  Barry Mead
+@ Tested:  Barry Mead
+@ input:   Register X. Run from a reset calculator with  XEQ 'LAMBX'.
+@ output:  Roots left on the stack: Z = 2, Y = 4, X = -0.7666646959621230931112044225103148
+
+# Barry Mead  Lambert W: x^2 = 2^x
+LBL 'LAMBX'
+  # the three real roots of x^2 = 2^x
+  2  ln(𝑥)  2  ÷       ; form ln2/2, kept as +ln2/2 in R00 and -ln2/2 in R01
+  STO R00              ; keep +ln2/2
+  CHS
+  STO R01              ; keep -ln2/2
+  W⒫  CHS ⅇˣ          ; principal branch of -ln2/2, root 2
+  RCL R01 W⒨  CHS ⅇˣ  ; minus branch of -ln2/2, root 4
+  RCL R00 W⒫  CHS ⅇˣ  ; principal branch of +ln2/2, root -0.7666
+  CHS
+  RTN

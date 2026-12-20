@@ -7,6 +7,11 @@ const runtime = @import("calc_state_runtime.zig");
 const codec = @import("calc_state_register_codec.zig");
 const restore_owned = @import("calc_state_restore.zig");
 const calc_state = @import("calc_state.zig"); // intra-object Zig-to-Zig
+const build_options = @import("calc_state_build_options");
+
+// EXTRA_FILE_CHECKS: the item numbers a state or data file supplies are bounded.
+const extra_file_checks: bool = build_options.extra_file_checks;
+extern fn boundItemNumbers() void; // config.c, under EXTRA_FILE_CHECKS
 
 // --- Data-file (register import) primitives ---
 extern fn ioFileOpen(path: c_int, mode: c_int) c_int;
@@ -114,6 +119,7 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
         // Menu items renumbered into one block: move the stored menu links. This
         // covers LOADR and LOADV too, which restore a Conf register.
         if (header.loaded_version < 10000028) restore_owned.convertOldMenuNumbers();
+        if (comptime extra_file_checks) boundItemNumbers();
 
         runtime.fixupR47ShiftKeys();
 
@@ -214,6 +220,7 @@ pub fn doLoadDataFile(load_mode: u16, s: u16, n: u16, d: u16) void {
     // Menu items renumbered into one block: a data file is written with the Conf
     // register descriptor, so its stored menu links move too.
     if (runtime.getLoadedVersion() < 10000028) restore_owned.convertOldMenuNumbers();
+    if (comptime extra_file_checks) boundItemNumbers();
 
     // Sanitise loaded short integers, as doLoad does. A normal data file carries
     // no word size, so this is a no-op; but a hand-crafted file could include an

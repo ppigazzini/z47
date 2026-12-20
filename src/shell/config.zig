@@ -671,8 +671,10 @@ const allReservedVariables = @extern([*c]const reservedVariableHeader_t, .{ .nam
 const indexOfItems = @extern([*c]const item_t, .{ .name = "indexOfItems" });
 const kbd_usr = @extern([*c]calcKey_t, .{ .name = "kbd_usr" });
 
-// kbd_std_C47[37] size for the frontier_char_string.xcopy(kbd_usr, kbd_std, sizeof(kbd_std_C47)) calls.
-const SIZEOF_KBD_STD: u32 = 37 * @sizeOf(calcKey_t);
+// The keys of a layout: kbd_usr[37], and kbd_std_C47[37], whose size the
+// frontier_char_string.xcopy(kbd_usr, kbd_std, sizeof(kbd_std_C47)) calls take.
+const NUMBER_OF_LAYOUT_KEYS = 37;
+const SIZEOF_KBD_STD: u32 = NUMBER_OF_LAYOUT_KEYS * @sizeOf(calcKey_t);
 
 extern var Norm_Key_00: normKey_t;
 extern var glyphNotFound: glyph_t;
@@ -1554,6 +1556,47 @@ pub export fn boundShortIntegerWordSize(word_size: u8) callconv(.c) u8 {
     return word_size;
 }
 
+// EXTRA_FILE_CHECKS, which defines.h clears on hardware: boundItemNumber and
+// boundItemNumbers exist only where it is set, as do their callers.
+const extra_file_checks: bool = frontier_build_options.extra_file_checks;
+comptime {
+    if (extra_file_checks) {
+        @export(&boundItemNumber, .{ .name = "boundItemNumber" });
+        @export(&boundItemNumbers, .{ .name = "boundItemNumbers" });
+    }
+}
+
+// Bound an item number arriving from a file. It indexes indexOfItems[], a menu link is the negative of its item, and ITM_NULL is an unassigned key.
+pub fn boundItemNumber(item: i16) callconv(.c) i16 {
+    const last_item: i16 = LAST_ITEM;
+    return if (item > -last_item and item < last_item) item else ITM_NULL;
+}
+
+// Bound the item numbers a file or a config register supplies: the user keyboard, the key menus, the user menus, the Norm key and the grouping items.
+pub fn boundItemNumbers() callconv(.c) void {
+    for (kbd_usr[0..NUMBER_OF_LAYOUT_KEYS]) |*key| { // keyId is a key number, the other eight fields are items
+        for ([_]*i16{ &key.primary, &key.fShifted, &key.gShifted, &key.keyLblAim, &key.primaryAim, &key.fShiftedAim, &key.gShiftedAim, &key.primaryTam }) |item| {
+            item.* = boundItemNumber(item.*);
+        }
+    }
+    for (&userMenuItems, &userAlphaItems) |*menu_item, *alpha_item| {
+        menu_item.item = boundItemNumber(menu_item.item);
+        alpha_item.item = boundItemNumber(alpha_item.item);
+    }
+    if (userMenus != null) {
+        const menus_in_pool: u16 = @intCast((toBytes(RAM_SIZE_IN_BLOCKS) - toBytes(toC47MemPtr(userMenus))) / @sizeOf(abi.UserMenu));
+        for (userMenus[0..@min(numberOfUserMenus, menus_in_pool)]) |*menu| {
+            for (&menu.menuItem) |*menu_item| {
+                menu_item.item = boundItemNumber(menu_item.item);
+            }
+        }
+    }
+    Norm_Key_00.func = boundItemNumber(Norm_Key_00.func);
+    gapItemLeft = if (gapItemLeft < LAST_ITEM) gapItemLeft else ITM_NULL;
+    gapItemRight = if (gapItemRight < LAST_ITEM) gapItemRight else ITM_NULL;
+    gapItemRadix = if (gapItemRadix < LAST_ITEM) gapItemRadix else ITM_PERIOD;
+}
+
 // Derive shortIntegerMask and shortIntegerSignBit from the current shortIntegerWordSize. Callers that
 // assign shortIntegerWordSize directly (state-file/backup restore, RCLCFG) must call this too, since
 // neither mask is itself stored.
@@ -1884,7 +1927,7 @@ fn strBuf(comptime s: []const u8) [30]u8 {
     return b;
 }
 
-const LAST_ITEM: u16 = 3536;
+const LAST_ITEM: u16 = 3541;
 
 pub export fn getConfirmationTiId() callconv(.c) u16 {
     var id: u16 = 0;
