@@ -1,7 +1,8 @@
 @ Index:   Celestial navigation almanac, sky charts, sight reduction
 @ Author:  Victor Valdes
-@ Version: 2.4.0
+@ Version: 2.4.1
 @ Source:  https://github.com/valdesvj/almanac47
+@ Tested:  one file for the C47 and the R47: KTYP gives the arrow codes (KEYC of v2.6.0, tests/test_one_keys.py)
 @ Tested:  C47 simulator (python/c47sim.py): every view pixel for pixel v2.2.0 but the new header, the stack and LASTx
 @ Tested:  kept, R00-R06 / R99 kept, keys 1-8 on ALMANAC and SPLIT give the bodies of the PC almanac (python/native)
 @ Input:   NAVINIT of v2.2.0 run once. XEQ 'ALMA47' asks TZ, DATE, UTC, LAT, LON; R/S keeps the default shown:
@@ -67,6 +68,9 @@
 @   - the header of every view: the date and time (UT / LT) on the left, the view's name inverted in the middle,
 @     the position on the right (no DR); the menu's position moved the same way.
 @ The other keys as v2.2.0: + menu, up / down arrow one hour, 9 SNAP, 0 on the menu ends.
+@ The arrows are where each keyboard has them: KEY? gives the key's place, and the R47 has its arrows one row
+@ lower (up 61, down 71) than the C47 (51, 61). After each key read KTYP of key code 71 (the shift key on a C47,
+@ the down arrow on an R47) in KEYC ("N08") turns the R47 arrows into the C47 codes: one file for both.
 @ DOES NOT REPLACE THE NAUTICAL ALMANAC.
 @
 LBL "ALMA47"                            ; ALMA47 - graphic menu (KEY?): asks DATE UTC LAT LON, keys 1-6 a view, 9 SNAP, arrows one hour, 0 ends; on ALMANAC / SPLIT a key 1-8 ends with that body (Z text, Y Zn, X Hc); your stack, LASTx and R00-R06 R99 kept (R-CLR 7.92); the only named program
@@ -441,6 +445,7 @@ DO 01                   ; the key loop: one key a round; 0 ends (its key code is
     KEY? 17
   WHILE 02
   ENDDO 02
+  XEQ "N08"                             ; KEYC: the R47 arrows as the C47 codes
   RCL 17
   RCL 87
   X≠Y?
@@ -6420,6 +6425,7 @@ REPEAT 01               ; loop left only by RTN (0 X≠0? UNTIL is never true)
   KEY? 17
   IF 04
   ELSE 04
+  XEQ "N08"                             ; KEYC: the R47 arrows as the C47 codes
     RCL 17
     85
     X=Y?
@@ -8560,6 +8566,7 @@ REPEAT 01               ; loop left only by RTN (0 X≠0? UNTIL is never true)
     KEY? 17
   WHILE 01
   ENDDO 01
+  XEQ "N08"                             ; KEYC: the R47 arrows as the C47 codes
   RCL "V3"
   3
   X>Y?
@@ -8592,6 +8599,32 @@ REPEAT 01               ; loop left only by RTN (0 X≠0? UNTIL is never true)
   0
   X≠0?
 UNTIL 01
+RTN                                     ; WPLS never comes here (its loop is left by RTN)
+LBL "N08"                               ; KEYC - R17 the key just read: on an R47 its arrows (one row lower) get the C47 codes
+LocR 09                                 ; the model in local registers: nothing stored after the RTN
+STOS R.00                               ; the stack kept (8 levels, R.00-R.07)
+71                                      ; key code 71: the shift key on a C47, the down arrow on an R47
+STO R.08
+KTYP R.08                               ; its key type: 11 on a C47, 12 on an R47 (no command gives the model; this does)
+12
+X=Y?
+IF 02                                   ; an R47: its keys 51 (XEQ), 61 (up), 71 (down) are 10 less: 41 (no key ALMA47 reads), 51, 61
+  RCL 17
+  61
+  -                                     ; x = the key - 61: -10, 0 or 10 for those three keys, and only for them
+  ENTER
+  x²
+  100
+  -
+  ×                                     ; x (x² - 100)
+  X=0?
+  IF 03
+    10
+    STO- 17                             ; the C47 code
+  ENDIF 03
+ENDIF 02
+RCLS R.00                               ; the stack back
+RTN
 END
 
 

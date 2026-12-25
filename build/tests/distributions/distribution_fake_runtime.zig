@@ -250,7 +250,7 @@ pub export fn realCompareLessEqual(a: *const real_t, b: *const real_t) callconv(
     _ = decNumberSubtract(&d, a, b, &ctxtReal39);
     return (d.bits & 0x80) != 0 or diffIsZero(&d);
 }
-pub export fn realIsAnInteger(value: *const real_t) callconv(.c) bool {
+fn realIsAnInteger(value: *const real_t) bool {
     var integral: real_t = undefined;
     _ = decNumberToIntegralValue(&integral, value, &ctxtReal39);
     return realCompareEqual(&integral, value);

@@ -47,6 +47,9 @@ const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 // OPTION_DRG_CFG: DRG during number entry chooses the unit of the number, and a
 // D.MS entry shows and closes as degrees, minutes and seconds.
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
+// OPTION_UNIT_ALGEBRA: SHOW during the entry of a decimal number opens its unit
+// part, the text after an underscore: 123_mV.
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -103,6 +106,7 @@ const longInteger_t = [1]mpz_struct;
 // Constants (probed from c47.h via /tmp probe)
 // ---------------------------------------------------------------------------
 const AIM_BUFFER_LENGTH = 1024;
+const NIM_BUFFER_LENGTH = 200;
 // A string register's byte limit: 1019 bytes stored plus a terminator; the editor scrolls through displayAIMbufferoffset.
 const MAX_STRING_BYTE_LENGTH = 1020;
 // The equation store is 255 blocks: a uint8_t block count, terminator included.
@@ -221,6 +225,7 @@ const FLAG_IRFRAC = 32839;
 const FLAG_IRFRQ = 49224;
 const FLAG_MULTx = 32795;
 const FLAG_NUMIN = 32801;
+const FLAG_NUMLOCK = 0x8043;
 const FLAG_OVERFLOW = 32780;
 const FLAG_POLAR = 32774;
 const FLAG_SPCRES = 32791;
@@ -260,7 +265,19 @@ const ITM_CHS = 97;
 const ITM_CHS_XFN = 2580;
 const ITM_CNST = 207;
 const ITM_COMB = 49;
+const ITM_z_DOT = 805;
+const ITM_LEFT_PARENTHESIS = 814;
+const ITM_RIGHT_PARENTHESIS = 815;
+const ITM_ASTERISK = 816;
 const ITM_COMMA = 818;
+const ITM_CIRCUMFLEX = 832;
+const ITM_DEGREE = 846;
+const ITM_MICRO = 848;
+const ITM_DOT = 849;
+const ITM_CROSS = 855;
+const ITM_UK = 978;
+const ITM_US = 979;
+const ITM_litre = 991;
 const ITM_CONJ = 1431;
 const ITM_CONSTpi = 109;
 const ITM_CORR = 1433;
@@ -500,6 +517,7 @@ const MAXLINES = 5;
 const MNU_BASE = 3016;
 const MNU_BITS = 3018;
 const MNU_INTS = 3074;
+const AC_UPPER = 0; // CAPS_AIM_DEFAULT
 const NC_NORMAL = 0;
 const NC_SUBSCRIPT = 1;
 const NC_SUPERSCRIPT = 2;
@@ -517,12 +535,16 @@ const NP_INT_16 = 2;
 const NP_INT_BASE = 3;
 const NP_REAL_EXPONENT = 5;
 const NP_REAL_FLOAT_PART = 4;
+const NP_INT_UNIT = 13;
+const NP_REAL_FLOAT_UNIT = 14;
+const NP_REAL_EXPONENT_UNIT = 15;
 const NUMBER_OF_DYNAMIC_SOFTMENUS = 22;
 const PGM_RUNNING = 1;
 const REAL34_SIZE_IN_BYTES = 16;
 const REGISTER_L = 108;
 const REGISTER_X = 100;
 const SCREEN_WIDTH = 400;
+const SCRUPD_MANUAL_MENU = 4;
 const SCRUPD_MANUAL_SHIFT_STATUS = 8;
 const SCRUPD_MANUAL_STACK = 2;
 const SCRUPD_SKIP_STACK_ONE_TIME = 32;
@@ -621,6 +643,7 @@ extern var nimRealPart: u8;
 extern var hexDigits: u8;
 extern var nextChar: u8;
 extern var scrLock: u8;
+extern var alphaCase: u8;
 extern var entryStatus: u8;
 extern var Input_Default: u8;
 extern var shortIntegerMode: u8;
@@ -730,6 +753,8 @@ extern fn strlen(s: [*c]const u8) usize;
 extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strchr(s: [*c]const u8, c: c_int) [*c]u8;
+extern fn unitTypedValid(typed: [*:0]const u8) bool;
+extern fn unitAttachTyped(typed: [*:0]const u8) void;
 extern fn strncmp(a: [*c]const u8, b: [*c]const u8, n: usize) c_int;
 extern fn atoi(s: [*c]const u8) c_int;
 extern fn strtoull(s: [*c]const u8, endptr: ?*[*c]u8, base: c_int) c_ulonglong;
@@ -1203,6 +1228,123 @@ fn isFunctionInMim(com: i16, fType: u8) bool {
 }
 
 // ---------------------------------------------------------------------------
+// The unit part of a number being entered
+// ---------------------------------------------------------------------------
+
+/// The unit typed after the underscore of a number: 123_mV. False without the unit
+/// algebra, and the tests fold away.
+pub export fn inNimUnitPart() callconv(.c) bool {
+    if (!option_unit_algebra) return false;
+    return (calcMode == CM_NIM or calcMode == CM_PEM) and (nimNumberPart == NP_INT_UNIT or nimNumberPart == NP_REAL_FLOAT_UNIT or nimNumberPart == NP_REAL_EXPONENT_UNIT);
+}
+
+comptime {
+    if (option_unit_algebra) {
+        @export(&nimUnitPartValid, .{ .name = "nimUnitPartValid" });
+        @export(&nimUnitPartChar, .{ .name = "nimUnitPartChar" });
+        @export(&posUnderscore, .{ .name = "posUnderscore" });
+        @export(&nimUnitTrimExponent, .{ .name = "nimUnitTrimExponent" });
+        @export(&nimUnitMenusPop, .{ .name = "nimUnitMenusPop" });
+    }
+}
+
+/// 0 when the buffer contains no unit part; a number never starts with the underscore.
+pub fn posUnderscore(buffer: [*c]const u8) callconv(.c) i16 {
+    return @intCast(std.mem.indexOfScalar(u8, std.mem.sliceTo(buffer, 0), '_') orelse 0);
+}
+
+/// The typed unit part of a number takes half the display buffer, the number the
+/// other half.
+const NIM_UNIT_MAX = NIM_BUFFER_LENGTH / 2;
+
+/// A glyph of the unit part, typed; limited to NIM_UNIT_MAX so the display buffer
+/// always fits.
+fn nimUnitAppend(item: i16) void {
+    const glyph = &indexOfItems[convertItemToSubOrSup(@bitCast(item), nextChar)].itemSoftmenuName;
+    lastErrorCode = ERROR_NONE; // editing the unit part takes its error off the screen
+    if (stringByteLength(aimBuffer) - posUnderscore(aimBuffer) + stringByteLength(glyph) <= NIM_UNIT_MAX) {
+        _ = strcat(aimBuffer, glyph);
+    }
+}
+
+/// Nothing typed after the underscore closes as the plain number; anything else must
+/// parse, and a typo keeps the entry open under its error rather than dropping what
+/// was typed.
+pub fn nimUnitPartValid() callconv(.c) bool {
+    const typed = aimBuffer + @as(usize, @intCast(posUnderscore(aimBuffer))) + 1;
+    return typed[0] == 0 or unitTypedValid(typed);
+}
+
+/// The glyphs a unit expression is spelled with: the letters and digits of a name,
+/// the operator keys, and the marks in the table's own symbols, every one of them a
+/// spelling the parser takes.
+fn nimUnitGlyph(item: i16) bool {
+    return switch (item) {
+        ITM_A...ITM_z_DOT => true,
+        ITM_SLASH, ITM_OBELUS, ITM_ASTERISK, ITM_CROSS, ITM_DOT => true,
+        ITM_CIRCUMFLEX, ITM_LEFT_PARENTHESIS, ITM_RIGHT_PARENTHESIS => true,
+        ITM_DEGREE, ITM_MICRO, ITM_litre, ITM_UK, ITM_US => true,
+        ITM_PERIOD, ITM_COMMA => true, // the radix mark of a half exponent, s^0.5
+        else => false,
+    };
+}
+
+/// Either mark typed lands as the radix mark the display setting names, which the
+/// parser takes.
+fn nimUnitRadixItem() i16 {
+    return if (frontier_display.getRadix34MarkChar() == ',') ITM_COMMA else ITM_PERIOD;
+}
+
+/// A key that types a glyph: a letter, a digit or an operator goes into the unit part
+/// and any other glyph is dropped. A function is not typed, it closes the number with
+/// its unit first, as it closes a plain number.
+pub fn nimUnitPartChar(item: i16) callconv(.c) bool {
+    return item >= 0 and indexOfItems[@intCast(item)].func == &addItemToBuffer;
+}
+
+/// 1e_m and 1e+_m are 1 m: an exponent marker with no digit typed after it is no
+/// exponent.
+pub fn nimUnitTrimExponent() callconv(.c) void {
+    const underscore: usize = @intCast(posUnderscore(aimBuffer));
+    if (nimNumberPart != NP_REAL_EXPONENT_UNIT or underscore == 0) {
+        return;
+    }
+    var cut = underscore;
+    if (cut >= 2 and (aimBuffer[cut - 1] == '+' or aimBuffer[cut - 1] == '-') and aimBuffer[cut - 2] == 'e') {
+        cut -= 2;
+    } else if (aimBuffer[cut - 1] == 'e') {
+        cut -= 1;
+    }
+    if (cut != underscore) {
+        const tail = std.mem.sliceTo(aimBuffer + underscore, 0).len + 1;
+        @memmove(aimBuffer[cut..][0..tail], aimBuffer[underscore..][0..tail]);
+    }
+}
+
+/// Leaves the alpha submenu a prefix key may have opened, then the unit menu itself.
+pub fn nimUnitMenusPop() callconv(.c) void {
+    if (frontier_softmenus.isAlphaSubmenu(0) != 0) {
+        frontier_softmenus.popSoftmenu();
+    }
+    if (frontier_softmenus.currentMenu() == -abi.units.MNU_NIM_UNITS) {
+        frontier_softmenus.popSoftmenu();
+        frontier_calc_mode.calcModeNormalGui();
+    }
+}
+
+/// The number before the underscore lands in X as a plain real, the unit typed after
+/// it is attached as UENTRY attaches; L is not touched.
+fn nimUnitClose() void {
+    nimUnitTrimExponent();
+    const underscore: usize = @intCast(posUnderscore(aimBuffer));
+    aimBuffer[underscore] = 0;
+    _ = reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+    stringToReal34(aimBuffer, reg34(REGISTER_X));
+    unitAttachTyped(aimBuffer + underscore + 1);
+    nimUnitMenusPop();
+}
+
+// ---------------------------------------------------------------------------
 // fnAim
 // ---------------------------------------------------------------------------
 pub export fn fnAim(unusedButMandatoryParameter: u16) callconv(.c) void {
@@ -1610,7 +1752,7 @@ pub export fn nimHint(hint: [*c]u8) callconv(.c) void {
             hint[1] = @intCast('0' + lastIntegerBase);
             hint[2] = 0;
         }
-    } else if (aimBuffer[0] != 0 and aimBuffer[strlen(aimBuffer) - 1] == '/' and !(option_drg_cfg and nimDmsDigits())) { // a bar in a D.MS entry makes no fraction
+    } else if (aimBuffer[0] != 0 and aimBuffer[strlen(aimBuffer) - 1] == '/' and !inNimUnitPart() and !(option_drg_cfg and nimDmsDigits())) { // a quotient typed into a unit part and a bar in a D.MS entry make no fraction
         frontier_display.subNumberToDisplayString(@bitCast(lastDenominator), hint, null);
     }
 }
@@ -1815,7 +1957,7 @@ pub export fn nimBufferToDisplayBuffer(buffer_in: [*c]const u8, displayBuffer_in
     }
 
     numDigits = 0;
-    while (buffer[@intCast(numDigits)] != 0 and buffer[@intCast(numDigits)] != 'e' and buffer[@intCast(numDigits)] != '.' and buffer[@intCast(numDigits)] != ' ' and buffer[@intCast(numDigits)] != '/' and buffer[@intCast(numDigits)] != '#' and buffer[@intCast(numDigits)] != '+' and buffer[@intCast(numDigits)] != '-') : (numDigits += 1) {}
+    while (std.mem.indexOfScalar(u8, "\x00e. /#+-_", buffer[@intCast(numDigits)]) == null) : (numDigits += 1) {}
 
     source = 0;
     dest = 0;
@@ -1832,7 +1974,7 @@ pub export fn nimBufferToDisplayBuffer(buffer_in: [*c]const u8, displayBuffer_in
     // a bar with no gap before it, is the degree mark.
     const dms = option_drg_cfg and (nimNumberPart == NP_REAL_FLOAT_PART or nimNumberPart == NP_COMPLEX_FLOAT_PART or nimPartIsFraction(nimNumberPart)) and nimDmsDigits();
     var dmsDigits: i16 = 0;
-    if (nimNumberPart == NP_REAL_FLOAT_PART or nimNumberPart == NP_REAL_EXPONENT or nimNumberPart == NP_COMPLEX_FLOAT_PART or nimNumberPart == NP_COMPLEX_EXPONENT or dms) {
+    if (nimNumberPart == NP_REAL_FLOAT_PART or nimNumberPart == NP_REAL_FLOAT_UNIT or nimNumberPart == NP_REAL_EXPONENT or nimNumberPart == NP_REAL_EXPONENT_UNIT or nimNumberPart == NP_COMPLEX_FLOAT_PART or nimNumberPart == NP_COMPLEX_EXPONENT or dms) {
         if (dms) {
             _ = strcpy(displayBuffer + @as(usize, @intCast(dest)), STD_DEGREE);
             dest += 2;
@@ -1844,7 +1986,7 @@ pub export fn nimBufferToDisplayBuffer(buffer_in: [*c]const u8, displayBuffer_in
         buffer += @as(usize, @intCast(source)) + 1;
 
         numDigits = 0;
-        while (buffer[@intCast(numDigits)] != 0 and buffer[@intCast(numDigits)] != 'e' and buffer[@intCast(numDigits)] != '+' and buffer[@intCast(numDigits)] != '-') : (numDigits += 1) {}
+        while (std.mem.indexOfScalar(u8, "\x00e+-_", buffer[@intCast(numDigits)]) == null) : (numDigits += 1) {}
 
         source = 0;
         while (source < numDigits) : (source += 1) {
@@ -1861,7 +2003,10 @@ pub export fn nimBufferToDisplayBuffer(buffer_in: [*c]const u8, displayBuffer_in
         }
 
         displayBuffer[@intCast(dest)] = 0;
-    } else if (nimNumberPart == NP_INT_BASE) {
+        if (option_unit_algebra and nimNumberPart == NP_REAL_FLOAT_UNIT) {
+            _ = strcpy(displayBuffer + @as(usize, @intCast(dest)), buffer + @as(usize, @intCast(numDigits)));
+        }
+    } else if (nimNumberPart == NP_INT_BASE or (option_unit_algebra and nimNumberPart == NP_INT_UNIT)) {
         _ = strcpy(displayBuffer + @as(usize, @intCast(dest)), buffer + @as(usize, @intCast(numDigits)));
     }
 }
@@ -1915,12 +2060,18 @@ pub export fn nimFractionToDisplayBuffer(buffer: [*c]const u8, displayBuffer: [*
 pub export fn nimRealToDisplayBuffer(buffer: [*c]const u8, exponentLocation: i16, displayBuffer: [*c]u8) callconv(.c) void {
     nimBufferToDisplayBuffer(buffer, displayBuffer);
 
-    if (nimNumberPart == NP_REAL_EXPONENT or nimNumberPart == NP_COMPLEX_EXPONENT) {
+    if (nimNumberPart == NP_REAL_EXPONENT or nimNumberPart == NP_REAL_EXPONENT_UNIT or nimNumberPart == NP_COMPLEX_EXPONENT) {
         frontier_display.exponentToDisplayString(stringToInt32(buffer + @as(usize, @intCast(exponentLocation))), displayBuffer + @as(usize, @intCast(stringByteLength(displayBuffer))), null, 1);
         if (buffer[@intCast(exponentLocation + 1)] == 0 and buffer[@intCast(exponentLocation)] == '-') {
             _ = strcat(displayBuffer, STD_SUP_MINUS);
         } else if (buffer[@intCast(exponentLocation + 1)] == '0' and buffer[@intCast(exponentLocation)] == '+') {
             _ = strcat(displayBuffer, STD_SUP_0);
+        }
+        if (option_unit_algebra) {
+            const underscoreLocation = posUnderscore(buffer);
+            if (underscoreLocation != 0) {
+                _ = strcat(displayBuffer, buffer + @as(usize, @intCast(underscoreLocation))); // append unit expression
+            }
         }
     }
 }
@@ -2409,6 +2560,8 @@ pub export fn closeNim() callconv(.c) void {
                             frontier_register_value_conversions.convertLongIntegerToLongIntegerRegister(&lgInt[0], REGISTER_X);
                             longIntegerFree(&lgInt);
                         }
+                    } else if (option_unit_algebra and (nimNumberPart == NP_INT_UNIT or nimNumberPart == NP_REAL_FLOAT_UNIT or nimNumberPart == NP_REAL_EXPONENT_UNIT)) { // 123_mV: an integer with a unit is a real
+                        nimUnitClose();
                     } else if (nimNumberPart == NP_INT_BASE) {
                         if (!nimShortInteger(aimBuffer, REGISTER_X)) {
                             break :closeNim_exit;
@@ -2770,7 +2923,7 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
         }
     }
 
-    if (item >= ITM_A and item <= ITM_F and lastIntegerBase == 0) {
+    if (item >= ITM_A and item <= ITM_F and lastIntegerBase == 0 and !inNimUnitPart()) {
         lastIntegerBase = 16;
     }
 
@@ -2918,6 +3071,9 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                             }
                         }
                     },
+                    NP_INT_UNIT, NP_REAL_FLOAT_UNIT, NP_REAL_EXPONENT_UNIT => if (option_unit_algebra) {
+                        nimUnitAppend(item);
+                    },
                     else => {
                         if (nimNumberPart == NP_EMPTY) {
                             nimNumberPart = NP_INT_10;
@@ -2937,11 +3093,18 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                     if (lastIntegerBase <= 10) {
                         lastIntegerBase = 16;
                     }
+                } else if (inNimUnitPart()) {
+                    done = true;
+                    nimUnitAppend(item);
                 }
             },
 
             ITM_PERIOD => {
                 done = true;
+                if (inNimUnitPart()) { // the radix mark of a half exponent, s^0.5: the i test below is the complex part's
+                    nimUnitAppend(nimUnitRadixItem());
+                    break :sw;
+                }
                 if (aimBuffer[strlen(aimBuffer) - 1] == 'i') {
                     _ = strcat(aimBuffer, "0");
                 }
@@ -3159,7 +3322,7 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
             },
 
             ITM_BACKSPACE => {
-                lastChar = @intCast(strlen(aimBuffer) - 1);
+                lastChar = frontier_char_string.stringLastGlyph(aimBuffer);
                 done = true;
                 switch (nimNumberPart) {
                     NP_INT_10 => {},
@@ -3178,6 +3341,18 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                             } else {
                                 nimNumberPart = NP_INT_10;
                             }
+                        }
+                    },
+                    NP_INT_UNIT, NP_REAL_FLOAT_UNIT, NP_REAL_EXPONENT_UNIT => if (option_unit_algebra) {
+                        lastErrorCode = ERROR_NONE; // editing the unit part takes its error off the screen
+                        if (aimBuffer[@intCast(lastChar)] == '_') { // the number is plain again
+                            nimNumberPart = switch (nimNumberPart) {
+                                NP_INT_UNIT => NP_INT_10,
+                                NP_REAL_FLOAT_UNIT => NP_REAL_FLOAT_PART,
+                                else => NP_REAL_EXPONENT,
+                            };
+                            nimUnitMenusPop();
+                            clearSystemFlag(FLAG_ALPHA);
                         }
                     },
                     NP_REAL_FLOAT_PART => {
@@ -3283,6 +3458,17 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
             },
 
             ITM_EXIT1 => {
+                if (option_unit_algebra and inNimUnitPart()) {
+                    // leaving a glyph menu is not closing the number: the expression is judged when EXIT closes the entry, as in PEM
+                    if (frontier_softmenus.isAlphaSubmenu(0) != 0) {
+                        done = true;
+                        frontier_softmenus.popSoftmenu();
+                        break :sw;
+                    }
+                    if (!nimUnitPartValid()) { // the entry stays open under the error
+                        return;
+                    }
+                }
                 done = true;
                 screenUpdatingMode &= ~@as(u8, SCRUPD_SKIP_STACK_ONE_TIME);
                 closeNim();
@@ -3518,6 +3704,28 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                 }
             },
 
+            ITM_SHOW => { // f . on a decimal number opens its unit part: 123_ with the prefix menu, alpha keys typing the unit
+                if (!option_unit_algebra) {
+                    keyActionProcessed = 0;
+                } else if (lastIntegerBase == 0 and (nimNumberPart == NP_INT_10 or nimNumberPart == NP_REAL_FLOAT_PART or nimNumberPart == NP_REAL_EXPONENT)) {
+                    done = true; // complex, fraction and based numbers take no unit: there SHOW closes the number and shows it
+                    _ = strcat(aimBuffer, "_");
+                    nimNumberPart = switch (nimNumberPart) {
+                        NP_INT_10 => NP_INT_UNIT,
+                        NP_REAL_FLOAT_PART => NP_REAL_FLOAT_UNIT,
+                        else => NP_REAL_EXPONENT_UNIT,
+                    };
+                    alphaCase = AC_UPPER;
+                    nextChar = NC_NORMAL;
+                    clearSystemFlag(FLAG_NUMLOCK);
+                    scrLock = NC_NORMAL;
+                    frontier_softmenus.showSoftmenu(-abi.units.MNU_NIM_UNITS);
+                    frontier_calc_mode.calcModeAimGui();
+                    setSystemFlag(FLAG_ALPHA);
+                    screenUpdatingMode &= ~@as(u8, SCRUPD_MANUAL_MENU);
+                }
+            },
+
             ITM_NOP => {
                 if (option_drg_cfg and calcMode == CM_PEM) { // the display follows a literal type DRG changed
                     done = true;
@@ -3525,6 +3733,21 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
             },
 
             else => {
+                if (inNimUnitPart() and nimUnitPartChar(item)) {
+                    // The glyphs a unit is spelled with go into the unit part, every other glyph
+                    // is dropped; a function is not a glyph: it closes the number with its unit
+                    // below, as it closes a plain number.
+                    done = true;
+                    if (nimUnitGlyph(item)) {
+                        nimUnitAppend(switch (item) {
+                            ITM_OBELUS => ITM_SLASH,
+                            ITM_CROSS, ITM_DOT => ITM_ASTERISK,
+                            ITM_COMMA => nimUnitRadixItem(),
+                            else => item,
+                        });
+                        break :sw;
+                    }
+                }
                 keyActionProcessed = 0;
             },
         }
@@ -3534,13 +3757,13 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
             _ = strcpy(nimBufferDisplay, STD_SPACE_HAIR);
 
             switch (nimNumberPart) {
-                NP_INT_10, NP_INT_16, NP_INT_BASE => {
+                NP_INT_10, NP_INT_16, NP_INT_BASE, NP_INT_UNIT => { // +12345, +123AB, +123AB#16, +12345_m/s
                     nimBufferToDisplayBuffer(aimBuffer, nimBufferDisplay + 2);
                 },
-                NP_REAL_FLOAT_PART => {
+                NP_REAL_FLOAT_PART, NP_REAL_FLOAT_UNIT => { // +12345.6789, +12345.6789_m/s
                     nimBufferToDisplayBuffer(aimBuffer, nimBufferDisplay + 2);
                 },
-                NP_REAL_EXPONENT => {
+                NP_REAL_EXPONENT, NP_REAL_EXPONENT_UNIT => { // +12345.678e+3, +12345.678e+3_m/s
                     nimRealToDisplayBuffer(aimBuffer, exponentSignLocation, nimBufferDisplay + 2);
                 },
                 NP_HP32SII_DENOMINATOR, NP_FRACTION_DENOMINATOR => {
@@ -3634,6 +3857,9 @@ pub export fn addItemToNimBuffer(item: i16) callconv(.c) void {
                 switch (item) {
                     ITM_HASH_JM, ITM_toINT, -MNU_BASE, -MNU_INTS, -MNU_BITS => {},
                     else => {
+                        if (option_unit_algebra and inNimUnitPart() and !nimUnitPartValid()) { // the closing key is dropped, the entry stays open under the error
+                            return;
+                        }
                         screenUpdatingMode &= ~@as(u8, SCRUPD_SKIP_STACK_ONE_TIME);
                         closeNim();
                         if (calcMode == CM_NIM and item > 0) {

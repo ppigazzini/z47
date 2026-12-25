@@ -132,6 +132,10 @@ pub export fn btnPressed(data: [*c]const u8) callconv(.c) void {
 
     runtime.reDraw = false;
     runtime.nimWhenButtonPressed = (runtime.calcMode == runtime.CM_NIM);
+    runtime.nimUnitWhenButtonPressed = runtime.inNimUnitPart(); // read before the key closes the part
+    if (runtime.option_unit_algebra) {
+        runtime.nimUnitLengthWhenPressed = @intCast(runtime.strlen(runtime.aimBuffer));
+    }
     runtime.lastT_cursorPos = runtime.T_cursorPos;
 
     const keyCode: c_int = (@as(c_int, dat[0]) - '0') * 10 + @as(c_int, dat[1]) - '0';
@@ -223,6 +227,7 @@ fn softkeyUnderlineMask(key: i16) u16 {
 // btnFnPressed_StateMachine to pick up long/double-press conditions.
 pub export fn btnFnPressed(data: [*c]const u8) callconv(.c) void {
     const dat = data;
+    runtime.nimUnitWhenButtonPressed = runtime.inNimUnitPart();
     if (runtime.isShowMode() or runtime.currentMenu() == -runtime.MNU_SHOW) {
         runtime.closeShowMenu();
         runtime.releaseOverride = true; // the key that dismissed the screen is swallowed: neither press nor release acts
@@ -547,6 +552,8 @@ pub export fn btnReleased(data: [*c]const u8) callconv(.c) void {
                             runtime.moreInfoOnError("In function btnReleased:", runtime.errorMessage, null, null);
                         }
                     }
+                } else if (runtime.option_unit_algebra and item == abi.units.ITM_UNITOP and (runtime.getSystemFlag(runtime.FLAG_USER) or Norm_Key_00_released) and funcParam[0] != 0) {
+                    runtime.unitOpRunAssigned(funcParam);
                 } else {
                     if (item == runtime.ITM_SNAP) {
                         runtime.refreshScreen(137);
@@ -938,7 +945,14 @@ pub export fn refreshModeGui() callconv(.c) void {
                 if (comptime !is_dmcp_build) runtime.calcModeNormalGui();
             },
             runtime.CM_PEM => {
-                if (runtime.getSystemFlag(runtime.FLAG_ALPHA)) {
+                if (runtime.getSystemFlag(runtime.FLAG_ALPHA) or runtime.inNimUnitPart()) {
+                    if (comptime !is_dmcp_build) runtime.calcModeAimGui();
+                } else {
+                    if (comptime !is_dmcp_build) runtime.calcModeNormalGui();
+                }
+            },
+            runtime.CM_NIM => {
+                if (runtime.inNimUnitPart()) {
                     if (comptime !is_dmcp_build) runtime.calcModeAimGui();
                 } else {
                     if (comptime !is_dmcp_build) runtime.calcModeNormalGui();
@@ -1237,7 +1251,8 @@ pub export fn Check_MultiPresses(result: [*c]i16, key_no: i8) callconv(.c) void 
     var tmpg: i16 = 0;
     var tmpg_: i16 = if (usr) runtime.kbd_usr[ki].gShifted else runtime.kbdStdAt(ki).gShifted;
 
-    if ((runtime.calcMode == runtime.CM_NORMAL or runtime.calcMode == runtime.CM_NIM or (runtime.calcMode == runtime.CM_PEM and !runtime.getSystemFlag(runtime.FLAG_ALPHA))) and runtime.tam.mode == 0) {
+    const unitPart = runtime.inNimUnitPart();
+    if ((runtime.calcMode == runtime.CM_NORMAL or (runtime.calcMode == runtime.CM_NIM and !unitPart) or (runtime.calcMode == runtime.CM_PEM and !runtime.getSystemFlag(runtime.FLAG_ALPHA) and !unitPart)) and runtime.tam.mode == 0) {
         if (((key_no >= 0 and key_no < 15) and (runtime.LongPressM == runtime.RBX_M1234 or runtime.LongPressM == runtime.RBX_M124)) or ((tmpp_ == runtime.ITM_DRG and tmpf_ == runtime.ITM_USERMODE)) or (tmpp_ == runtime.ITM_XEQ and tmpf_ == runtime.ITM_AIM) or ((tmpp_ == runtime.ITM_ADD or tmpp_ == runtime.ITM_SUB or tmpp_ == runtime.ITM_MULT or tmpp_ == runtime.ITM_DIV) and (runtime.LongPressM == runtime.RBX_M1234 or runtime.LongPressM == runtime.RBX_M124))) {
             if (!runtime.shiftF and !runtime.shiftG and !(runtime.lastIntegerBase >= 2 and runtime.getSystemFlag(runtime.FLAG_TOPHEX) and key_no >= 0 and key_no <= 5)) {
                 lp1 = tmpf_;
@@ -1248,7 +1263,7 @@ pub export fn Check_MultiPresses(result: [*c]i16, key_no: i8) callconv(.c) void 
                 }
             }
         }
-    } else if ((runtime.calcMode == runtime.CM_AIM or runtime.calcMode == runtime.CM_EIM or (runtime.calcMode == runtime.CM_PEM and runtime.getSystemFlag(runtime.FLAG_ALPHA))) and runtime.tam.mode == 0) {
+    } else if ((runtime.calcMode == runtime.CM_AIM or runtime.calcMode == runtime.CM_EIM or unitPart or (runtime.calcMode == runtime.CM_PEM and runtime.getSystemFlag(runtime.FLAG_ALPHA))) and runtime.tam.mode == 0) { // the unit part of a number is alpha entry: a held key gives its g-row glyph
         tmpp_ = if (usr) runtime.kbd_usr[ki].primaryAim else runtime.kbdStdAt(ki).primaryAim;
         tmpg_ = if (usr) runtime.kbd_usr[ki].gShiftedAim else runtime.kbdStdAt(ki).gShiftedAim;
         if (runtime.calcMode != runtime.CM_EIM) { // the function words are for an equation only, so AIM and PEM alpha take the character instead
@@ -1456,7 +1471,7 @@ pub export fn Check_MultiPresses(result: [*c]i16, key_no: i8) callconv(.c) void 
 // keyboardTweak.c showAlphaModeonGui: refresh the alpha-mode indicator/keyboard.
 pub export fn showAlphaModeonGui() callconv(.c) void {
     // The PC_BUILD jm_show_comment trace is a no-op (PC_BUILD_VERBOSE2 only).
-    if (runtime.calcMode == runtime.CM_AIM or runtime.calcMode == runtime.CM_EIM or runtime.tam.mode != 0) {
+    if (runtime.calcMode == runtime.CM_AIM or runtime.calcMode == runtime.CM_EIM or runtime.tam.mode != 0 or runtime.inNimUnitPart()) {
         runtime.showHideAlphaMode();
         if (comptime !is_dmcp_build) runtime.calcModeAimGui();
     }
@@ -1467,6 +1482,10 @@ pub export fn showAlphaModeonGui() callconv(.c) void {
 // keyboardTweak.c fnCln: clear to a clean "+0" entry (clear-number).
 pub export fn fnCln(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
+    if (runtime.option_unit_algebra and runtime.inNimUnitPart()) {
+        runtime.nimUnitMenusPop();
+        runtime.nimNumberPart = runtime.NP_INT_10;
+    }
     _ = runtime.strcpy(runtime.aimBuffer, "+0");
     runtime.fnKeyBackspace(0);
     runtime.setSystemFlag(runtime.FLAG_ASLIFT);

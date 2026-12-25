@@ -555,3 +555,102 @@ Added QRNZ to NUM font
 
 2026-09-14
   Changed glyph U+2073      Outline E
+
+2026-12-20
+  Add to Std & Num & NumBold font, the same 75 code points in each font.
+
+   Moon phases and two astronomy symbols, on loan code points (these continue the loan series U+0450 to U+045A):
+     U+045B               Fully dark Moon
+     U+045C               Encrescent Moon
+     U+045D               Moon first week
+     U+045E               Waxing gibbous Moon
+     U+045F               Fully illuminated Moon
+     U+0460               Waning gibbous Moon
+     U+0461               Moon last week
+     U+0462               Decrescent Moon
+     U+0463               Occultation
+     U+0464               Planetary rings
+
+   Astronomy symbols, Moon, planets (Unicode name, C47 usage in brackets where it differs):
+     U+25A1   □           White square                        (Quadrature)
+     U+2604   ☄           Comet
+     U+2605   ★           Black star                          (Star)
+     U+2606   ☆           White star                          (Variable star)
+     U+260A   ☊           Ascending node
+     U+260B   ☋           Descending node
+     U+260C   ☌           Conjunction
+     U+260D   ☍           Opposition
+     U+263D   ☽           First quarter moon                  (Waxing Moon)
+     U+263E   ☾           Last quarter moon                   (Waning Moon)
+     U+263F   ☿           Mercury
+     U+2640   ♀           Female sign                         (Venus)
+     U+2641   ♁           Earth
+     U+2642   ♂           Male sign                           (Mars)
+     U+2643   ♃           Jupiter
+     U+2644   ♄           Saturn
+     U+2646   ♆           Neptune
+     U+2647   ♇           Pluto
+     U+26B3   ⚳           Ceres
+     U+26E2   ⛢           Astronomical symbol for Uranus      (Uranus)
+
+   Zodiac:
+     U+2648   ♈           Aries
+     U+2649   ♉           Taurus
+     U+264A   ♊           Gemini
+     U+264B   ♋           Cancer
+     U+264C   ♌           Leo
+     U+264D   ♍           Virgo
+     U+264E   ♎           Libra
+     U+264F   ♏           Scorpius                            (Scorpio)
+     U+2650   ♐           Sagittarius
+     U+2651   ♑           Capricorn
+     U+2652   ♒           Aquarius
+     U+2653   ♓           Pisces
+     U+26CE   ⛎           Ophiuchus
+
+   Chess pieces:
+     U+2654   ♔           White chess king
+     U+2655   ♕           White chess queen
+     U+2656   ♖           White chess rook
+     U+2657   ♗           White chess bishop
+     U+2658   ♘           White chess knight
+     U+2659   ♙           White chess pawn
+     U+265A   ♚           Black chess king
+     U+265B   ♛           Black chess queen
+     U+265C   ♜           Black chess rook
+     U+265D   ♝           Black chess bishop
+     U+265E   ♞           Black chess knight
+     U+265F   ♟           Black chess pawn
+
+   Card suits (Unicode names):
+     U+2660   ♠           Black spade suit
+     U+2661   ♡           White heart suit
+     U+2662   ♢           White diamond suit
+     U+2663   ♣           Black club suit
+     U+2664   ♤           White spade suit
+     U+2665   ♥           Black heart suit
+     U+2666   ♦           Black diamond suit
+     U+2667   ♧           White club suit
+
+   Dice, circles, draughts pieces:
+     U+2680   ⚀           Die face-1
+     U+2681   ⚁           Die face-2
+     U+2682   ⚂           Die face-3
+     U+2683   ⚃           Die face-4
+     U+2684   ⚄           Die face-5
+     U+2685   ⚅           Die face-6
+     U+26AA   ⚪           Medium white circle
+     U+26AB   ⚫           Medium black circle
+     U+26C0   ⛀           White draughts man
+     U+26C1   ⛁           White draughts king
+     U+26C2   ⛂           Black draughts man
+     U+26C3   ⛃           Black draughts king
+
+  The 75 new glyphs are at the end of the glyph table of each font, after U+2E34. They are not in Unicode sequence in the fonts.
+  Glyphs in file: Std 717 -> 792, Num 456 -> 531, NumBold 154 -> 229.
+  No existing glyph changed in any of the three fonts (outline, advance width, glyph name and code point compared with the previous files).
+  sortingOrder.xlsx: 75 rows added for the same code points, Rank 2 values 716 to 790.
+
+  Fixups outside the new glyphs (date, code point, name, fixed, issue):
+     2026-12-20   (none)   .notdef, Num & NumBold font              fixed   Left side bearing was 34 units, the outline starts at 32. Left side bearing set to 32. Outline points not changed.
+     2026-12-20   U+0299   Latin letter small capital B, Std font   fixed   Left side bearing was -1 unit, the outline starts at 0. Left side bearing set to 0. Outline points not changed.

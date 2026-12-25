@@ -15,6 +15,7 @@
 const std = @import("std");
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 const addition = @import("addition_cells.zig");
 
 const NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS = 10;
@@ -128,6 +129,7 @@ pub export fn fnSubtract(unused_but_mandatory_parameter: u16) callconv(.c) void 
         return;
     }
 
+    if (unit_hooks.dispatchDyadic(abi.units.UNIT_DYA_SUB, null)) return;
     subtraction[runtime.getRegisterDataType(runtime.REGISTER_X)][runtime.getRegisterDataType(runtime.REGISTER_Y)]();
 
     runtime.adjustResult(runtime.REGISTER_X, true, true, runtime.REGISTER_X, runtime.REGISTER_Y, -1);

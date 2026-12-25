@@ -307,6 +307,7 @@
 #define addStriRema oracle_addStriRema
 #define addStriCxma oracle_addStriCxma
 #define addStriShoI oracle_addStriShoI
+#define addStriUnit oracle_addStriUnit
 #define addStriReal oracle_addStriReal
 #define addStriCplx oracle_addStriCplx
 #define addRemaLonI oracle_addRemaLonI
@@ -625,6 +626,80 @@
 #define incDecTime oracle_incDecTime
 #define incDecShoI oracle_incDecShoI
 
+// --- the unit engine (48 functions of unitAlgebra.c, 13 functions and 9 tables of unitTable.c) ---
+// Every wrapper above asks the engine whether an operand has a unit, so c43's own
+// engine answers c43's wrappers, over c43's own unit table.
+#define fnToUnit oracle_fnToUnit
+#define fnUBase oracle_fnUBase
+#define fnUBaseFrom oracle_fnUBaseFrom
+#define fnUFact oracle_fnUFact
+#define fnUVal oracle_fnUVal
+#define fnUnitConvertYX oracle_fnUnitConvertYX
+#define fnUnitExpr oracle_fnUnitExpr
+#define fnUnitOp oracle_fnUnitOp
+#define fnUnitPfx oracle_fnUnitPfx
+#define unitAngleToTag oracle_unitAngleToTag
+#define unitAttachTyped oracle_unitAttachTyped
+#define unitBlobClear oracle_unitBlobClear
+#define unitBlobIsEmpty oracle_unitBlobIsEmpty
+#define unitBlobsEqual oracle_unitBlobsEqual
+#define unitCompareOrder oracle_unitCompareOrder
+#define unitCompareSI oracle_unitCompareSI
+#define unitDispatchDyadic oracle_unitDispatchDyadic
+#define unitDispatchPower oracle_unitDispatchPower
+#define unitDispatchSqrt oracle_unitDispatchSqrt
+#define unitDisplayMovePrefix oracle_unitDisplayMovePrefix
+#define unitDyadicCore oracle_unitDyadicCore
+#define unitDyadicCoreFor oracle_unitDyadicCoreFor
+#define unitEngStep oracle_unitEngStep
+#define unitMaterialize oracle_unitMaterialize
+#define unitMonadicPowerOp oracle_unitMonadicPowerOp
+#define unitOpAssignDecode oracle_unitOpAssignDecode
+#define unitOpAssignName oracle_unitOpAssignName
+#define unitOpRunAssigned oracle_unitOpRunAssigned
+#define unitParseAscii oracle_unitParseAscii
+#define unitParseTyped oracle_unitParseTyped
+#define unitPeelXthRoot oracle_unitPeelXthRoot
+#define unitPrefixLabelOfSlot oracle_unitPrefixLabelOfSlot
+#define unitPrefixMenuCount oracle_unitPrefixMenuCount
+#define unitPrefixSlotOfCell oracle_unitPrefixSlotOfCell
+#define unitRealToDisplayString oracle_unitRealToDisplayString
+#define unitRewrap oracle_unitRewrap
+#define unitRewrapPeeled oracle_unitRewrapPeeled
+#define unitRowIsAngle oracle_unitRowIsAngle
+#define unitStripToReal oracle_unitStripToReal
+#define unitToAsciiString oracle_unitToAsciiString
+#define unitToDisplayString oracle_unitToDisplayString
+#define unitToSIReal oracle_unitToSIReal
+#define unitTypeBlocksOp oracle_unitTypeBlocksOp
+#define unitTypedValid oracle_unitTypedValid
+#define unitValueAsAngle oracle_unitValueAsAngle
+#define unitValueAsRadians oracle_unitValueAsRadians
+#define unitValueToDisplayString oracle_unitValueToDisplayString
+#define unitValuesConform oracle_unitValuesConform
+#define masterUnits oracle_masterUnits  // table, not a function
+#define numMasterUnits oracle_numMasterUnits
+#define numUnitPrefixes oracle_numUnitPrefixes
+#define unitAffineOffsetOf oracle_unitAffineOffsetOf
+#define unitBaseOfDim oracle_unitBaseOfDim  // table, not a function
+#define unitCompoundOf oracle_unitCompoundOf
+#define unitCompoundRows oracle_unitCompoundRows  // table, not a function
+#define unitIsPrefixable oracle_unitIsPrefixable
+#define unitPowerRows oracle_unitPowerRows  // table, not a function
+#define unitPowerSplit oracle_unitPowerSplit
+#define unitPrefixApply oracle_unitPrefixApply
+#define unitPrefixCells oracle_unitPrefixCells  // table, not a function
+#define unitPrefixExpOf oracle_unitPrefixExpOf
+#define unitPrefixForbidden oracle_unitPrefixForbidden  // table, not a function
+#define unitPrefixForbids oracle_unitPrefixForbids
+#define unitPrefixRows oracle_unitPrefixRows  // table, not a function
+#define unitPrefixSplit oracle_unitPrefixSplit
+#define unitPrefixes oracle_unitPrefixes  // table, not a function
+#define unitRowOfAngleTag oracle_unitRowOfAngleTag
+#define unitRowTag oracle_unitRowTag
+#define unitsMenuOf oracle_unitsMenuOf
+#define unitsMenus oracle_unitsMenus  // table, not a function
+
 #include "../../../upstream/src/c47/mathematics/checkValue.c"
 #include "../../../upstream/src/c47/mathematics/compare.c"
 #include "../../../upstream/src/c47/mathematics/int.c"
@@ -706,6 +781,8 @@ void oracle_decompReal(void);
 #include "../../../upstream/src/c47/mathematics/dblMultiplication.c"
 #include "../../../upstream/src/c47/mathematics/dblDivision.c"
 #include "../../../upstream/src/c47/mathematics/incDec.c"
+#include "../../../upstream/src/c47/unitTable.c"
+#include "../../../upstream/src/c47/unitAlgebra.c"
 
 // The one function in this file that is not c43's own body. c43's fnToRect is
 // static, so the harness cannot call it across a translation unit; this hands it

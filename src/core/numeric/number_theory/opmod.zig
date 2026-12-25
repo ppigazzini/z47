@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const abi = @import("abi");
 const math_comparison_reals = @import("../compare/comparison_reals.zig");
@@ -766,12 +767,15 @@ pub export fn fnOpMod(mode: u16) linksection(runtime.code_section) callconv(.c) 
 
     switch (getRegisterDataType(REGISTER_Z)) {
         dtLongInteger => {
+            if (unit_hooks.blocksXY()) return;
             opModL[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)](mode);
         },
         dtShortInteger => {
+            if (unit_hooks.blocksXY()) return;
             opModS[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)](mode);
         },
         dtReal34 => {
+            if (unit_hooks.blocksXY()) return;
             opModR[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)](mode);
         },
         else => {

@@ -356,6 +356,16 @@ int convertRegisterToString(calcRegister_t regist, char *buffer, size_t bufferSi
         }
         break;
     }
+    #if defined(OPTION_UNIT_ALGEBRA)
+    case dtUnitReal34: {
+        real34ToString(REGISTER_REAL34_DATA(regist), buffer);
+        size_t len = strlen(buffer);
+        strncat(buffer, " U{", bufferSize - len - 1);
+        unitToAsciiString(REGISTER_UNIT_BLOB(regist), buffer + strlen(buffer));
+        strncat(buffer, "}", bufferSize - strlen(buffer) - 1);
+        break;
+    }
+    #endif // OPTION_UNIT_ALGEBRA
     case dtComplex34: {
         char realStr[512], imagStr[512];
         real34ToString(REGISTER_REAL34_DATA(regist), realStr);
@@ -884,7 +894,35 @@ static int parseTimeToTempRegister(Jim_Interp *interp, const char *valueArg) {
 }
 
 int parseValueToTempRegister(Jim_Interp *interp, const char *valueArg) {
-  // Try parsing in documented order: date, time, short int, long int, complex, real, string
+  // Try parsing in documented order: unit value, date, time, short int, long int, complex, real, string
+
+  #if defined(OPTION_UNIT_ALGEBRA)
+  // 0. Try a unit value: the display form "0.9144 U{m/s^2}", as convertRegisterToString prints it
+  {
+    const char *u = strstr(valueArg, " U{");
+    const char *closing = u ? strchr(u, '}') : NULL;
+    if(u != NULL && closing != NULL && closing[1] == 0) {
+      char numPart[128], expr[128];                                              // eight ascii terms with exponents outgrow 64
+      unitBlob_t blob;
+      size_t numLen = (size_t)(u - valueArg);
+      size_t exprLen = (size_t)(closing - u - 3);
+      if(numLen < sizeof(numPart) && exprLen < sizeof(expr)) {
+        memcpy(numPart, valueArg, numLen);
+        numPart[numLen] = 0;
+        memcpy(expr, u + 3, exprLen);
+        expr[exprLen] = 0;
+        if(unitParseAscii(expr, &blob)) {
+          reallocateRegister(TEMP_REGISTER_1, dtUnitReal34, 0, amNone);
+          stringToReal34(numPart, REGISTER_REAL34_DATA(TEMP_REGISTER_1));
+          *REGISTER_UNIT_BLOB(TEMP_REGISTER_1) = blob;
+          return JIM_OK;
+        }
+      }
+      Jim_SetResultFormatted(interp, "cannot parse unit value: '%s'", valueArg);
+      return JIM_ERR;
+    }
+  }
+  #endif // OPTION_UNIT_ALGEBRA
 
   // 1. Try date (YYYY-MM-DD format)
   if(isDateString(valueArg)) {

@@ -633,6 +633,9 @@ static int16_t _keyCodeFromGdkKey(uint32_t gdkKey);
     if((calcMode == CM_PEM) && !tam.mode && getSystemFlag(FLAG_ALPHA) && !catalog) {
       pemAlpha(sent);
     }
+    else if(calcMode == CM_PEM && inNimUnitPart()) {
+      addStepInProgram(sent);
+    }
     else {
         processAimInput(sent);
       }
@@ -804,6 +807,11 @@ Jacos Mac, Control works
               refreshStatusBar();
               showShiftState();
             }
+          } else {
+            // A previous key consumed the physical Shift modifier.
+            // Repaint the softmenu using the restored alphaCase.
+            doRefreshSoftMenu = true;
+            refreshScreen(117);
           }
           SHIFT_State = 0;
           break;
@@ -1001,7 +1009,7 @@ returnKeyReleasedFalse:
       goto continueWithOldDetections;
     }
 
-    if(!((calcMode == CM_AIM || calcMode == CM_EIM || tam.mode || (calcMode == CM_PEM && getSystemFlag(FLAG_ALPHA)) || tam.alpha))) {
+    if(!((calcMode == CM_AIM || calcMode == CM_EIM || tam.mode || (calcMode == CM_PEM && getSystemFlag(FLAG_ALPHA)) || tam.alpha || inNimUnitPart()))) {
       switch(event_key_strip_capslock) {
         case GDK_KEY_f: //f
                if(checkNormal( 0, ITM_SHIFTf)) pcKeyClicked(w, "00");
@@ -1075,7 +1083,7 @@ returnKeyReleasedFalse:
      && (    calcMode == CM_NIM
          ||  calcMode == CM_PEM
         )
-     && !getSystemFlag(FLAG_ALPHA) && calcMode == CM_NIM && lastIntegerBase > 0 && nimNumberPart != NP_INT_BASE
+     && !(getSystemFlag(FLAG_ALPHA) || inNimUnitPart()) && calcMode == CM_NIM && lastIntegerBase > 0 && nimNumberPart != NP_INT_BASE
   ) {
      if(event->keyval >= GDK_KEY_A && event->keyval <= GDK_KEY_F) {
        addItemToBuffer(ITM_A + event->keyval - GDK_KEY_A); screenUpdatingMode = SCRUPD_AUTO; refreshScreen(3); return false;
@@ -1096,7 +1104,7 @@ else if(     (CTRL_State != 65536 || allowAltGrKey)
          || (calcMode == CM_MIM && (event_key_strip_capslock == GDK_KEY_m || event_key_strip_capslock == GDK_KEY_r))//matrix editor: STO and RCL shortcuts allowed
          || (calcMode == CM_ASSIGN)
         )
-     && !getSystemFlag(FLAG_ALPHA)
+     && !(getSystemFlag(FLAG_ALPHA) || inNimUnitPart())
   ) {
   event_key_command = event_key_strip_capslock;   // remain in lower case, do not translate or use dead keys
   #if defined(VERBOSEKEYS)
@@ -1253,7 +1261,7 @@ else if(     (CTRL_State != 65536 || allowAltGrKey)
      && (    calcMode == CM_NORMAL
          ||  calcMode == CM_PEM
         )
-     && !getSystemFlag(FLAG_ALPHA)
+     && !(getSystemFlag(FLAG_ALPHA) || inNimUnitPart())
   ) {
 
     if(tam.mode == TM_STORCL) {
@@ -1383,6 +1391,7 @@ if(   (CTRL_State != 65536 || allowAltGrKey)
         ||(calcMode == CM_ASSIGN && getSystemFlag(FLAG_ALPHA))
         ||(calcMode == CM_NORMAL && (tam.mode == TM_REGISTER || tam.mode == TM_FLAGW || tam.mode == TM_FLAGR))
         ||(labelText )
+        ||(inNimUnitPart())
       )
   ) {
 
@@ -1543,7 +1552,7 @@ continueWithOldDetections:
 
 
     //JM ALPHA SECTION FOR ALPHAMODE - TAKE OVER ALPHA KEYBOARD
-    if(calcMode == CM_AIM || calcMode == CM_EIM || tam.mode || (calcMode == CM_PEM && getSystemFlag(FLAG_ALPHA)) || tam.alpha) {
+    if(calcMode == CM_AIM || calcMode == CM_EIM || tam.mode || (calcMode == CM_PEM && getSystemFlag(FLAG_ALPHA)) || tam.alpha || inNimUnitPart()) {
       printf(">>>>> ALPHA SECTION Keyboard Key Code = %d\n", event_keyval);fflush(stdout);
       switch(event_keyval) {
 

@@ -22,6 +22,7 @@ const Complex34 = types.Complex34;
 const MatrixHeader = types.MatrixHeader;
 const DtConfigDescriptor = types.DtConfigDescriptor;
 const StrLgIntHeader = types.StrLgIntHeader;
+const UnitBlob = @import("units.zig").UnitBlob;
 
 /// The C `void *getRegisterDataPointer(calcRegister_t)`, read as the pool bytes
 /// it points at.
@@ -95,6 +96,11 @@ pub fn registerImag34(reg: i16) *Real34 {
 }
 pub fn registerComplex34(reg: i16) *Complex34 {
     return blockValue(Complex34, reg, 0);
+}
+/// REGISTER_UNIT_BLOB: the unit expression after the real34 of a dtUnitReal34
+/// register.
+pub fn registerUnitBlob(reg: i16) *UnitBlob {
+    return blockValue(UnitBlob, reg, @sizeOf(Real34));
 }
 /// c43 reads this payload as `(uint64_t *)getRegisterDataPointer(a)`: a 64-bit
 /// value at a block address, which is 4-aligned and not necessarily 8-aligned.

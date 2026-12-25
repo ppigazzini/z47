@@ -1,7 +1,9 @@
 //! The Zig owner of upstream's src/t47/dsl.c: the T47 DSL's Tcl commands over the
 //! calculator, its script and command runners, and the registration of the
 //! function catalog as commands. 1:1 with the C, in its order. dsl.c is a
-//! PC_BUILD file, and so is this owner: it joins the simulators only.
+//! PC_BUILD file, and so is this owner: it joins the simulators only, together
+//! with t47_remote.zig, the link of --remote, and t47_hwtest.zig, the cases of
+//! --hwtest, which it imports.
 //!
 //! Output goes through C stdio, as the C's does, so that it interleaves with
 //! what the calculator prints in the order the C's would.
@@ -9,6 +11,12 @@ const std = @import("std");
 const builtin = @import("builtin");
 const abi = @import("abi");
 const jim = @import("jim");
+const remote = @import("t47_remote.zig");
+const hwtest = @import("t47_hwtest.zig");
+
+const remoteActive = remote.remoteActive;
+const REMOTE_ANSWER_MS = remote.REMOTE_ANSWER_MS;
+const REMOTE_PROGRAM_MS = remote.REMOTE_PROGRAM_MS;
 
 const Interp = jim.Jim_Interp;
 const Obj = jim.Jim_Obj;
@@ -26,7 +34,7 @@ const softmenu_t = abi.Softmenu;
 const DSL_NUM_LEN = 24;
 
 // items.h, defines.h, the calculator's headers.
-const LAST_ITEM: i16 = 3541;
+const LAST_ITEM: i16 = 3616;
 const ITM_NULL: i16 = 0;
 const ITM_XEQ: i16 = 3;
 const ITM_INPUT: i16 = 43;
@@ -38,9 +46,16 @@ const ITM_PERIOD: i16 = 820;
 const ITM_EXPONENT: i16 = 990;
 const ITM_DELITM: i16 = 1455;
 const ITM_EXPORTP: i16 = 1576;
+const ITM_INTEGRAL_YX: i16 = 1690;
+const ITM_INTEGRAL: i16 = 1700;
 const ITM_SHIFTf: i16 = 1731;
 const ITM_SHIFTg: i16 = 1732;
 const KEY_fg: i16 = 1893;
+const ITM_SAVEST: i16 = 2387;
+const ITM_LOADST: i16 = 2388;
+const ITM_EXPNREG: i16 = 2760;
+const ITM_EXPX: i16 = 2761;
+const ITM_IMPREGS: i16 = 2762;
 const MNU_DYNAMIC: i16 = 3052;
 const MNU_GRAPHS: i16 = 3068;
 const MNU_HOME: i16 = 3070;
@@ -48,6 +63,7 @@ const MNU_MyAlpha: i16 = 3089;
 const MNU_MyMenu: i16 = 3090;
 const MNU_PFN: i16 = 3095;
 const TM_VALUE: u16 = 10001;
+const TM_SOLVE: u16 = 10010;
 const TM_CMP: u16 = 10022;
 const CAT_STATUS: u16 = 0x00f0;
 const CAT_FNCT: u16 = 1 << 4;
@@ -69,15 +85,19 @@ const CMP_NAME: i32 = 3;
 const CMP_COMMAND: i32 = 4;
 const ASSIGN_CLEAR: i16 = -32768;
 const REGISTER_X: calcRegister_t = 100;
+const REGISTER_T: calcRegister_t = 103;
+const REGISTER_D: calcRegister_t = 107;
 const LAST_SPARE_REGISTER: calcRegister_t = 125;
 const INVALID_VARIABLE: calcRegister_t = 2199;
 const GLOBAL_LABELS: u8 = 253;
 const STRING_LABEL_VARIABLE: u8 = 253;
 const FLAG_USER: u32 = 0x8014;
+const FLAG_SSIZE8: u32 = 0x8018;
 const FLAG_PRTACT: u32 = 0xc020;
 const TI_NO_INFO: u8 = 0;
 const TI_PROGRAM_LOADED: u8 = 86;
 const ERROR_NONE: u8 = 0;
+const NUMBER_OF_ERROR_CODES: u32 = 129;
 const CM_NORMAL: u8 = 0;
 const CM_PLOT_STAT: u8 = 8;
 const CM_GRAPH: u8 = 15;
@@ -89,6 +109,11 @@ const SCRUPD_SKIP_STATUSBAR_ONE_TIME: u8 = 0x10;
 const SCRUPD_ONE_TIME_FLAGS: u8 = 0xf0;
 const STAT_PGM_END: u32 = 0x00000200;
 const MAX_LONG_INTEGER_DIGITS: i64 = 1001;
+const MAX_LONG_INTEGER_SIZE_IN_BITS = 3328;
+const SOFTMENU_STACK_SIZE = 8;
+const SCREEN_WIDTH = 400;
+const SCREEN_HEIGHT = 240;
+const DISPLAY_VALUE_LEN = 80;
 const AIM_BUFFER_LENGTH = 1024;
 const UTF8_STRING_LENGTH = 1020 * 3 / 2 + 1;
 const C47_PATH_MAX = abi.C47_PATH_MAX;
@@ -99,6 +124,13 @@ const LM_STATE_LOAD: u16 = 7;
 const SM_STATE_SAVE: u16 = 1;
 const NOPARAM: u16 = 9876;
 const dtReal34: u32 = 1;
+const dtReal34Matrix: u32 = 6;
+const dtComplex34Matrix: u32 = 7;
+const amNone: u32 = 5;
+const SERCON_JOIN_MAX = 1600;
+const SERCON_JOIN_PART_BYTES = 230; // at most this many bytes of a long value line a part
+const SERCON_LINE_BYTES = 126;
+const T47_FILE_NAME_BYTES = 48; // the longest file name the request I takes
 const USER_V47: u8 = 40;
 const USER_E47: u8 = 43;
 const USER_DM42: u8 = 45;
@@ -126,12 +158,12 @@ const GDK_KEY_Return: u32 = 0xff0d;
 const GDK_KEY_backslash: u32 = 0x05c;
 
 // The C stdio streams. Each C library spells them its own way.
-const c_stdio = switch (builtin.target.os.tag) {
+pub const c_stdio = switch (builtin.target.os.tag) {
     .windows => struct {
         // mingw-w64 resolves stdout/stderr through __acrt_iob_func(n).
         extern fn __acrt_iob_func(index: c_uint) ?*anyopaque;
         const IONBF: c_int = 0x0004;
-        fn out() ?*anyopaque {
+        pub fn out() ?*anyopaque {
             return __acrt_iob_func(1);
         }
         fn err() ?*anyopaque {
@@ -142,7 +174,7 @@ const c_stdio = switch (builtin.target.os.tag) {
         extern var __stdoutp: ?*anyopaque;
         extern var __stderrp: ?*anyopaque;
         const IONBF: c_int = 2;
-        fn out() ?*anyopaque {
+        pub fn out() ?*anyopaque {
             return __stdoutp;
         }
         fn err() ?*anyopaque {
@@ -153,7 +185,7 @@ const c_stdio = switch (builtin.target.os.tag) {
         extern var stdout: ?*anyopaque;
         extern var stderr: ?*anyopaque;
         const IONBF: c_int = 2;
-        fn out() ?*anyopaque {
+        pub fn out() ?*anyopaque {
             return stdout;
         }
         fn err() ?*anyopaque {
@@ -163,7 +195,7 @@ const c_stdio = switch (builtin.target.os.tag) {
 };
 
 extern fn printf(format: [*:0]const u8, ...) c_int;
-extern fn fputs(s: [*:0]const u8, stream: ?*anyopaque) c_int;
+pub extern fn fputs(s: [*:0]const u8, stream: ?*anyopaque) c_int;
 extern fn fflush(stream: ?*anyopaque) c_int;
 extern fn fopen(path: [*:0]const u8, mode: [*:0]const u8) ?*anyopaque;
 extern fn fclose(stream: ?*anyopaque) c_int;
@@ -179,6 +211,8 @@ extern fn g_date_time_new_now_local() ?*anyopaque;
 extern fn g_date_time_format(datetime: ?*anyopaque, format: [*:0]const u8) ?[*:0]u8;
 extern fn g_date_time_unref(datetime: ?*anyopaque) void;
 extern fn g_free(mem: ?*anyopaque) void;
+extern fn g_get_monotonic_time() i64;
+extern fn g_file_get_contents(filename: [*:0]const u8, contents: *?[*]u8, length: *usize, err: ?*?*anyopaque) c_int;
 const G_FILE_TEST_EXISTS: c_int = 1 << 4;
 
 // The calculator.
@@ -186,6 +220,10 @@ extern const indexOfItems: [@as(usize, LAST_ITEM) + 1]item_t;
 const softmenu = @extern([*c]const softmenu_t, .{ .name = "softmenu" });
 extern var calc_state: u32;
 extern var backToDMCP: bool_t;
+extern var softmenuStack: [SOFTMENU_STACK_SIZE]abi.SoftmenuStack;
+extern var pemCursorIsZerothStep: bool_t;
+extern var currentLocalStepNumber: u16;
+extern var snapSkipRefresh: bool;
 extern var calcMode: u8;
 extern var calcModel: u8;
 extern var previousCalcMode: u8;
@@ -198,7 +236,7 @@ extern var lastErrorCode: u8;
 extern var itemToBeAssigned: i16;
 extern var aimBuffer: [*c]u8;
 extern var dynamicMenuItem: i16;
-extern var displayValueX: [80]u8;
+extern var displayValueX: [DISPLAY_VALUE_LEN]u8;
 extern var updateDisplayValueX: bool_t;
 extern var filename_csv: [FILENAMELEN]u8;
 extern var cancelFilename: bool_t;
@@ -216,6 +254,17 @@ extern const kbd_std_V47: [37]calcKey_t;
 extern const kbd_std_N47: [37]calcKey_t;
 
 extern fn saveCalc() void;
+extern fn lcd_line_addr(row: c_int) [*c]u8;
+extern fn reallocateRegister(reg: calcRegister_t, dataType: u32, dataSizeWithoutDataLenBlocks: u16, tag: u32) bool;
+extern fn isFunctionAllowingNewVariable(op: u16) bool;
+extern fn registerToTypedLine(regist: calcRegister_t, value: *[*c]const u8) [*c]const u8;
+extern fn matrixElementToTypedLine(regist: calcRegister_t, element: u32, line: [*c]u8) void;
+extern fn typedLineToRegister(regist: calcRegister_t, line: [*c]u8, elements: *u32) bool;
+extern fn typedLineToMatrixElement(regist: calcRegister_t, element: u32, line: [*c]u8) void;
+extern fn btnFnClicked(unused: ?*anyopaque, data: [*c]const u8) void;
+extern fn freezeTestClock(year: u32, month: u32, day: u32) void;
+extern fn usbconPoll() void;
+extern fn serialConsoleRequestPoll() void;
 extern fn lcd_refresh() void;
 extern fn refreshScreen(source: u16) void;
 extern fn refreshLcd() void;
@@ -274,6 +323,7 @@ extern var _ioFileNameOverride: [C47_PATH_MAX]u8;
 extern var scriptingActive: bool;
 extern var headlessMode: bool_t;
 extern var dumpDslCmds: bool;
+extern var factoryReset: bool;
 extern fn keyPushKey(data: [*c]const u8, press: bool, button: u8) void;
 extern fn keyDispatchNow() void;
 extern fn scriptInjectKeyHeadless(keyval: u32) c_int;
@@ -316,7 +366,7 @@ fn graphMode() bool {
 }
 
 /// The arguments Jim hands a command, without the C's out-of-bounds reach.
-fn argString(argv: [*c]const [*c]Obj, i: usize) [*:0]const u8 {
+pub fn argString(argv: [*c]const [*c]Obj, i: usize) [*:0]const u8 {
     return std.mem.span(jim.Jim_String(argv[i])).ptr;
 }
 
@@ -329,7 +379,7 @@ fn copyTruncated(dest: []u8, source: [*:0]const u8) void {
 }
 
 /// snprintf: the prefix that fits, always terminated, returned as the text.
-fn printTruncated(dest: []u8, comptime format: []const u8, args: anytype) [:0]u8 {
+pub fn printTruncated(dest: []u8, comptime format: []const u8, args: anytype) [:0]u8 {
     var writer = std.Io.Writer.fixed(dest[0 .. dest.len - 1]);
     writer.print(format, args) catch {};
     dest[writer.end] = 0;
@@ -341,8 +391,8 @@ pub export var dslOpsFileName: [*:0]const u8 = "t47-op-commands.txt";
 
 var dslDumpFile: ?*anyopaque = null;
 
-// Jim interpreter instance
-var g_dsl_interpreter: ?*Interp = null;
+// Jim interpreter instance. Public: t47_hwtest.zig's executeHwtest drives it.
+pub var g_dsl_interpreter: ?*Interp = null;
 
 // True after asn resolve (itemToBeAssigned may still be ITM_NULL == 0).
 var dslAsnHaveItem: bool_t = false;
@@ -360,6 +410,359 @@ var catalogSlots: [@intCast(LAST_ITEM)]u8 = @splat(0);
 fn catalogSlotIndex(private: ?*anyopaque) c_int {
     const address = if (private) |p| @intFromPtr(p) else return 0;
     return @intCast(address - @intFromPtr(&catalogSlots));
+}
+
+// =====================================================================
+// t47 --remote: the commands that run on the calculator or the simulator at the other end of the port
+// =====================================================================
+
+/// sscanf's %u: the digits a text begins with, after any space, or null.
+pub fn leadingNumber(text: []const u8) ?u32 {
+    const digits = std.mem.trimStart(u8, text, " \t");
+    const end = for (digits, 0..) |c, i| {
+        if (!std.ascii.isDigit(c)) break i;
+    } else digits.len;
+    return std.fmt.parseUnsigned(u32, digits[0..end], 10) catch null;
+}
+
+/// sscanf(answer, "OK %u %u ..."): the numbers after OK, and how many came.
+fn answerNumbers(answer: []const u8, numbers: []u32) usize {
+    const rest = std.mem.cutPrefix(u8, answer, "OK") orelse return 0;
+    var words = std.mem.tokenizeScalar(u8, rest, ' ');
+    for (numbers, 0..) |*number, i| {
+        const word = words.next() orelse return i;
+        number.* = leadingNumber(word) orelse return i;
+    }
+    return numbers.len;
+}
+
+/// Prints the error a remote request left, from its answer "OK <lastErrorCode>",
+/// as the calculator shows it.
+fn remoteReportError(answer: []const u8) void {
+    var code = [1]u32{0};
+    if (answerNumbers(answer, &code) == 1 and code[0] != ERROR_NONE and code[0] < NUMBER_OF_ERROR_CODES) {
+        _ = printf("Remote error %u: %s\n", @as(c_uint, code[0]), errorMessageOf(@intCast(code[0])));
+    }
+}
+
+var remoteShownName: ?[*:0]const u8 = null; // The register, variable or label as the script wrote it, for the errors below
+
+/// Sends a request and returns its answer. A missing answer or an ERR answer is a
+/// Jim error, and null.
+fn remoteCall(interp: *Interp, cmdName: [*:0]const u8, request: []const u8, buffer: []u8, timeoutMs: u32) ?[:0]u8 {
+    const answer = remote.remoteRequest(request, buffer, timeoutMs) orelse {
+        jim.Jim_SetResultFormatted(interp, "%s: no answer from the remote calculator", cmdName);
+        return null;
+    };
+    if (remoteShownName) |shownName| { // As the name lookup of this side words them
+        if (std.mem.eql(u8, answer, "ERR undefined variable")) {
+            jim.Jim_SetResultFormatted(interp, "undefined variable: '%s'", shownName);
+            return null;
+        }
+        if (std.mem.eql(u8, answer, "ERR label not found")) {
+            jim.Jim_SetResultFormatted(interp, "label not found: '%s'", shownName);
+            return null;
+        }
+    }
+    if (std.mem.startsWith(u8, answer, "ERR")) {
+        jim.Jim_SetResultFormatted(interp, "%s: the remote calculator answers %s", cmdName, answer.ptr);
+        return null;
+    }
+    return answer;
+}
+
+/// The commands that have no meaning on the remote calculator stop with this
+/// error and the reason.
+fn remoteRefused(interp: *Interp, cmdName: [*:0]const u8, reason: [*:0]const u8) c_int {
+    jim.Jim_SetResultFormatted(interp, "%s: not available with --remote: %s", cmdName, reason);
+    return JIM_ERR;
+}
+
+/// Runs a catalog item on the remote calculator, by its catalog name and its
+/// occurrence among the items of that name.
+fn remoteRunItem(interp: *Interp, index: i16, param: []const u8, cmdName: [*:0]const u8) c_int {
+    var request: [300]u8 = undefined;
+    var buffer: [300]u8 = undefined;
+    const name = std.mem.sliceTo(&indexOfItems[@intCast(index)].itemCatalogName, 0);
+    var ordinal: u32 = 0;
+
+    for (indexOfItems[1 .. @as(usize, @intCast(index)) + 1]) |*item| {
+        if (std.mem.eql(u8, std.mem.sliceTo(&item.itemCatalogName, 0), name)) {
+            ordinal += 1;
+        }
+    }
+    const answer = remoteCall(interp, cmdName, printTruncated(&request, "X {x} {d} {s}", .{ name, ordinal, param }), &buffer, REMOTE_PROGRAM_MS) orelse return JIM_ERR;
+    remoteReportError(answer);
+    return JIM_OK;
+}
+
+/// Leaves a plain real in TEMP_REGISTER_1, which frees what a value took.
+fn releaseTempRegister() void {
+    _ = reallocateRegister(TEMP_REGISTER_1, dtReal34, 0, amNone);
+}
+
+/// Takes the count lines of a value of the remote calculator into
+/// TEMP_REGISTER_1: the type and value line, then the elements of a matrix.
+fn remoteReadValue(interp: *Interp, count: u32, cmdName: [*:0]const u8) c_int {
+    var buffer: [remote.REMOTE_LINE_MAX]u8 = undefined;
+    var elements: u32 = 0;
+
+    const first: ?[:0]u8 = if (count == 0) null else remote.remoteTypedLine(&buffer, REMOTE_ANSWER_MS);
+    if (first == null or !typedLineToRegister(TEMP_REGISTER_1, first.?.ptr, &elements) or elements + 1 != count) {
+        releaseTempRegister();
+        jim.Jim_SetResultFormatted(interp, "%s: the remote value did not come whole", cmdName);
+        return JIM_ERR;
+    }
+    for (0..elements) |i| {
+        const line = remote.remoteTypedLine(&buffer, REMOTE_ANSWER_MS) orelse {
+            releaseTempRegister();
+            jim.Jim_SetResultFormatted(interp, "%s: a remote matrix element did not come", cmdName);
+            return JIM_ERR;
+        };
+        typedLineToMatrixElement(TEMP_REGISTER_1, @intCast(i), line.ptr);
+    }
+    return JIM_OK;
+}
+
+/// Recalls a register of the remote calculator into TEMP_REGISTER_1: the request
+/// R answers with the count of lines of the value. shownName is the register as
+/// the script wrote it, for the error of an undefined variable.
+fn remoteRecall(interp: *Interp, regist: []const u8, shownName: [*:0]const u8, cmdName: [*:0]const u8) c_int {
+    var request: [160]u8 = undefined;
+    var buffer: [64]u8 = undefined;
+    var count = [1]u32{0};
+
+    remoteShownName = shownName;
+    const called = remoteCall(interp, cmdName, printTruncated(&request, "R {s}", .{regist}), &buffer, REMOTE_ANSWER_MS);
+    remoteShownName = null;
+    const answer = called orelse return JIM_ERR;
+    if (answerNumbers(answer, &count) != 1) {
+        jim.Jim_SetResultFormatted(interp, "%s: the remote calculator answers %s", cmdName, answer.ptr);
+        return JIM_ERR;
+    }
+    return remoteReadValue(interp, count[0], cmdName);
+}
+
+/// True when the remote calculator answers the line before with OK, and so waits
+/// for the next one.
+fn remoteTookLine() bool {
+    var buffer: [16]u8 = undefined;
+    const line = remote.remoteTypedLine(&buffer, REMOTE_ANSWER_MS) orelse return false;
+    return std.mem.eql(u8, line, "OK");
+}
+
+/// Stores TEMP_REGISTER_1 in a register of the remote calculator: the value line
+/// in the request, each matrix element line after the OK of the one before.
+fn remoteStore(interp: *Interp, regist: []const u8, shownName: [*:0]const u8, cmdName: [*:0]const u8) c_int {
+    var request: [1100]u8 = undefined;
+    var buffer: [300]u8 = undefined;
+    var valuePointer: [*c]const u8 = null;
+    const typeTag = std.mem.span(registerToTypedLine(TEMP_REGISTER_1, &valuePointer));
+    const value = std.mem.span(valuePointer);
+    const dataType = getRegisterDataType(TEMP_REGISTER_1);
+    const elements: u32 = if (dataType == dtReal34Matrix or dataType == dtComplex34Matrix) blk: {
+        const header = abi.registerMatrixHeader(TEMP_REGISTER_1);
+        break :blk @as(u32, header.matrixRows) * header.matrixColumns;
+    } else 0;
+    var number: i32 = undefined;
+
+    if ("S   ".len + regist.len + typeTag.len + value.len > 240) {
+        // The value is longer than one request line takes, so it follows the request as the parts of a long line after an #L header.
+        var lineBuffer: [SERCON_JOIN_MAX + 32]u8 = undefined;
+        if (typeTag.len + 1 + value.len > SERCON_JOIN_MAX) {
+            jim.Jim_SetResultFormatted(interp, "%s: the value is too long for the serial console", cmdName);
+            return JIM_ERR;
+        }
+        const valueLine = printTruncated(&lineBuffer, "{s} {s}", .{ typeTag, value });
+        // SERCON_JOIN_MAX bytes make 7 parts, under the 16 a long line may have; a header announces at least 2.
+        const parts = @max(2, std.math.divCeil(usize, valueLine.len, SERCON_JOIN_PART_BYTES) catch unreachable);
+        number = remote.remoteSendRequest(printTruncated(&request, "S {s} #L {d}", .{ regist, parts }));
+        for (0..parts) |part| {
+            if (!remoteTookLine()) { // The OK of the header, then of each part but the last
+                jim.Jim_SetResultFormatted(interp, "%s: the remote calculator took no part of the value", cmdName);
+                return JIM_ERR;
+            }
+            const from = @min(part * SERCON_JOIN_PART_BYTES, valueLine.len);
+            remote.remoteSendTypedLine(valueLine[from..@min(from + SERCON_JOIN_PART_BYTES, valueLine.len)]);
+        }
+    } else {
+        number = remote.remoteSendRequest(printTruncated(&request, "S {s} {s} {s}", .{ regist, typeTag, value }));
+        for (0..elements) |i| {
+            var element: [100]u8 = undefined;
+            if (!remoteTookLine()) {
+                jim.Jim_SetResultFormatted(interp, "%s: the remote calculator took no matrix element", cmdName);
+                return JIM_ERR;
+            }
+            matrixElementToTypedLine(TEMP_REGISTER_1, @intCast(i), &element);
+            remote.remoteSendTypedLine(std.mem.sliceTo(&element, 0));
+        }
+    }
+    const answer = remote.remoteAnswer(number, &buffer, REMOTE_ANSWER_MS) orelse {
+        jim.Jim_SetResultFormatted(interp, "%s: no answer from the remote calculator", cmdName);
+        return JIM_ERR;
+    };
+    if (std.mem.eql(u8, answer, "ERR undefined variable")) { // As the name lookup of this side words it
+        jim.Jim_SetResultFormatted(interp, "undefined variable: '%s'", shownName);
+        return JIM_ERR;
+    }
+    if (std.mem.startsWith(u8, answer, "ERR")) {
+        jim.Jim_SetResultFormatted(interp, "%s: the remote calculator answers %s", cmdName, answer.ptr);
+        return JIM_ERR;
+    }
+    return JIM_OK;
+}
+
+/// A register or a parameter as a request takes it.
+const RequestWord = [140]u8;
+
+/// Internal names a request carries: the script's name is under half this long,
+/// since a UTF-8 text can double in the internal encoding.
+const REQUEST_NAME_LEN = 64;
+
+/// The register of a request to the remote calculator, from a register argument
+/// as reg and the catalog functions take it: the number of a numbered or lettered
+/// register, as both sides number them alike, or '@' and the name of a named
+/// variable in hexadecimal digits, '&' when op creates the variable that is not
+/// there. The remote calculator searches its list of variables for the name.
+fn remoteRegisterWord(interp: *Interp, op: i16, argPointer: [*:0]const u8, word: *RequestWord) ?[:0]u8 {
+    const arg = std.mem.span(argPointer);
+    const solverVariableOperand = op >= 0 and op < LAST_ITEM and
+        (indexOfItems[@intCast(op)].param == TM_SOLVE or op == ITM_INTEGRAL or op == ITM_INTEGRAL_YX);
+
+    if (isDigitsOnly(arg) or (!solverVariableOperand and arg.len == 1 and std.ascii.isAlphabetic(arg[0]))) {
+        var param: u16 = 0;
+        if (dslParseRegisterArg(interp, op, argPointer, &param) != JIM_OK) {
+            return null;
+        }
+        return printTruncated(word, "{d}", .{param});
+    }
+    if (arg.len == 0 or arg.len >= REQUEST_NAME_LEN / 2) {
+        jim.Jim_SetResultFormatted(interp, "invalid variable name: '%s'", argPointer);
+        return null;
+    }
+    var internalName: [REQUEST_NAME_LEN]u8 = undefined;
+    utf8ToString(argPointer, &internalName);
+    return printTruncated(word, "{c}{x}", .{
+        @as(u8, if (isFunctionAllowingNewVariable(@bitCast(op))) '&' else '@'),
+        std.mem.sliceTo(&internalName, 0),
+    });
+}
+
+/// The parameter of a catalog function for the request X: a register as
+/// remoteRegisterWord() gives it, '#' and a label name, =0 or =1 for the constant
+/// of a comparison, or the number of the other parameters, which mean the same on
+/// both sides.
+fn remoteParamWord(interp: *Interp, index: i16, argPointer: [*:0]const u8, word: *RequestWord) ?[:0]u8 {
+    const arg = std.mem.span(argPointer);
+
+    switch (indexOfItems[@intCast(index)].status & PTP_STATUS) {
+        PTP_COMPARE => {
+            if (std.mem.eql(u8, arg, "0") or std.mem.eql(u8, arg, "1")) {
+                return printTruncated(word, "={s}", .{arg});
+            }
+            return remoteRegisterWord(interp, index, argPointer, word);
+        },
+        PTP_REGISTER => return remoteRegisterWord(interp, index, argPointer, word),
+        PTP_LABEL, PTP_DECLARE_LABEL => if (!isDigitsOnly(arg)) { // A numbered label: the number is the parameter on both sides
+            if (arg.len >= REQUEST_NAME_LEN / 2) {
+                jim.Jim_SetResultFormatted(interp, "label name too long: '%s'", argPointer);
+                return null;
+            }
+            var internalName: [REQUEST_NAME_LEN]u8 = undefined;
+            utf8ToString(argPointer, &internalName);
+            return printTruncated(word, "#{x}", .{std.mem.sliceTo(&internalName, 0)});
+        },
+        else => {},
+    }
+    var param: u16 = 0;
+    if (dslParseParam(interp, index, argPointer, &param) != JIM_OK) {
+        return null;
+    }
+    return printTruncated(word, "{d}", .{param});
+}
+
+/// The file commands with --remote: the file name, when there is one, goes to the
+/// remote calculator with the request I, and the item then runs there, so the file
+/// is read or written on the flash disk of the calculator, in the folder its file
+/// chooser would show. No item runs nothing: iofile leaves the name for the next
+/// file function.
+fn remoteFileItem(interp: *Interp, cmdName: [*:0]const u8, fileName: ?[*:0]const u8, item: ?i16, param: []const u8) c_int {
+    if (fileName) |name| {
+        var internalName: [REQUEST_NAME_LEN]u8 = undefined;
+        var request: [2 * REQUEST_NAME_LEN + 4]u8 = undefined;
+        var buffer: [64]u8 = undefined;
+        const fits = std.mem.len(name) < internalName.len;
+        if (fits) {
+            utf8ToString(name, &internalName);
+        }
+        if (!fits or std.mem.sliceTo(&internalName, 0).len > T47_FILE_NAME_BYTES) {
+            jim.Jim_SetResultFormatted(interp, "%s: the file name '%s' is longer than the 48 bytes the remote calculator takes", cmdName, name);
+            return JIM_ERR;
+        }
+        _ = remoteCall(interp, cmdName, printTruncated(&request, "I {x}", .{std.mem.sliceTo(&internalName, 0)}), &buffer, REMOTE_ANSWER_MS) orelse return JIM_ERR;
+    }
+    return remoteRunItem(interp, item orelse return JIM_OK, param, cmdName);
+}
+
+/// The file name a file command may have as its argument.
+fn optionalArg(argc: c_int, argv: [*c]const [*c]Obj, i: usize) ?[*:0]const u8 {
+    return if (argc > i) argString(argv, i) else null;
+}
+
+/// Takes the 240 screen rows the remote calculator sends after the answer of D or
+/// H, and puts them in the screen of this side, row for row as lcd_line_addr()
+/// gives them on both sides, so snap writes the screen of the calculator.
+fn remoteScreenRows(interp: *Interp, cmdName: [*:0]const u8) c_int {
+    var buffer: [256]u8 = undefined;
+
+    for (0..SCREEN_HEIGHT) |row| {
+        const line = remote.remoteBytesLine(&buffer, REMOTE_ANSWER_MS);
+        if (line == null or line.?.len != 2 * (SCREEN_WIDTH / 8)) {
+            jim.Jim_SetResultFormatted(interp, "%s: the remote screen did not come whole", cmdName);
+            return JIM_ERR;
+        }
+        const bytes = lcd_line_addr(@intCast(row))[0 .. SCREEN_WIDTH / 8];
+        for (bytes, 0..) |*byte, i| {
+            byte.* = std.fmt.parseUnsigned(u8, line.?[2 * i ..][0..2], 16) catch 0;
+        }
+    }
+    lcd_refresh();
+    return JIM_OK;
+}
+
+/// Takes what the remote calculator sends after the answer of D, or of H with a
+/// basename: the screen rows, then the stack from X to T, or to D with 8 levels,
+/// each register after a line # and its count of lines. The stack and the stack
+/// size go to this side, for basename.REGS.TSV.
+fn remoteSnapData(interp: *Interp, eightLevels: bool, cmdName: [*:0]const u8) c_int {
+    var buffer: [32]u8 = undefined;
+
+    if (remoteScreenRows(interp, cmdName) != JIM_OK) {
+        return JIM_ERR;
+    }
+    if (eightLevels) {
+        setSystemFlag(FLAG_SSIZE8);
+    } else {
+        clearSystemFlag(FLAG_SSIZE8);
+    }
+    var regist = REGISTER_X;
+    while (regist <= (if (eightLevels) REGISTER_D else REGISTER_T)) : (regist += 1) {
+        const line = remote.remoteTypedLine(&buffer, REMOTE_ANSWER_MS) orelse "";
+        const count = if (std.mem.cutPrefix(u8, line, "#")) |digits| leadingNumber(digits) else null;
+        if (count == null or remoteReadValue(interp, count.?, cmdName) != JIM_OK) {
+            jim.Jim_SetResultFormatted(interp, "%s: the remote stack did not come whole", cmdName);
+            return JIM_ERR;
+        }
+        copySourceRegisterToDestRegister(TEMP_REGISTER_1, regist);
+    }
+    releaseTempRegister();
+    return JIM_OK;
+}
+
+/// The value the remote calculator sent, as the result of reg and var.
+fn setRemoteResult(interp: *Interp) void {
+    setRegisterResult(interp, TEMP_REGISTER_1);
+    releaseTempRegister();
 }
 
 // =====================================================================
@@ -458,8 +861,13 @@ fn runCatalogItem(interp: *Interp, index: i16, argArgc: c_int, argArgv: [*c]cons
             jim.Jim_SetResultFormatted(interp, "%s: wrong # args: expected 0, got %s", cmdName, dslNum(&got, argArgc));
             return JIM_ERR;
         }
-        _ = printf("Calling argless catalog function %s, index %d\n", @as([*]const u8, &item.itemCatalogName), @as(c_int, index));
-        _ = fflush(c_stdio.out());
+        if (!hwtest.active) {
+            _ = printf("Calling argless catalog function %s, index %d\n", @as([*]const u8, &item.itemCatalogName), @as(c_int, index));
+            _ = fflush(c_stdio.out());
+        }
+        if (remoteActive()) {
+            return remoteRunItem(interp, index, "-", cmdName);
+        }
         reallyRunFunction(index, item.param);
         dslRenderPendingPlot();
         dslEndOfCommand();
@@ -475,11 +883,24 @@ fn runCatalogItem(interp: *Interp, index: i16, argArgc: c_int, argArgv: [*c]cons
 
     var param: u16 = 0;
     const argstr = argString(argArgv, 0);
+    if (remoteActive()) { // A label and a named variable go by name: the remote calculator searches its labels and variables
+        var wordBuffer: RequestWord = undefined;
+        const word = remoteParamWord(interp, index, argstr, &wordBuffer) orelse return JIM_ERR;
+        if (!hwtest.active) {
+            _ = printf("Calling catalog function %s(%s), index %d\n", @as([*]const u8, &item.itemCatalogName), argstr, @as(c_int, index));
+            _ = fflush(c_stdio.out());
+        }
+        remoteShownName = argstr;
+        defer remoteShownName = null;
+        return remoteRunItem(interp, index, word, cmdName);
+    }
     if (dslParseParam(interp, index, argstr, &param) != JIM_OK) {
         return JIM_ERR;
     }
-    _ = printf("Calling catalog function %s(%s), index %d\n", @as([*]const u8, &item.itemCatalogName), argstr, @as(c_int, index));
-    _ = fflush(c_stdio.out());
+    if (!hwtest.active) {
+        _ = printf("Calling catalog function %s(%s), index %d\n", @as([*]const u8, &item.itemCatalogName), argstr, @as(c_int, index));
+        _ = fflush(c_stdio.out());
+    }
     reallyRunFunction(index, param);
     dslRenderPendingPlot();
     dslEndOfCommand();
@@ -596,6 +1017,19 @@ fn flagCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(
     }
     const flagNum: i32 = param;
 
+    if (remoteActive()) {
+        var request: [32]u8 = undefined;
+        var buffer: [64]u8 = undefined;
+        if (argc != 2 and argc != 3) {
+            jim.Jim_SetResultString(interp, "flag: wrong # args: expected 1 or 2", -1);
+            return JIM_ERR;
+        }
+        const setting: []const u8 = if (optionalArg(argc, argv, 2)) |text| std.mem.span(text) else "";
+        const answer = remoteCall(interp, "flag", printTruncated(&request, "F {d} {s}", .{ flagNum, setting }), &buffer, REMOTE_ANSWER_MS) orelse return JIM_ERR;
+        jim.Jim_SetResultString(interp, answer[@min(answer.len, "OK ".len)..].ptr, -1);
+        return JIM_OK;
+    }
+
     if (argc == 2) {
         jim.Jim_SetResultString(interp, if (getSystemFlag(flagNum)) "1" else "0", -1);
         return JIM_OK;
@@ -650,6 +1084,24 @@ fn regCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.
     const regArg = argString(argv, 1);
     var param: u16 = 0;
 
+    if (remoteActive()) {
+        var word: RequestWord = undefined;
+        const remoteRegister = remoteRegisterWord(interp, ITM_RCL, regArg, &word) orelse return JIM_ERR;
+        if (argc == 3) {
+            if (parseValueToTempRegister(interp, argString(argv, 2)) != JIM_OK or remoteStore(interp, remoteRegister, regArg, "reg") != JIM_OK) {
+                return JIM_ERR;
+            }
+        } else if (argc != 2) {
+            jim.Jim_SetResultString(interp, "reg: wrong # args: expected 1 or 2", -1);
+            return JIM_ERR;
+        }
+        if (remoteRecall(interp, remoteRegister, regArg, "reg") != JIM_OK) {
+            return JIM_ERR;
+        }
+        setRemoteResult(interp);
+        return JIM_OK;
+    }
+
     if (dslParseRegisterArg(interp, ITM_RCL, regArg, &param) != JIM_OK) {
         return JIM_ERR;
     }
@@ -696,6 +1148,24 @@ fn varCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.
 
     const varArg = argString(argv, 1);
     var param: u16 = 0;
+
+    if (remoteActive()) { // As INPUT, the remote calculator creates the variable that is not there
+        var word: RequestWord = undefined;
+        if (argc != 2 and argc != 3) {
+            var got: [DSL_NUM_LEN]u8 = undefined;
+            jim.Jim_SetResultFormatted(interp, "var: wrong # args: expected 1 or 2, got %s", dslNum(&got, argc - 1));
+            return JIM_ERR;
+        }
+        const remoteRegister = remoteRegisterWord(interp, ITM_INPUT, varArg, &word) orelse return JIM_ERR;
+        if (argc == 3 and (parseValueToTempRegister(interp, argString(argv, 2)) != JIM_OK or remoteStore(interp, remoteRegister, varArg, "var") != JIM_OK)) {
+            return JIM_ERR;
+        }
+        if (remoteRecall(interp, remoteRegister, varArg, "var") != JIM_OK) {
+            return JIM_ERR;
+        }
+        setRemoteResult(interp);
+        return JIM_OK;
+    }
 
     if (dslParseRegisterArg(interp, ITM_INPUT, varArg, &param) != JIM_OK) {
         return JIM_ERR;
@@ -930,8 +1400,24 @@ fn menuCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(
         return JIM_ERR;
     }
 
+    if (std.mem.len(argString(argv, 1)) >= internalName.len / 2) {
+        jim.Jim_SetResultFormatted(interp, "menu: '%s' not found", argString(argv, 1));
+        return JIM_ERR;
+    }
+
     utf8ToString(argString(argv, 1), &internalName);
     internalName[internalName.len - 1] = 0;
+
+    if (remoteActive()) { // The remote calculator looks the name up as below
+        var request: [2 * internalName.len + 4]u8 = undefined;
+        var buffer: [64]u8 = undefined;
+        const answer = remoteCall(interp, "menu", printTruncated(&request, "M {x}", .{std.mem.sliceTo(&internalName, 0)}), &buffer, REMOTE_ANSWER_MS) orelse return JIM_ERR;
+        if (!std.mem.eql(u8, answer, "OK")) {
+            jim.Jim_SetResultFormatted(interp, "menu: '%s' not found", argString(argv, 1));
+            return JIM_ERR;
+        }
+        return JIM_OK;
+    }
 
     if (compareString(&internalName, "MyMenu", CMP_NAME) == 0 or compareString(&internalName, "MyM", CMP_NAME) == 0) {
         fnBaseMenu(0);
@@ -958,6 +1444,9 @@ fn menuCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(
 /// asn - Assign-to-softkey operations (wraps fnAssign / assignGetName1).
 fn asnCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
     const interp: *Interp = interp_c;
+    if (remoteActive()) {
+        return remoteRefused(interp, "asn", "assign on the calculator with press and the keys of ASN");
+    }
     if (argc == 1) {
         fnAssign(0);
         dslAsnHaveItem = false;
@@ -1031,6 +1520,147 @@ fn asnCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.
     return JIM_ERR;
 }
 
+/// pemstate - The PEM cursor as "<step>" (0 while the cursor sits on the 0000 program header).
+/// The display and the insertion point derive from the same globals, so a script can assert where
+/// the next step lands without reading pixels.
+fn pemstateCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
+    _ = argc;
+    _ = argv;
+    const interp: *Interp = interp_c;
+    jim.Jim_SetResultInt(interp, if (pemCursorIsZerothStep) 0 else currentLocalStepNumber);
+    return JIM_OK;
+}
+
+/// menus - The softmenu stack, top first, as the menus' catalogue names down to MyMenu: "CONV U.FCNS MyMenu". Element 0
+/// is the current menu, so an assertion on what a prompt leaves behind uses the stack rather than a screen.
+fn menusCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
+    _ = argc;
+    _ = argv;
+    const interp: *Interp = interp_c;
+    var names: [SOFTMENU_STACK_SIZE * 24]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&names);
+    for (&softmenuStack, 0..) |*entry, n| {
+        const menuItem: i32 = softmenu[@intCast(entry.softmenuId)].menuItem;
+        const name = std.mem.sliceTo(&indexOfItems[@intCast(-menuItem)].itemCatalogName, 0);
+        writer.print("{s}{s}", .{ if (n > 0) " " else "", name }) catch unreachable; // a name is at most 15 bytes
+        if (std.mem.eql(u8, name, "MyMenu")) {
+            break;
+        }
+    }
+    jim.Jim_SetResult(interp, jim.Jim_NewStringObj(interp, &names, @intCast(writer.end)));
+    return JIM_OK;
+}
+
+/// sscanf(text, "%d-%d-%d"): a date's three numbers, or null.
+fn parseDashedDate(text: []const u8) ?[3]u32 {
+    var parts = std.mem.splitScalar(u8, text, '-');
+    var date: [3]u32 = undefined;
+    for (&date, 0..) |*number, i| {
+        const part = parts.next() orelse return null;
+        if (i < 2 and !isDigitsOnly(part)) return null;
+        number.* = leadingNumber(part) orelse return null;
+    }
+    return date;
+}
+
+/// freezeclock <yyyy-mm-dd> - Fix the date the status bar renders, so a capture reproduces byte
+/// for byte on any day. The time freezes with it, on the test suite's fixed 12:34.
+fn freezeclockCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
+    const interp: *Interp = interp_c;
+    const parsed: ?[3]u32 = if (optionalArg(argc, argv, 1)) |text| parseDashedDate(std.mem.span(text)) else null;
+    if (parsed) |date| {
+        const year, const month, const day = date;
+        if (year >= 1900 and month >= 1 and month <= 12 and day >= 1 and day <= 31) {
+            freezeTestClock(year, month, day);
+            return JIM_OK;
+        }
+    }
+    jim.Jim_SetResultString(interp, "freezeclock: takes yyyy-mm-dd", -1);
+    return JIM_ERR;
+}
+
+const FileLines = std.mem.SplitIterator(u8, .scalar);
+
+/// The next line of a text file without its end, or an empty line past the last.
+fn nextFileLine(fileLines: *FileLines) []const u8 {
+    return std.mem.trimEnd(u8, fileLines.next() orelse "", "\r");
+}
+
+const ProgramHeader = struct { version: u32, count: u32 };
+
+/// The header of a .p47 file, or null when the text has none.
+fn programFileHeader(fileLines: *FileLines) ?ProgramHeader {
+    if (!std.mem.eql(u8, nextFileLine(fileLines), "PROGRAM_FILE_FORMAT")) return null;
+    _ = nextFileLine(fileLines);
+    if (!std.mem.eql(u8, nextFileLine(fileLines), "C47_program_file_version")) return null;
+    const version = leadingNumber(nextFileLine(fileLines)) orelse return null;
+    if (!std.mem.eql(u8, nextFileLine(fileLines), "PROGRAM")) return null;
+    const count = leadingNumber(nextFileLine(fileLines)) orelse return null;
+    return if (count == 0 or count > 65535) null else .{ .version = version, .count = count };
+}
+
+/// readp with --remote: sends the program of a .p47 file as S.SENDp sends one, the header and RECEIVE lines of up to 126 bytes, each one after the OK
+/// of the line before, for the request G, which loads it with the checks of READP on the calculator.
+fn remoteReadp(interp: *Interp, filename: [*:0]const u8) c_int {
+    var contents: ?[*]u8 = null;
+    var size: usize = 0;
+    if (g_file_get_contents(filename, &contents, &size, null) == 0) {
+        var path: [C47_PATH_MAX + 16]u8 = undefined;
+        const fallback = printTruncated(&path, "{s}/{s}", .{ PROGRAMS_DIR, std.mem.span(filename) }); // The folder where READP of the simulator searches for it
+        if (g_file_get_contents(fallback.ptr, &contents, &size, null) == 0) {
+            jim.Jim_SetResultFormatted(interp, "readp: cannot open '%s'", filename);
+            return JIM_ERR;
+        }
+    }
+    defer g_free(contents);
+
+    var fileLines = std.mem.splitScalar(u8, contents.?[0..size], '\n');
+    const header = programFileHeader(&fileLines) orelse {
+        jim.Jim_SetResultFormatted(interp, "readp: '%s' is not a C47 program file", filename);
+        return JIM_ERR;
+    };
+    var program: [65535]u8 = undefined;
+    const bytes = program[0..header.count];
+    for (bytes) |*byte| {
+        const value = leadingNumber(nextFileLine(&fileLines)) orelse 256;
+        byte.* = std.math.cast(u8, value) orelse {
+            jim.Jim_SetResultFormatted(interp, "readp: '%s' has fewer program bytes than its count", filename);
+            return JIM_ERR;
+        };
+    }
+
+    var line: [2 * SERCON_LINE_BYTES + 1]u8 = undefined;
+    const number = remote.remoteSendRequest("G");
+    remote.remoteSendBytesLine(printTruncated(&line, "#P{d} {d}", .{ header.count, header.version }));
+    var sent: usize = 0;
+    while (true) {
+        if (!remoteTookLine()) {
+            jim.Jim_SetResultString(interp, "readp: the remote calculator took no program line", -1);
+            return JIM_ERR;
+        }
+        if (sent == bytes.len) {
+            break;
+        }
+        const length = @min(bytes.len - sent, SERCON_LINE_BYTES);
+        remote.remoteSendBytesLine(printTruncated(&line, "{x}", .{bytes[sent..][0..length]}));
+        sent += length;
+    }
+
+    var buffer: [64]u8 = undefined;
+    const answer = remote.remoteAnswer(number, &buffer, REMOTE_ANSWER_MS) orelse {
+        jim.Jim_SetResultString(interp, "readp: no answer from the remote calculator", -1);
+        return JIM_ERR;
+    };
+    var code = [1]u32{0};
+    if (answerNumbers(answer, &code) != 1 or code[0] != ERROR_NONE) {
+        const detail: [*c]const u8 = if (code[0] != ERROR_NONE and code[0] < NUMBER_OF_ERROR_CODES) errorMessageOf(@intCast(code[0])) else answer.ptr;
+        jim.Jim_SetResultFormatted(interp, "readp: the remote calculator did not load '%s': %s", filename, detail);
+        return JIM_ERR;
+    }
+    _ = printf("Remote: %s loaded, %u bytes\n", filename, @as(c_uint, header.count));
+    return JIM_OK;
+}
+
 /// readp <filename> - Load a program from file (like READP menu command)
 fn readpCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
     const interp: *Interp = interp_c;
@@ -1040,6 +1670,10 @@ fn readpCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv
     }
 
     const filename = argString(argv, 1);
+
+    if (remoteActive()) {
+        return remoteReadp(interp, filename);
+    }
 
     lastErrorCode = ERROR_NONE;
     setReadpFilenameOverride(filename);
@@ -1077,6 +1711,16 @@ fn xportpCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
         return JIM_ERR;
     }
     utf8ToString(labelName, &internalLabel);
+    if (remoteActive()) { // The remote calculator finds the global label and writes the file on its flash disk
+        var word: RequestWord = undefined;
+        remoteShownName = labelName;
+        const result = remoteFileItem(interp, "xportp", filename, ITM_EXPORTP, printTruncated(&word, "#{x}", .{std.mem.sliceTo(&internalLabel, 0)}));
+        remoteShownName = null;
+        if (result != JIM_OK and std.mem.startsWith(u8, std.mem.span(jim.Jim_String(jim.Jim_GetResult(interp))), "label not found")) {
+            jim.Jim_SetResultFormatted(interp, "xportp: '%s' not found as a global label", labelName); // As this side words it
+        }
+        return result;
+    }
     const label = findNamedLabel(&internalLabel, GLOBAL_LABELS);
     if (label == INVALID_VARIABLE) {
         jim.Jim_SetResultFormatted(interp, "xportp: '%s' not found as a global label", labelName);
@@ -1094,6 +1738,18 @@ fn xportpCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
     }
 
     return JIM_OK;
+}
+
+/// The name xeq was given, which is no label, as a catalog function.
+fn xeqCatalogFunction(interp: *Interp, name: [*:0]const u8, argc: c_int, argv: [*c]const [*c]Obj) c_int {
+    const found = runCatalogFunctionByName(interp, name, argc - 2, argv + 2, "xeq");
+    if (found == CATFN_OK) {
+        return JIM_OK;
+    }
+    if (found != CATFN_ERROR) {
+        jim.Jim_SetResultFormatted(interp, "xeq: '%s' not found as label or function", name);
+    }
+    return JIM_ERR;
 }
 
 /// xeq <labelname> - Execute a label, emulating the XEQ key action
@@ -1115,19 +1771,21 @@ fn xeqCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.
         return JIM_ERR;
     }
     utf8ToString(labelName, &internalLabel);
+    if (remoteActive()) {
+        var request: [160]u8 = undefined;
+        var buffer: [64]u8 = undefined;
+        const answer = remoteCall(interp, "xeq", printTruncated(&request, "P {x}", .{std.mem.sliceTo(&internalLabel, 0)}), &buffer, REMOTE_PROGRAM_MS) orelse return JIM_ERR;
+        if (!std.mem.eql(u8, answer, "NOLABEL")) {
+            remoteReportError(answer);
+            return JIM_OK;
+        }
+        return xeqCatalogFunction(interp, labelName, argc, argv);
+    }
     const label = findNamedLabel(&internalLabel, STRING_LABEL_VARIABLE);
 
     if (label == INVALID_VARIABLE) {
         // Original UTF-8 labelName here, not internalLabel: runCatalogFunctionByName does its own utf8ToString.
-        const found = runCatalogFunctionByName(interp, labelName, argc - 2, argv + 2, "xeq");
-        if (found == CATFN_OK) {
-            return JIM_OK;
-        }
-        if (found == CATFN_ERROR) {
-            return JIM_ERR;
-        }
-        jim.Jim_SetResultFormatted(interp, "xeq: '%s' not found as label or function", labelName);
-        return JIM_ERR;
+        return xeqCatalogFunction(interp, labelName, argc, argv);
     }
 
     dynamicMenuItem = -1; // clear stale dynamic menu context
@@ -1204,16 +1862,59 @@ fn pressShift(interp: *Interp, g: bool_t) c_int {
     return JIM_OK;
 }
 
+/// True for F1..F6, the softkeys a press and a hold take.
+fn isSoftkey(key: []const u8) bool {
+    return key.len == 2 and key[0] == 'F' and key[1] >= '1' and key[1] <= '6';
+}
+
+/// press with --remote: the key as the request K takes it. A character of the PC keyboard has no key of the calculator, except Enter and R/S.
+fn remotePressOne(interp: *Interp, keyCode: [*:0]const u8) c_int {
+    const code = std.mem.span(keyCode);
+    const key: []const u8 = if (isSoftkey(code))
+        code
+    else if (std.mem.eql(u8, code, "@f") or std.mem.eql(u8, code, "@g"))
+        code[1..]
+    else if (std.mem.startsWith(u8, code, "@k ") and code.len == 5)
+        code[3..]
+    else if (std.ascii.eqlIgnoreCase(code, "ENTER"))
+        "12"
+    else if (std.ascii.eqlIgnoreCase(code, "R/S"))
+        "35"
+    else {
+        jim.Jim_SetResultFormatted(interp, "press: '%s' with --remote: expected F1..F6, @f, @g, \"@k NN\" with NN 00..36, Enter or R/S", keyCode);
+        return JIM_ERR;
+    };
+    var request: [32]u8 = undefined;
+    var buffer: [64]u8 = undefined;
+    const answer = remoteCall(interp, "press", printTruncated(&request, "K {s}", .{key}), &buffer, REMOTE_PROGRAM_MS) orelse return JIM_ERR;
+    remoteReportError(answer);
+    return JIM_OK;
+}
+
 /// pressOne <keycode> - Fake a Gtk keypress event for a single
 /// calculator keyboard key.  At the moment, it only understands
 /// events corresponding to ASCII characters, plus a symbolic "ENTER".
 fn pressOne(interp: *Interp, keyCode: [*:0]const u8) c_int {
+    if (remoteActive()) {
+        return remotePressOne(interp, keyCode);
+    }
     configureKeyTimers();
     const key = std.mem.span(keyCode);
-    if (key.len == 2 and key[0] == 'F' and key[1] >= '1' and key[1] <= '6') {
+    if (isSoftkey(key)) {
         clickKey(keyCode + 1);
         fnTimerExec(TO_FN_EXEC); // the single press waits for a second one; it runs now, as the next key makes it run
         return JIM_OK;
+    }
+    if (key.len >= 2 and key[0] == 'F' and key[1] >= '1' and key[1] <= '9') {
+        // F7..F18 replay what execFnTimeout emits after the double-tap window: shifts already reset, the row folded into the key digit ('7'.. for f, '='.. for g).
+        const n = leadingNumber(key[1..]) orelse 0;
+        if (n >= 7 and n <= 18) {
+            const charKey = [1:0]u8{@intCast('0' + n)};
+            shiftF = false;
+            shiftG = false;
+            btnFnClicked(null, &charKey);
+            return JIM_OK;
+        }
     }
     if (std.mem.eql(u8, key, "@f") or std.mem.eql(u8, key, "@g")) {
         return pressShift(interp, key[1] == 'g');
@@ -1247,8 +1948,50 @@ fn pressOne(interp: *Interp, keyCode: [*:0]const u8) c_int {
         return injectScriptKey(interp, keyCode, GDK_KEY_backslash);
     }
 
-    jim.Jim_SetResultFormatted(interp, "press: Invalid key code '%s' (expected F1..F6, @f, @g, \"@k NN\" with NN 00..36, a single char, Enter or R/S)", keyCode);
+    jim.Jim_SetResultFormatted(interp, "press: Invalid key code '%s' (expected F1..F6, F7..F18 for the deferred f/g rows, @f, @g, \"@k NN\" with NN 00..36, a single char, Enter or R/S)", keyCode);
     return JIM_ERR;
+}
+
+/// nim with --remote: the keys the number entry of nim gives, for the request N: the digits, '.', E, and C for CHS where that entry sends it.
+fn remoteNim(interp: *Interp, start: []const u8) c_int {
+    var keyBuffer: [MAX_LONG_INTEGER_SIZE_IN_BITS + 40]u8 = undefined;
+    var keys: std.ArrayList(u8) = .initBuffer(&keyBuffer);
+    var inExponent = false;
+    var mantissaNeg = false;
+    var exponentNegated = false;
+    var signEmitted = false;
+    for (start, 0..) |c, p| {
+        if (keys.items.len >= keyBuffer.len - 4) break; // a pass adds up to two keys
+        if (c >= '0' and c <= '9') {
+            keys.appendAssumeCapacity(c);
+        } else if (c == '.' or c == ',') {
+            keys.appendAssumeCapacity('.');
+        } else if (c == '-' and !inExponent and p == 0) {
+            mantissaNeg = true;
+        } else if (c == '-' and inExponent and (start[p - 1] == 'e' or start[p - 1] == 'E')) {
+            exponentNegated = true;
+        } else if (c == 'e' or c == 'E') {
+            if (mantissaNeg and !signEmitted) {
+                keys.appendAssumeCapacity('C');
+                signEmitted = true;
+            }
+            inExponent = true;
+            keys.appendAssumeCapacity('E');
+        } else if (c != ' ') {
+            var pos: [DSL_NUM_LEN]u8 = undefined;
+            jim.Jim_SetResultFormatted(interp, "nim: invalid character at position %s", dslNum(&pos, @intCast(p)));
+            return JIM_ERR;
+        }
+    }
+
+    var request: [keyBuffer.len + 4]u8 = undefined;
+    var buffer: [64]u8 = undefined;
+    _ = remoteCall(interp, "nim", printTruncated(&request, "N {s}{s}{s}", .{
+        keys.items,
+        if (mantissaNeg and !signEmitted) "C" else "",
+        if (exponentNegated) "C" else "",
+    }), &buffer, REMOTE_ANSWER_MS) orelse return JIM_ERR;
+    return JIM_OK;
 }
 
 /// nim <string> - Add a string to the NIM buffer
@@ -1271,6 +2014,9 @@ fn nimCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.
         var mx: [DSL_NUM_LEN]u8 = undefined;
         jim.Jim_SetResultFormatted(interp, "nim: %s digits exceed max length %s", dslNum(&got, digits), dslNum(&mx, MAX_LONG_INTEGER_DIGITS));
         return JIM_ERR;
+    }
+    if (remoteActive()) {
+        return remoteNim(interp, start);
     }
     if (temporaryInformation != TI_NO_INFO) { // incoming digits clear the temporary information as processKeyAction does for a digit key; displayNim then caps the entry
         if (showModeActive()) {
@@ -1383,12 +2129,50 @@ fn pressCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv
     return JIM_OK;
 }
 
+/// hold with --remote: the remote calculator keeps the key down and runs its timers; with a basename it sends its screen while the key is down.
+fn remoteHold(interp: *Interp, argc: c_int, argv: [*c]const [*c]Obj) c_int {
+    const key: []const u8 = if (argc == 3 or argc == 4) std.mem.span(argString(argv, 1)) else "";
+    const fnKey = isSoftkey(key);
+    var ms: c_long = 0;
+
+    if ((argc != 3 and argc != 4) or jim.Jim_GetLong(interp, argv[2], &ms) != JIM_OK or ms < 0 or ms > 60000 or
+        (!fnKey and (!std.mem.startsWith(u8, key, "@k ") or key.len != 5)))
+    {
+        jim.Jim_SetResultString(interp, "hold: expected <F1..F6 or \"@k NN\"> <milliseconds up to 60000> [<basename>]", -1);
+        return JIM_ERR;
+    }
+    const duration: u32 = @intCast(ms);
+    var request: [48]u8 = undefined;
+    var buffer: [64]u8 = undefined;
+    const answer = remoteCall(interp, "hold", printTruncated(&request, "H {s} {d} {d}", .{
+        if (fnKey) key else key[3..],
+        duration,
+        @intFromBool(argc == 4),
+    }), &buffer, duration + REMOTE_ANSWER_MS) orelse return JIM_ERR;
+    var numbers: [3]u32 = @splat(0); // the error, the screen rows that follow, and whether the stack has 8 levels
+    if (answerNumbers(answer, &numbers) < 2) {
+        jim.Jim_SetResultFormatted(interp, "hold: the remote calculator answers %s", answer.ptr);
+        return JIM_ERR;
+    }
+    if (numbers[1] > 0 and argc == 4) {
+        const snapArgv = [2][*c]Obj{ argv[0], argv[3] };
+        if (remoteSnapData(interp, numbers[2] != 0, "hold") != JIM_OK or remoteSnap(interp, 2, &snapArgv, &fnSNAP, true) != JIM_OK) {
+            return JIM_ERR;
+        }
+    }
+    remoteReportError(printTruncated(&buffer, "OK {d}", .{numbers[0]}));
+    return JIM_OK;
+}
+
 /// hold <keycode> <ms> [<basename>] - Hold a key down for <ms> milliseconds, then release it. Only "@k NN" and F1..F6 are held; the shifts and the ASCII
 /// injections have no separate press and release. The main loop is what services the timers in a GUI run, so the wait below calls
 /// refreshTimer() itself every 5 ms. This is what makes the long press ladder reachable headless.
 /// A basename captures the screen while the key is still down, which is the only way to read the command preview a long press paints.
 fn holdCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
     const interp: *Interp = interp_c;
+    if (remoteActive()) {
+        return remoteHold(interp, argc, argv);
+    }
     var ms: c_long = 0;
 
     configureKeyTimers();
@@ -1403,7 +2187,7 @@ fn holdCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(
 
     const keyCode = argString(argv, 1);
     const key = std.mem.span(keyCode);
-    const fnKey = key.len == 2 and key[0] == 'F' and key[1] >= '1' and key[1] <= '6';
+    const fnKey = isSoftkey(key);
 
     if (!fnKey and !std.mem.startsWith(u8, key, "@k ")) {
         jim.Jim_SetResultFormatted(interp, "hold: '%s' is not F1..F6 or \"@k NN\"", keyCode);
@@ -1442,7 +2226,10 @@ fn holdCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(
 
 /// loadst [<filename>] - Load state from file
 fn loadstCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    const interp: *Interp = interp_c;
+    if (remoteActive()) {
+        return remoteFileItem(interp, "loadst", optionalArg(argc, argv, 1), ITM_LOADST, "-");
+    }
     if (argc > 1) {
         copyTruncated(&_ioFileNameOverride, argString(argv, 1));
     }
@@ -1453,7 +2240,10 @@ fn loadstCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
 
 /// savest [<filename>] - Save state to file
 fn savestCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    const interp: *Interp = interp_c;
+    if (remoteActive()) {
+        return remoteFileItem(interp, "savest", optionalArg(argc, argv, 1), ITM_SAVEST, "-");
+    }
     if (argc > 1) {
         copyTruncated(&_ioFileNameOverride, argString(argv, 1));
     }
@@ -1470,6 +2260,9 @@ fn iofileCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
         jim.Jim_SetResultString(interp, "iofile: usage: iofile <filename>", -1);
         return JIM_ERR;
     }
+    if (remoteActive()) { // The next file function of the remote calculator takes it, there
+        return remoteFileItem(interp, "iofile", argString(argv, 1), null, "-");
+    }
 
     copyTruncated(&_ioFileNameOverride, argString(argv, 1));
     return JIM_OK;
@@ -1478,7 +2271,10 @@ fn iofileCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
 /// impreg [<filename>] - Import a data (.d47) register file, IMPORTr with a filename override so the
 /// GTK file chooser is bypassed in headless runs. Mirrors loadst.
 fn impregCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    const interp: *Interp = interp_c;
+    if (remoteActive()) {
+        return remoteFileItem(interp, "impreg", optionalArg(argc, argv, 1), ITM_IMPREGS, "-");
+    }
     if (argc > 1) {
         copyTruncated(&_ioFileNameOverride, argString(argv, 1));
     }
@@ -1494,6 +2290,11 @@ fn expregCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
     if (argc < 2) {
         jim.Jim_SetResultString(interp, "expreg: missing register argument", -1);
         return JIM_ERR;
+    }
+    if (remoteActive()) {
+        var wordBuffer: RequestWord = undefined;
+        const word = remoteRegisterWord(interp, ITM_EXPX, argString(argv, 1), &wordBuffer) orelse return JIM_ERR;
+        return remoteFileItem(interp, "expreg", optionalArg(argc, argv, 2), ITM_EXPX, word);
     }
 
     var param: u16 = 0;
@@ -1522,6 +2323,11 @@ fn expnrgCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callcon
     if (jim.Jim_GetLong(interp, argv[1], &n) != JIM_OK or n < 1 or n > LAST_SPARE_REGISTER + 1) {
         jim.Jim_SetResultFormatted(interp, "expnrg: invalid register count '%#s'", argv[1]);
         return JIM_ERR;
+    }
+
+    if (remoteActive()) {
+        var number: [16]u8 = undefined;
+        return remoteFileItem(interp, "expnrg", optionalArg(argc, argv, 2), ITM_EXPNREG, printTruncated(&number, "{d}", .{n}));
     }
 
     if (argc > 2) {
@@ -1570,21 +2376,48 @@ fn snapAnyCmd(argc: c_int, argv: [*c]const [*c]Obj, capture: *const fn (u16) cal
     return JIM_OK;
 }
 
+/// snap, snapmenu and snapx with --remote: the screen and the stack of the remote calculator come to this side, unless they came already with
+/// hold, and the capture writes them as it writes the screen of this side, without the refresh that would draw this side's screen over them.
+fn remoteSnap(interp: *Interp, argc: c_int, argv: [*c]const [*c]Obj, capture: *const fn (u16) callconv(.c) void, screenTaken: bool) c_int {
+    const cmdName = argString(argv, 0);
+
+    if (!screenTaken) {
+        var buffer: [64]u8 = undefined;
+        var numbers: [2]u32 = @splat(0); // the screen rows that follow, and whether the stack has 8 levels
+        const answer = remoteCall(interp, cmdName, "D", &buffer, REMOTE_ANSWER_MS) orelse return JIM_ERR;
+        if (answerNumbers(answer, &numbers) != 2 or numbers[0] != SCREEN_HEIGHT or remoteSnapData(interp, numbers[1] != 0, cmdName) != JIM_OK) {
+            jim.Jim_SetResultFormatted(interp, "%s: the remote screen did not come whole", cmdName);
+            return JIM_ERR;
+        }
+    }
+    const savedSkip = snapSkipRefresh;
+    snapSkipRefresh = true;
+    defer snapSkipRefresh = savedSkip;
+    _ = snapAnyCmd(argc, argv, capture);
+    return JIM_OK;
+}
+
 /// snap [<basename>] - Wrap SNAP, the whole screen.  With a name it produces basename.bmp and basename.REGS.TSV, and without one the dated file name is used instead.
 fn snapCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    if (remoteActive()) {
+        return remoteSnap(interp_c, argc, argv, &fnSNAP, false);
+    }
     return snapAnyCmd(argc, argv, &fnSNAP);
 }
 
 /// snapmenu [<basename>] - Wrap SNAPMENU, the softkey menu band alone, which is the band --dumpMenus1 writes.  The output files are named exactly as snap names them.
 fn snapmenuCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    if (remoteActive()) {
+        return remoteSnap(interp_c, argc, argv, &fnSNAPMENU, false);
+    }
     return snapAnyCmd(argc, argv, &fnSNAPMENU);
 }
 
 /// snapx [<basename>] - Wrap SNAPX, the band above the menu, which is the register X line in the big bold numericFont.  Output file names are exactly as snap writes them.
 fn snapxCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    if (remoteActive()) {
+        return remoteSnap(interp_c, argc, argv, &fnSNAPXNonBold, false);
+    }
     return snapAnyCmd(argc, argv, &fnSNAPXNonBold);
 }
 
@@ -1644,6 +2477,20 @@ fn prtsnapCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callco
     return JIM_OK;
 }
 
+/// disprealx with --remote: the remote calculator gives its X as displayed, in hexadecimal digits.
+fn remoteDisprealx(interp: *Interp) c_int {
+    var buffer: [4 + 2 * DISPLAY_VALUE_LEN]u8 = undefined;
+    var text: [DISPLAY_VALUE_LEN - 1]u8 = undefined;
+    var length: usize = 0;
+    const answer = remoteCall(interp, "disprealx", "Q", &buffer, REMOTE_ANSWER_MS) orelse return JIM_ERR;
+    const digits = std.mem.trimStart(u8, answer[@min(answer.len, "OK".len)..], " ");
+    while (length < text.len and digits.len >= 2 * (length + 1)) : (length += 1) {
+        text[length] = std.fmt.parseUnsigned(u8, digits[2 * length ..][0..2], 16) catch break;
+    }
+    jim.Jim_SetResult(interp, jim.Jim_NewStringObj(interp, &text, @intCast(length)));
+    return JIM_OK;
+}
+
 /// disprealx - Return a real X as the display shows it, the rounded as-displayed text that displayValueX takes under the live format. A non-real X returns nothing.
 fn disprealxCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
     _ = argv;
@@ -1652,6 +2499,9 @@ fn disprealxCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) call
         var got: [DSL_NUM_LEN]u8 = undefined;
         jim.Jim_SetResultFormatted(interp, "disprealx: wrong # args: expected 0, got %s", dslNum(&got, argc - 1));
         return JIM_ERR;
+    }
+    if (remoteActive()) {
+        return remoteDisprealx(interp);
     }
     if (getRegisterDataType(REGISTER_X) != dtReal34) {
         jim.Jim_SetResultString(interp, "", -1); // only a real34 X fills displayValueX safely; other types return nothing
@@ -1673,7 +2523,9 @@ fn disprealxCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) call
 /// tsvfn [<path>] - Set the TSV output file name.  Affects virtual
 /// printing, stats, graphs…  With no argument: clear the override.
 fn tsvfnCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
-    _ = interp_c;
+    if (remoteActive()) {
+        return remoteRefused(interp_c, "tsvfn", "the calculator writes no TSV file; snap writes basename.REGS.TSV on this side");
+    }
     if (argc > 1) {
         tsvfnSet(std.mem.span(argString(argv, 1)), "T47");
     } else {
@@ -1735,6 +2587,51 @@ pub export fn executeCommand(command: [*:0]const u8) c_int {
 // =====================================================================
 // DSL initialization
 // =====================================================================
+
+/// serve <seconds> - Answers the requests of t47 --remote for that long, as the simulator does from its serial console timer: S.CON and T47 must be set.
+/// With it a t47 run takes the place of the calculator at the other end of --remote.
+fn serveCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv(.c) c_int {
+    const interp: *Interp = interp_c;
+    var seconds: i64 = 0;
+    if (argc != 2) {
+        jim.Jim_SetResultString(interp, "serve: expected the seconds to answer requests", -1);
+        return JIM_ERR;
+    }
+    if (dslParseIntArg(interp, "serve", argString(argv, 1), 1, 86400, &seconds) != JIM_OK) {
+        return JIM_ERR;
+    }
+    if (remoteActive()) {
+        return remoteRefused(interp, "serve", "this side drives a calculator and serves none");
+    }
+    const end = g_get_monotonic_time() + seconds * std.time.us_per_s;
+    while (g_get_monotonic_time() < end) {
+        usbconPoll();
+        serialConsoleRequestPoll();
+        g_usleep(1000);
+    }
+    return JIM_OK;
+}
+
+/// Opens the port of --remote, if one was given. A port that cannot be used ends
+/// the program.
+fn openRemotePort() void {
+    const port = remote.remotePort orelse return;
+    if (remoteActive()) return;
+
+    var errorBuffer: [300]u8 = undefined;
+    if (remote.remoteOpen(port, &errorBuffer)) |reason| {
+        _ = printf("--remote: %s\n", reason.ptr);
+        exit(1);
+    }
+    if (factoryReset) { // --reset with --remote: the remote calculator is reset too, and keeps S.CON and T47
+        var buffer: [64]u8 = undefined;
+        const answer = remote.remoteRequest("Z", &buffer, REMOTE_ANSWER_MS) orelse "";
+        if (!std.mem.startsWith(u8, answer, "OK")) {
+            _ = printf("--remote: the reset of %s did not answer OK\n", port);
+            exit(1);
+        }
+    }
+}
 
 /// Writes one line of the --dslcommands table.
 fn dumpLine(comptime format: []const u8, args: anytype) void {
@@ -1815,7 +2712,10 @@ pub export fn initDSL() void {
     _ = jim.Jim_CreateCommand(interp, "item", &itemCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "loadst", &loadstCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "menu", &menuCmd, null, null);
+    _ = jim.Jim_CreateCommand(interp, "menus", &menusCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "nim", &nimCmd, null, null);
+    _ = jim.Jim_CreateCommand(interp, "pemstate", &pemstateCmd, null, null);
+    _ = jim.Jim_CreateCommand(interp, "freezeclock", &freezeclockCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "press", &pressCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "reg", &regCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "readp", &readpCmd, null, null);
@@ -1834,6 +2734,9 @@ pub export fn initDSL() void {
     _ = jim.Jim_CreateCommand(interp, "var", &varCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "xeq", &xeqCmd, null, null);
     _ = jim.Jim_CreateCommand(interp, "xportp", &xportpCmd, null, null);
+    _ = jim.Jim_CreateCommand(interp, "serve", &serveCmd, null, null);
+
+    openRemotePort();
 }
 
 // =====================================================================

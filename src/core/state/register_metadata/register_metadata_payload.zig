@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const abi = @import("abi");
 const descriptor_owned = @import("register_metadata_descriptor.zig");
 const runtime = @import("register_metadata_runtime.zig");
 const stack_runtime = @import("../runtime/stack_runtime.zig");
@@ -128,6 +129,7 @@ pub fn copyPayloadSizeWithoutHeader(source_reg: runtime.calcRegister_t, data_typ
         runtime.dtShortInteger,
         runtime.dtReal34,
         runtime.dtComplex34,
+        runtime.dtUnitReal34,
         runtime.dtConfig,
         => 0,
         else => null,
@@ -148,6 +150,7 @@ pub fn normalizePayloadSizeInBlocks(data_type: u32, requested_size_in_blocks: u1
         runtime.dtTime,
         runtime.dtDate,
         => runtime.real34SizeInBlocks(),
+        runtime.dtUnitReal34 => abi.units.UNIT_REAL34_SIZE_IN_BLOCKS,
         runtime.dtShortInteger => runtime.shortIntegerSizeInBlocks(),
         runtime.dtConfig => runtime.configSizeInBlocks(),
         runtime.dtLongInteger => runtime.alignLongIntegerBlocks(requested_size_in_blocks),
@@ -304,6 +307,7 @@ pub fn getRegisterFullSizeInBlocks(reg: runtime.calcRegister_t) u16 {
         runtime.dtComplex34Matrix,
         => getVariableFullSizeInBlocks(reg, descriptor_owned.getRegisterDataType(reg)),
         runtime.dtTime, runtime.dtDate, runtime.dtReal34 => runtime.real34SizeInBlocks(),
+        runtime.dtUnitReal34 => abi.units.UNIT_REAL34_SIZE_IN_BLOCKS,
         runtime.dtShortInteger => runtime.shortIntegerSizeInBlocks(),
         runtime.dtComplex34 => runtime.complex34SizeInBlocks(),
         runtime.dtConfig => runtime.configSizeInBlocks(),

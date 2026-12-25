@@ -18,6 +18,7 @@ const const34_0 = consts.const34_0;
 
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -120,7 +121,7 @@ const FIRST_LOCAL_REGISTER_IN_KS_CODE: i16 = 112;
 const LAST_LOCAL_REGISTER_IN_KS_CODE_I: i16 = 210;
 const FIRST_LOCAL_REGISTER: i16 = 7000;
 
-const LAST_ITEM: u32 = 3541;
+const LAST_ITEM: u32 = 3616;
 
 // ---------------------------------------------------------------------------
 // Constant blob
@@ -240,7 +241,11 @@ fn _clearVar(regist: calcRegister_t) void {
 
         dtConfig => {},
 
-        else => {
+        else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) {
+            // The number of a unit value clears and its unit expression stays, as every
+            // other type keeps its shape.
+            real34SetZero(reg34(regist));
+        } else {
             // A register whose data type no arm serves is a coding error, not a
             // calculator error: displayBugScreen switches to CM_BUG_ON_SCREEN in
             // every build, so this arm changes control flow and is not a

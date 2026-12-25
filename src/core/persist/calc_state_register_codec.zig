@@ -26,6 +26,7 @@ const dtReal34Matrix: u32 = 6;
 const dtComplex34Matrix: u32 = 7;
 const dtShortInteger: u32 = 8;
 const dtConfig: u32 = 9;
+const dtUnitReal34 = abi.units.dtUnitReal34;
 
 // defines.h
 // A string register's byte limit: 1019 bytes stored plus a terminator (defines.h MAX_STRING_BYTE_LENGTH).
@@ -53,6 +54,15 @@ const amPolar: u32 = 16;
 // calls would leave the arm writing an empty type tag and an empty value over a
 // register that has one.
 const option_xfn_1000: bool = build_options.option_xfn_1000;
+
+// The type tag of a unit register, "Real:U{kg*m/s^2}". A reader without the algebra
+// matches no angle in it and loads the bare number.
+const option_unit_algebra: bool = build_options.option_unit_algebra;
+const unit_tag_open = "Real:U{";
+extern fn unitToAsciiString(blob: *const abi.units.UnitBlob, out: [*]u8) void;
+extern fn unitParseAscii(in: [*:0]const u8, blob: *abi.units.UnitBlob) bool;
+extern fn unitBlobIsEmpty(blob: *const abi.units.UnitBlob) bool;
+extern fn unitMaterialize(reg: i16, v34: *const abi.Real34, blob: *const abi.units.UnitBlob) void;
 
 const START_REGISTER_VALUE: usize = 860;
 const TMP_STR_LENGTH: i32 = 2560;
@@ -365,6 +375,12 @@ pub fn registerToSaveString(regist: i16, isXFNRegister: bool) void {
             _ = strcpy(aim(), "Real");
             textTag(aim(), aimBuffer1.len, @intCast(getRegisterTag(regist) & amAngleMask), 0);
         },
+        dtUnitReal34 => if (comptime option_unit_algebra) {
+            _ = decQuadToString(regReal34Data(regist), trs);
+            aimBuffer1[0..unit_tag_open.len].* = unit_tag_open.*;
+            unitToAsciiString(abi.registerUnitBlob(regist), aimBuffer1[unit_tag_open.len..].ptr);
+            _ = strcat(aim(), "}");
+        } else saveUnknownType(trs),
         dtComplex34 => {
             if (dataFileMode) {
                 // compact form: real 3, imag -4 -> "(3-i4)"
@@ -423,11 +439,13 @@ pub fn registerToSaveString(regist: i16, isXFNRegister: bool) void {
         dtReal34Matrix => matrixToSaveString(regist, false),
         dtComplex34Matrix => matrixToSaveString(regist, true),
         dtConfig => configToSaveString(regist),
-        else => {
-            _ = strcpy(trs, "???");
-            _ = strcpy(aim(), "????");
-        },
+        else => saveUnknownType(trs),
     }
+}
+
+fn saveUnknownType(trs: [*c]u8) void {
+    _ = strcpy(trs, "???");
+    _ = strcpy(aim(), "????");
 }
 
 fn matrixToSaveString(regist: i16, is_complex: bool) void {
@@ -609,6 +627,24 @@ fn standardiseComplex(src_in: [*c]const u8, dest: [*c]u8) void {
     abi.complex_text.standardiseComplex(src_in, dest[0..abi.complex_text.STANDARDISED_COMPLEX_LENGTH]);
 }
 
+/// Restores the "Real:U{...}" register whose braces open just before `spelling`.
+/// False when the braces close on no unit expression, m/m included. A pure degree,
+/// radian or grad written as a unit value is restored as a tagged real.
+fn restoreUnitRegister(regist: i16, spelling: [*c]u8, value: [*c]u8) bool {
+    @setRuntimeSafety(true); // untrusted file input -- see calc_state.zig's panic decl
+    const closing = strchr(spelling, '}');
+    if (closing == null) return false;
+    closing[0] = 0;
+    var blob: abi.units.UnitBlob = undefined;
+    if (!unitParseAscii(spelling, &blob) or unitBlobIsEmpty(&blob)) return false;
+
+    var v34: abi.Real34 = undefined;
+    if (dataFileMode) dataFileCommaToPeriod(value);
+    _ = decQuadFromString(&v34.bytes, value, &ctxtReal34);
+    unitMaterialize(regist, &v34, &blob);
+    return true;
+}
+
 // Parse one register value (the inverse of registerToSaveString). `type_str`
 // (the 4-char type tag, possibly with a ":TAG[p]" suffix) and `value` are
 // mutated in place exactly as the C does. With the pool full reallocateRegister
@@ -620,7 +656,10 @@ pub fn restoreRegister(regist: i16, type_str: [*c]u8, value_in: [*c]u8, loaded_v
     var tag: u32 = amNone;
     var value = value_in;
 
-    if (type_str[4] == ':') {
+    if (option_unit_algebra and strncmp(type_str, unit_tag_open, unit_tag_open.len) == 0) {
+        if (restoreUnitRegister(regist, type_str + unit_tag_open.len, value)) return false;
+        type_str[4] = 0; // no unit expression in the braces: degrade to the bare Real
+    } else if (type_str[4] == ':') {
         const c5 = type_str[5];
         if (c5 == 'R') {
             tag = amRadian;
@@ -991,7 +1030,7 @@ pub export fn typedLineToRegister(regist: i16, line: [*c]u8, elements: *u32) cal
         value += 1;
     }
     const tagLength = @intFromPtr(value) - @intFromPtr(line);
-    if (value[0] == 0 or tagLength < 4 or tagLength > 15 or (tagLength > 4 and line[4] != ':')) {
+    if (value[0] == 0 or tagLength < 4 or tagLength >= aimBuffer1.len or (tagLength > 4 and line[4] != ':')) {
         return false;
     }
     value[0] = 0;

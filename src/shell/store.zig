@@ -16,6 +16,7 @@ const std = @import("std");
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 // The units DRG steps through after RESET: radian, grad and degree.
 const DRG_CONFIG_DEFAULT: u8 = (1 << 0) | (1 << 1) | (1 << 2);
 
@@ -154,6 +155,14 @@ extern const addition: [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TY
 extern const subtraction: [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS]Fn0;
 extern const multiplication: [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS]Fn0;
 extern const division: [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS]Fn0;
+extern fn unitDyadicCoreFor(op: *const [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS]Fn0) bool; // reached only under option_unit_algebra
+
+// Runs the operation matrix on the types of X and Y. A unit value has no row in it:
+// the unit engine does the operation, or refuses it, into X.
+pub fn dispatchDyadic(op: *const [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS]Fn0) void {
+    if (option_unit_algebra and unitDyadicCoreFor(op)) return;
+    op[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)].?();
+}
 
 // Config globals mirrored by STOCFG.
 extern var shortIntegerMode: u8;
@@ -579,7 +588,7 @@ fn storeOp(regist: u16, op: *const [NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBE
         const xType = getRegisterDataType(REGISTER_X);
         const yType = getRegisterDataType(REGISTER_Y);
         const integerOnly = (xType == dtShortInteger or xType == dtLongInteger) and (yType == dtShortInteger or yType == dtLongInteger);
-        op[xType][yType].?();
+        dispatchDyadic(op);
 
         copySourceRegisterToDestRegister(SAVED_REGISTER_Y, REGISTER_Y);
         if (integerOnly) {

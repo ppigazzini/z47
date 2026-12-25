@@ -1,0 +1,530 @@
+@ Index:  Chess and draughts board demo, full screen height, large numeric font.
+@ Tested: Four screens, chess mate, draughts setup, animated Opera Game, animated draughts game.
+@ Needs:  OPTION_ATEXT and OPTION_ATEXT_FONTS, and the 16 game glyphs ♔..♟ ⛀..⛃ in the numeric font.
+@ Input:  none.
+@ Output: a 240 by 240 board filling the screen height, with a 1 pixel divider down its right edge.
+@
+@ The board is 8 by 8 cells of 30 pixels, origin (0,0), so it fills the 240 pixel height. Dark squares
+@ are a grey dot stipple, light squares plain, and a black divider sits at x=240. Each piece is one
+@ glyph of the numeric font. The white pieces are an outline, so their body is first filled white from
+@ the matching solid black glyph, then the outline is drawn over it: a white body with a black edge and
+@ no box. Black pieces are the solid glyph alone. Chess pieces sit on the cell floor, draughts discs sit
+@ centred in the cell. The piece font is GRFNT 30, or 40 when BOLD is set; set the :GLYPH: constants to 20/22 for the standard font.
+@ A move lifts a man, hops it square by square and clears each square it leaves.
+@
+@ Main entries, all reached by XEQ:
+@   'BoardBig'  the whole demo, four screens, R/S advances each one.
+@   :GLYPH:     load the glyph strings, the stipple patterns and the font setting, once before drawing.
+@   :SETUPC:    load the chess start position into the model;  :SETUPD: the draughts start.
+@   :BOARD:     draw the empty board;  :SHOW: draw the board and every piece of the model.
+@   :PUT:       place one piece and draw its square, interface below.
+@
+@ Place a piece from the keyboard or a program:  file  rank  code  XEQ :PUT:
+@   file, rank and code sit on the stack in that order, code on top, file deepest.
+@   file 1..8 is a..h left to right, rank 1..8 is bottom to top.
+@   code in the Unicode order of the glyphs:
+@     chess    1 K  2 Q  3 R  4 B  5 N  6 P  white, 7..12 the same six black.
+@     draughts 13 man 14 king white, 15 man 16 king black.
+@
+@ Model and scratch registers:
+@   R00..R63  the 64 squares, a1=0 h8=63, square = (rank-1)*8 + (file-1), value = piece code or 0 empty.
+@   R64..R79  the 16 glyph strings, piece code c in R(63+c).  R80..R99  scratch.
+@   'PB' 'PS' the grey and solid AGRAPH patterns, R89 the second grey pattern, 'PF' 'PFB' the piece font and
+@   its bold variant, 30/40 numeric or 20/22 standard, 'ANI' the animation flag, 0 at once, 1 hops a move.
+; Chess and draughts glyph demo
+
+LBL 'BoardBig'
+  XEQ :GLYPH:
+  # chess set in all four font combinations: standard, standard bold, numeric, numeric bold
+  XEQ :SETUPC:
+  0 STO 'ANI' DROP𝑥
+  20 STO 'PF' DROP𝑥  XEQ :SHOW:  'Standard' STO 80  200 250 XEQ :CAP:  PAUSE 99
+  22 STO 'PF' DROP𝑥  XEQ :SHOW:  'Std bold' STO 80  200 250 XEQ :CAP:  PAUSE 99
+  30 STO 'PF' DROP𝑥  XEQ :SHOW:  'Numeric'  STO 80  200 250 XEQ :CAP:  PAUSE 99
+  40 STO 'PF' DROP𝑥  XEQ :SHOW:  'Num bold' STO 80  200 250 XEQ :CAP:  PAUSE 99
+  XEQ :GLYPH:
+  # reference: every piece on a light and a dark square
+  XEQ :SETUPA:
+  0 STO 'ANI' DROP𝑥
+  XEQ :SHOW:
+  'All men'   STO 80  200 250 XEQ :CAP:
+  'lt and dk' STO 80  180 250 XEQ :CAP:
+  PAUSE 99
+  # stage 1: chess checkmate position
+  XEQ :SETUPC:
+  0 STO 'ANI' DROP𝑥
+  XEQ :OPERA:
+  XEQ :SHOW:
+  'Opera Game' STO 80  200 250 XEQ :CAP:
+  'Rd8 mate'   STO 80  180 250 XEQ :CAP:
+  PAUSE 99
+  # stage 2: draughts setup
+  XEQ :SETUPD:
+  XEQ :SHOW:
+  'Draughts' STO 80  200 250 XEQ :CAP:
+  'setup'    STO 80  180 250 XEQ :CAP:
+  PAUSE 99
+  # stage 3: animate the chess game
+  XEQ :SETUPC:
+  XEQ :SHOW:
+  'Morphy 1858' STO 80  200 250 XEQ :CAP:
+  1 STO 'ANI' DROP𝑥
+  XEQ :OPERA:
+  'Rd8 mate' STO 80  180 250 XEQ :CAP:
+  PAUSE 99
+  # stage 4: animate the draughts game
+  XEQ :SETUPD:
+  XEQ :SHOW:
+  'Draughts' STO 80  200 250 XEQ :CAP:
+  1 STO 'ANI' DROP𝑥
+  XEQ :DRGAME:
+  PAUSE 99
+  RTN
+
+LBL :CAP:
+  # caption string R80 at X (stack) Y (stack), standard font
+  20 GRFNT DROP𝑥
+  1 GRMOD DROP𝑥
+  ATEXT 80
+  DROP𝑥 DROP𝑥
+  0 GRMOD DROP𝑥
+  RTN
+
+LBL :GLYPH:
+  # glyph strings, codes 1..16 -> R64..R79; stipple and solid patterns
+  '♔' STO 64  '♕' STO 65  '♖' STO 66  '♗' STO 67  '♘' STO 68  '♙' STO 69
+  '♚' STO 70  '♛' STO 71  '♜' STO 72  '♝' STO 73  '♞' STO 74  '♟' STO 75
+  '⛀' STO 76  '⛁' STO 77  '⛂' STO 78  '⛃' STO 79
+  30 WSIZE DROP𝑥
+  357913941 →int 10 STO 89 DROP𝑥
+  715827882 →int 10 STO 'PB' DROP𝑥
+  1073741823 →int 10 STO 'PS' DROP𝑥
+  30 STO 'PF' DROP𝑥                   ; piece font: 30 numeric, set 20 for the standard font
+  40 STO 'PFB' DROP𝑥                  ; bold variant: 40 numeric, set 22 for the standard font
+  FS? 'BOLD'
+  XEQ :PFBOLD:
+  RTN
+
+LBL :PFBOLD:
+  # BOLD flag set: pieces take the bold piece font
+  RCL 'PFB' STO 'PF' DROP𝑥
+  RTN
+
+LBL :CLR:
+  0 STO 80 DROP𝑥                        ; zero the 64 model squares R00..R63
+  64 STO 88 DROP𝑥
+  LBL :CL0:
+    0 STO →80
+    INCR 80
+    DSE 88
+    GTO :CL0:
+  RTN
+
+LBL :XY:
+  # square R80 -> f R83, rk R84, x R85, y R86; cell 30, origin (0,0)
+  @ x = file * 30, y = rank * 30, both the bottom-left pixel of the cell.
+  RCL 80 8 IDIV STO 84 DROP𝑥 DROP𝑥
+  RCL 80 8 MOD  STO 83 DROP𝑥 DROP𝑥
+  RCL 83 30 × STO 85 DROP𝑥
+  RCL 84 30 × STO 86 DROP𝑥
+  RTN
+
+LBL :DARK:
+  # X = 0 if square R80 is dark (grey), else 1
+  RCL 83 RCL 84 + 2 MOD
+  RTN
+
+LBL :FILLG:
+  # grey stipple cell at (R85,R86), mode 1 paints every pixel
+  1 GRMOD DROP𝑥
+  RCL 85 STO 83 DROP𝑥
+  30 STO 87 DROP𝑥
+  LBL :GP:
+    RCL 83 2 MOD x=+0?
+    GTO :GA:
+    RCL 86 RCL 83 AGRAPH 'PB' DROP𝑥 DROP𝑥
+    GTO :GN:
+    LBL :GA:
+    RCL 86 RCL 83 AGRAPH 89 DROP𝑥 DROP𝑥
+    LBL :GN:
+    INCR 83
+    DSE 87
+    GTO :GP:
+  RTN
+
+LBL :FILLW:
+  # solid white cell at (R85,R86)
+  2 GRMOD DROP𝑥
+  RCL 86 RCL 85
+  30 STO 87 DROP𝑥
+  LBL :WP:
+    AGRAPH 'PS'
+    DSE 87
+    GTO :WP:
+  DROP𝑥 DROP𝑥
+  0 GRMOD DROP𝑥
+  RTN
+
+LBL :CELLBG:
+  # paint the cell background of square R80: grey if dark, white if light
+  XEQ :XY:
+  XEQ :DARK:
+  x=+0?
+  GTO :CBD:
+  DROP𝑥
+  XEQ :FILLW:
+  RTN
+  LBL :CBD:
+  DROP𝑥
+  XEQ :FILLG:
+  RTN
+
+LBL :PIECE:
+  # draw piece code R82 at square R80, centred, white pieces filled white by their solid twin
+  @ R81 the outline glyph reg 63+code, R83 the x centre offset, R87 the lift above the floor,
+  @ R84 the solid twin reg for a white fill or 0.  ATEXT returns the end pen x, so the glyph
+  @ width is that value less the start x, and the left margin to centre it is (30 - width)/2.
+  @ The glyph is drawn twice in GRMOD 3 (xor): the two draws cancel, so the width is read with
+  @ no ink left on the cell.
+  XEQ :XY:                              ; square R80 -> file R83, rank R84, x R85, y R86
+  RCL 82 63 + STO 81 DROP𝑥              ; R81 = outline glyph register, 63 + code
+  RCL 'PF' GRFNT DROP𝑥                  ; select the piece font, 30 or 40
+  3 GRMOD DROP𝑥                         ; xor, so the width draws leave no ink
+  RCL 86 RCL 85 ATEXT →81               ; draw once; ATEXT returns the end pen x in X
+  STO 83 DROP𝑥                          ; keep that end x in R83
+  DROP𝑥
+  RCL 86 RCL 85 ATEXT →81               ; draw again; the two xor draws cancel to nothing
+  DROP𝑥 DROP𝑥
+  RCL 85 RCL 83 - 30 + 2 IDIV STO 83 DROP𝑥 DROP𝑥  ; R83 = (30 - width)/2, the centring margin
+  1 STO 87 DROP𝑥                        ; R87 = 1, the default lift off the floor
+  RCL 'PF' 30 - sign 1 +                ; font below 30?
+  x=+0?
+  XEQ :PSML:                            ; yes: lift a small font to centre
+  DROP𝑥
+  RCL 82 12 - sign 1 -                  ; code above 12, a draughts disc?
+  x=+0?
+  XEQ :PDMG:                            ; yes: lift it to the block centre
+  DROP𝑥
+  0 STO 84 DROP𝑥                        ; R84 = 0, no white fill unless set below
+  RCL 82 7 - sign 1 +                   ; code below 7, a white chess piece?
+  x=+0?
+  XEQ :PWCS:                            ; yes: set its solid twin for the fill
+  DROP𝑥
+  RCL 82 13 -                           ; code 13, the white draughts man?
+  x=+0?
+  XEQ :PWDS:                            ; yes: set its solid twin
+  DROP𝑥
+  RCL 82 14 -                           ; code 14, the white draughts king?
+  x=+0?
+  XEQ :PWDS:                            ; yes: set its solid twin
+  DROP𝑥
+  RCL 84 x=+0?                          ; no twin set?
+  GTO :POUT:                            ; then draw the outline only
+  XEQ :PFILL:                           ; else fill the interior white first
+  LBL :POUT:
+  DROP𝑥
+  0 GRMOD DROP𝑥                         ; black ink
+  RCL 86 RCL 87 + RCL 85 RCL 83 +       ; pen at the centred, lifted position
+  ATEXT →81                             ; draw the outline glyph over the fill
+  DROP𝑥 DROP𝑥
+  RTN
+
+LBL :PSML:
+  # a font smaller than the cell (GRFNT 20) is lifted off the floor to sit centred
+  7 STO 87 DROP𝑥
+  RTN
+
+LBL :PDMG:
+  # draughts discs 13..16 sit centred in the block, chess on the floor
+  9 STO 87 DROP𝑥
+  RTN
+
+LBL :PWCS:
+  # white chess 1..6: solid twin is the black piece six codes on
+  RCL 81 6 + STO 84 DROP𝑥
+  RTN
+
+LBL :PWDS:
+  # white draughts 13,14: solid twin is the black disc two codes on
+  RCL 81 2 + STO 84 DROP𝑥
+  RTN
+
+LBL :PFILL:
+  # fill the piece interior white with the solid twin R84, same place as the outline
+  2 GRMOD DROP𝑥
+  RCL 86 RCL 87 + RCL 85 RCL 83 +
+  ATEXT →84
+  DROP𝑥 DROP𝑥
+  RTN
+
+LBL :DRAWSQ:
+  # paint square R80: background then its piece if any
+  XEQ :CELLBG:
+  RCL →80 STO 82 DROP𝑥
+  RCL 82 x=+0?
+  GTO :DQX:
+  XEQ :PIECE:
+  LBL :DQX:
+  RTN
+
+LBL :BOARD:
+  # empty board: paint every cell background
+  CLLCD
+  0 STO 80 DROP𝑥
+  64 STO 88 DROP𝑥
+  LBL :BD:
+    XEQ :CELLBG:
+    INCR 80
+    DSE 88
+    GTO :BD:
+  XEQ :VLINE:
+  RTN
+
+LBL :VLINE:
+  # black divider at x=240, the full board height in eight 30px columns
+  0 GRMOD DROP𝑥
+  0 STO 87 DROP𝑥
+  8 STO 88 DROP𝑥
+  LBL :VL:
+    RCL 87 240 AGRAPH 'PS'
+    DROP𝑥 DROP𝑥
+    RCL 87 30 + STO 87 DROP𝑥
+    DSE 88
+    GTO :VL:
+  RTN
+
+LBL :SHOW:
+  # full redraw: board then every piece from the model
+  XEQ :BOARD:
+  0 STO 80 DROP𝑥
+  64 STO 88 DROP𝑥
+  LBL :SP:
+    RCL →80 STO 82 DROP𝑥
+    RCL 82 x=+0?
+    GTO :SPX:
+    XEQ :PIECE:
+    LBL :SPX:
+    INCR 80
+    DSE 88
+    GTO :SP:
+  RTN
+
+LBL :PUT:
+  # file rank code -> store in the model and draw that square
+  @ stack in:  Z = file 1..8, Y = rank 1..8, X = code 0..16.  Nothing is left on the stack.
+  @ square = (rank-1)*8 + (file-1).  R82 keeps the code, R80 the square, for :DRAWSQ:.
+  STO 82 DROP𝑥
+  1 - 8 × + 1 - STO 80 DROP𝑥
+  RCL 82 STO →80
+  XEQ :DRAWSQ:
+  RTN
+
+LBL :SETUPC:
+  # standard chess start, Unicode-order codes
+  XEQ :CLR:
+  3 STO 00  5 STO 01  4 STO 02  2 STO 03  1 STO 04  4 STO 05  5 STO 06  3 STO 07
+  8 STO 80 DROP𝑥
+  8 STO 88 DROP𝑥
+  LBL :CWP:
+    6 STO →80
+    INCR 80
+    DSE 88
+    GTO :CWP:
+  48 STO 80 DROP𝑥
+  8 STO 88 DROP𝑥
+  LBL :CBP:
+    12 STO →80
+    INCR 80
+    DSE 88
+    GTO :CBP:
+  9 STO 56  11 STO 57  10 STO 58  8 STO 59  7 STO 60  10 STO 61  11 STO 62  9 STO 63
+  RTN
+
+LBL :SETUPD:
+  # draughts: white men on ranks 0..2 dark squares, black men on ranks 5..7
+  XEQ :CLR:
+  0 STO 80 DROP𝑥
+  24 STO 88 DROP𝑥
+  LBL :DWS:
+    XEQ :XY:
+    XEQ :DARK:
+    x=+0?
+    XEQ :SW:
+    DROP𝑥
+    INCR 80
+    DSE 88
+    GTO :DWS:
+  40 STO 80 DROP𝑥
+  24 STO 88 DROP𝑥
+  LBL :DBS:
+    XEQ :XY:
+    XEQ :DARK:
+    x=+0?
+    XEQ :SB:
+    DROP𝑥
+    INCR 80
+    DSE 88
+    GTO :DBS:
+  RTN
+
+LBL :SW:
+  13 STO →80 DROP𝑥                      ; white draughts man, code 13, into square R80
+  RTN
+
+LBL :SB:
+  15 STO →80 DROP𝑥                      ; black draughts man, code 15, into square R80
+  RTN
+
+LBL :SETUPA:
+  # every piece on a light and a dark square: ranks 8,7 hold codes 1..8, ranks 6,5 codes 9..16
+  XEQ :CLR:
+  1 STO 56  2 STO 57  3 STO 58  4 STO 59  5 STO 60  6 STO 61  7 STO 62  8 STO 63
+  1 STO 48  2 STO 49  3 STO 50  4 STO 51  5 STO 52  6 STO 53  7 STO 54  8 STO 55
+  9 STO 40  10 STO 41  11 STO 42  12 STO 43  13 STO 44  14 STO 45  15 STO 46  16 STO 47
+  9 STO 32  10 STO 33  11 STO 34  12 STO 35  13 STO 36  14 STO 37  15 STO 38  16 STO 39
+  RTN
+
+LBL :MV2:
+  # from to -> move one piece; R90 from square, R91 to square
+  @ :OPERA: and :DRGAME: are lists of from-to square pairs, a1=0 h8=63, played in order.
+  @ With 'ANI' 0 the model is updated and redrawn in place; with 1 the piece hops the path.
+  STO 91 DROP𝑥
+  STO 90 DROP𝑥
+  XEQ :MV:
+  RTN
+
+LBL :MV2J:
+  STO 91 DROP𝑥                          ; move R90->R91 with no slide, clear the from-square then set the to-square
+  @ used for the castling pair, a king or rook set straight down on its target
+  STO 90 DROP𝑥
+  RCL →90 STO 82 DROP𝑥
+  0 STO →90
+  RCL 'ANI' x=+0?
+  GTO :MJN:
+  RCL 90 STO 80 DROP𝑥 XEQ :CELLBG:
+  RCL 91 STO 99 DROP𝑥
+  XEQ :DRWC:
+  PAUSE 2
+  LBL :MJN:
+  RCL 82 STO →91
+  RTN
+
+LBL :MVD2:
+  STO 91 DROP𝑥                          ; draughts move R90->R91; a jump over 10 squares apart is a capture
+  STO 90 DROP𝑥
+  XEQ :MV:
+  RCL 91 RCL 90 - |x| 10 - sign 1 - x=+0?
+  XEQ :JCAP:
+  RTN
+
+LBL :JCAP:
+  RCL 90 RCL 91 + 2 IDIV STO 80 DROP𝑥 DROP𝑥  ; remove the man jumped over, the square midway R90..R91
+  0 STO →80
+  RTN
+
+LBL :MV:
+  # lift the code off R90, clear it, animate if 'ANI' set, land it on R91
+  RCL →90 STO 82 DROP𝑥
+  0 STO →90
+  RCL 'ANI' x=+0?
+  GTO :MVN:
+  XEQ :HOP:
+  LBL :MVN:
+  RCL 82 STO →91
+  RTN
+
+LBL :HOP:
+  # slide the piece from R90 to R91 one square at a time, erasing each square left behind
+  @ R92..R95 the from and to files and ranks, R96 R97 the file and rank steps -1 0 or 1,
+  @ R98 the number of squares, R99 the current square.  A knight jump (product of the leg
+  @ lengths is not 2) is drawn in one move, the :KNT: branch, not slid.
+  RCL 90 STO 80 DROP𝑥 XEQ :XY:
+  RCL 83 STO 92 DROP𝑥
+  RCL 84 STO 93 DROP𝑥
+  XEQ :CELLBG:
+  RCL 91 STO 80 DROP𝑥 XEQ :XY:
+  RCL 83 STO 94 DROP𝑥
+  RCL 84 STO 95 DROP𝑥
+  RCL 94 RCL 92 - |x|  RCL 95 RCL 93 - |x|  ×  2 -
+  x=+0?
+  GTO :KNT:
+  RCL 94 RCL 92 - sign STO 96 DROP𝑥
+  RCL 95 RCL 93 - sign STO 97 DROP𝑥
+  RCL 94 RCL 92 - |x|  RCL 95 RCL 93 - |x|  max STO 98 DROP𝑥
+  RCL 90 STO 99 DROP𝑥
+  RCL 98 STO 77 DROP𝑥
+  LBL :HPL:
+    RCL 99 RCL 96 + RCL 97 8 × + STO 99 DROP𝑥
+    XEQ :DRWC:
+    PAUSE 2
+    RCL 99 RCL 91 - x=+0?
+    GTO :HPK:
+    XEQ :CLRC:
+    LBL :HPK:
+    DSE 77
+    GTO :HPL:
+  RTN
+  LBL :KNT:
+  RCL 91 STO 99 DROP𝑥
+  XEQ :DRWC:
+  PAUSE 2
+  RTN
+
+LBL :DRWC:
+  RCL 99 STO 80 DROP𝑥                   ; redraw square R99, cell background then its piece
+  XEQ :CELLBG:
+  XEQ :PIECE:
+  RTN
+
+LBL :CLRC:
+  RCL 99 STO 80 DROP𝑥                   ; clear square R99 back to its empty cell background
+  XEQ :CELLBG:
+  RTN
+
+LBL :OPERA:
+  @ Opera Game, Morphy 1858: from-to square pairs in play order
+  12 28 XEQ :MV2:
+  52 36 XEQ :MV2:
+   6 21 XEQ :MV2:
+  51 43 XEQ :MV2:
+  11 27 XEQ :MV2:
+  58 30 XEQ :MV2:
+  27 36 XEQ :MV2:
+  30 21 XEQ :MV2:
+   3 21 XEQ :MV2:
+  43 36 XEQ :MV2:
+   5 26 XEQ :MV2:
+  62 45 XEQ :MV2:
+  21 17 XEQ :MV2:
+  59 52 XEQ :MV2:
+   1 18 XEQ :MV2:
+  50 42 XEQ :MV2:
+   2 38 XEQ :MV2:
+  49 33 XEQ :MV2:
+  18 33 XEQ :MV2:
+  42 33 XEQ :MV2:
+  26 33 XEQ :MV2:
+  57 51 XEQ :MV2:
+   4  2 XEQ :MV2J:
+   0  3 XEQ :MV2J:
+  56 59 XEQ :MV2:
+   3 51 XEQ :MV2:
+  59 51 XEQ :MV2:
+   7  3 XEQ :MV2:
+  52 44 XEQ :MV2:
+  33 51 XEQ :MV2:
+  45 51 XEQ :MV2:
+  17 57 XEQ :MV2:
+  51 57 XEQ :MV2:
+   3 59 XEQ :MV2:
+  RTN
+
+LBL :DRGAME:
+  @ draughts game: from-to square pairs in play order
+  20 27 XEQ :MVD2:
+  45 38 XEQ :MVD2:
+  27 34 XEQ :MVD2:
+  43 25 XEQ :MVD2:
+  18 32 XEQ :MVD2:
+  RTN
+.END.

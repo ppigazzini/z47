@@ -125,6 +125,10 @@ KNOWN_FUNC_MAP = {
     "SER_fnUsbMode": "ext_fnUsbMode",
     "SER_fnGetUsbMode": "ext_fnGetUsbMode",
     "SER_fnUsbModeBit": "ext_fnUsbModeBit",
+    # The T47_* macros follow OPTION_T47REMOTE the same way, and defines.h defines it
+    # wherever it defines OPTION_SERCON.
+    "T47_fnGetFlag": "ext_fnGetSystemFlag",
+    "T47_SetSetting": "ext_SetSetting",
 }
 
 

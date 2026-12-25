@@ -10,8 +10,7 @@
 // fnClPAll is NOT exported here, so it does not collide with the canonical owner:
 // program_clear.zig exports `pub export fn fnClPAll` (a faithful copy of
 // manage.c's fnClPAll body). The internal callers below (_clearProgram / fnClP)
-// invoke that canonical fnClPAll through the `program_clear` import. This owner also provides
-// z47_frontier_program_current_program_in_ram, defined below as a pub fn.
+// invoke that canonical fnClPAll through the `program_clear` import.
 //
 // manage.c carries no build-option guard, so the bodies of scanLabelsAndPrograms
 // and fnPem are ported in full.
@@ -38,6 +37,7 @@ const option_structured_pgm: bool = frontier_build_options.option_structured_pgm
 // OPTION_DRG_CFG: DRG during number entry chooses the unit of the literal, and a
 // D.MS literal shows its marks as it is typed.
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 const DRG_NIM_BIT: u3 = 5;
 // structured.h defines OPTION_STRUCT_INDENT inside the OPTION_STRUCTURED_PGM guard,
 // so the editor indents a structure's body exactly when the structures are compiled
@@ -135,6 +135,9 @@ const NP_COMPLEX_EXPONENT: u8 = 9;
 const NP_HP32SII_DENOMINATOR: u8 = 10;
 const NP_COMPLEX_FRACTION_DENOMINATOR: u8 = 11;
 const NP_COMPLEX_HP32SII_DENOMINATOR: u8 = 12;
+const NP_INT_UNIT: u8 = 13;
+const NP_REAL_FLOAT_UNIT: u8 = 14;
+const NP_REAL_EXPONENT_UNIT: u8 = 15;
 
 const PTP_STATUS: u16 = 7680;
 const PTP_DISABLED: u16 = 7680;
@@ -168,6 +171,7 @@ const STRING_SHORT_INTEGER: u8 = 7;
 const STRING_LONG_INTEGER: u8 = 8;
 const STRING_REAL34: u8 = 9;
 const STRING_COMPLEX34: u8 = 10;
+const STRING_UNIT_REAL34: u8 = 23;
 const STRING_TIME: u8 = 11;
 const STRING_DATE: u8 = 12;
 const STRING_ANGLE_RADIAN: u8 = 18;
@@ -262,6 +266,7 @@ const ITM_MULPI2: u16 = 118;
 const ITM_RAD2: u16 = 119;
 const ITM_LITERAL: u16 = 114;
 const ITM_ENTER: u16 = 35;
+const ITM_SHOW: i16 = 1742;
 const ITM_LBL: u16 = 1;
 const ITM_0: i16 = 540;
 const ITM_1: i16 = 541;
@@ -408,6 +413,8 @@ extern var dynamicMenuItem: i16; // int16_t dynamicMenuItem;
 extern var lastIntegerBase: u32; // uint32_t lastIntegerBase;
 extern var decodedIntegerBase: u32; // uint32_t decodedIntegerBase;
 extern var nimNumberPart: u8; // uint8_t nimNumberPart;
+extern var showFunctionNameItem: i16;
+extern var showFunctionNameCounter: i16;
 extern var editingLiteralType: u8; // uint8_t editingLiteralType;
 extern var nimPolarAngularMode: u8;
 extern var drgConfig: u8;
@@ -509,9 +516,6 @@ const c_fnT_ARROW = @extern(FnPtr, .{ .name = "fnT_ARROW" });
 // ---------------------------------------------------------------------------
 fn stringByteLength(s: [*c]const u8) i32 {
     return @intCast(strlen(s));
-}
-fn absI(x: i32) i32 {
-    return if (x < 0) -x else x;
 }
 fn maxI(a: i32, b: i32) i32 {
     return if (a > b) a else b;
@@ -1091,9 +1095,9 @@ pub export fn fnPem(unusedButMandatoryParameter: u16) callconv(.c) void {
         pemCursorIsZerothStep = false;
     }
 
-    const progStepAbs: i32 = absI(programList[currentProgramNumber - 1].step);
-    currentStepNumber = @intCast(@as(i32, @intCast(currentLocalStepNumber)) + progStepAbs - 1);
-    firstDisplayedStepNumber = @intCast(@as(i32, @intCast(firstDisplayedLocalStepNumber)) + progStepAbs - 1);
+    const programStep: i32 = programList[currentProgramNumber - 1].step;
+    currentStepNumber = @intCast(@as(i32, @intCast(currentLocalStepNumber)) + programStep - 1);
+    firstDisplayedStepNumber = @intCast(@as(i32, @intCast(firstDisplayedLocalStepNumber)) + programStep - 1);
     step = firstDisplayedStep;
     programListEnd = false;
     lastProgramListEnd = false;
@@ -1138,7 +1142,7 @@ pub export fn fnPem(unusedButMandatoryParameter: u16) callconv(.c) void {
         abi.fmtBufZ(tmpString[0..2560], "{d:0>4}:" ++ STD_SPACE_4_PER_EM, .{@as(u32, @intCast(@as(c_int, @intCast(@as(i32, firstDisplayedLocalStepNumber) + @as(i32, line) - lineOffset + lineOffsetTam))))});
         if (@as(i32, @intCast(firstDisplayedStepNumber)) + @as(i32, line) - lineOffset == @as(i32, @intCast(currentStepNumber))) {
             tamOverPemYPos = @intCast(Y_POSITION_OF_REGISTER_T_LINE + 21 * @as(i32, line));
-            const vm: c_int = if ((pemCursorIsZerothStep and tam.mode == 0 and aimBuffer[0] == 0) or (tam.mode != 0 and (programList[currentProgramNumber - 1].step > 0))) vmNormal else vmReverse;
+            const vm: c_int = if ((pemCursorIsZerothStep and tam.mode == 0 and aimBuffer[0] == 0) or tam.mode != 0) vmNormal else vmReverse;
             _ = frontier_screen.showString(tmpString, &standardFont, @intCast(pemLeftOffset(@intCast(tamOverPemYPos))), tamOverPemYPos, vm, @intFromBool(false), @intFromBool(true));
             if (vm == vmReverse) {
                 padSelectedRowNumber(@intCast(tamOverPemYPos));
@@ -1211,7 +1215,7 @@ pub export fn fnPem(unusedButMandatoryParameter: u16) callconv(.c) void {
             }
             frontier_decode.decodeOneStep(step);
             if (@as(i32, @intCast(firstDisplayedStepNumber)) + @as(i32, line) - lineOffset == @as(i32, @intCast(currentStepNumber)) and tam.mode == 0) {
-                if (getSystemFlag(FLAG_ALPHA)) {
+                if (getSystemFlag(FLAG_ALPHA) and !frontier_bufferize.inNimUnitPart()) {
                     const tmpChar = tmpString[4];
                     tmpString[4] = 0;
                     const isRem = strcmp(tmpString, "REM ") == 0;
@@ -1749,6 +1753,10 @@ pub export fn pemAddNumber(item: i16, doInsertInProgram: bool) callconv(.c) void
                     tmpPtr[0] = STRING_COMPLEX34;
                     tmpPtr += 1;
                 },
+                NP_INT_UNIT, NP_REAL_FLOAT_UNIT, NP_REAL_EXPONENT_UNIT => {
+                    tmpPtr[0] = STRING_UNIT_REAL34;
+                    tmpPtr += 1;
+                },
                 else => {
                     tmpPtr[0] = STRING_LONG_INTEGER;
                     tmpPtr += 1;
@@ -1777,6 +1785,12 @@ pub export fn pemAddNumber(item: i16, doInsertInProgram: bool) callconv(.c) void
 // pemCloseNumberInput (public)
 // ===========================================================================
 pub export fn pemCloseNumberInput() callconv(.c) void {
+    if (option_unit_algebra) {
+        if (frontier_bufferize.inNimUnitPart() and !frontier_bufferize.nimUnitPartValid()) { // a unit that is not one keeps the entry open under its error, as in NIM: nothing is written
+            return;
+        }
+        frontier_bufferize.nimUnitTrimExponent();
+    }
     frontier_bufferize.nimCompleteNumber();
     if (editingLiteralType > 0) { // For EDIT: close with right data/angle type
         switch (editingLiteralType) {
@@ -1939,6 +1953,16 @@ pub export fn pemCloseNumberInput() callconv(.c) void {
                     tmpPtr += 1;
                 }
             },
+            NP_INT_UNIT, NP_REAL_FLOAT_UNIT, NP_REAL_EXPONENT_UNIT => {
+                const lastChar: usize = @intCast(frontier_char_string.stringLastGlyph(aimBuffer));
+                if (aimBuffer[lastChar] == '_') { // no unit expression, the number is plain
+                    aimBuffer[lastChar] = 0;
+                    tmpPtr[0] = if (nimNumberPart == NP_INT_UNIT) STRING_LONG_INTEGER else STRING_REAL34;
+                } else {
+                    tmpPtr[0] = STRING_UNIT_REAL34;
+                }
+                tmpPtr += 1;
+            },
             else => {
                 tmpPtr[0] = STRING_LONG_INTEGER;
                 tmpPtr += 1;
@@ -1952,6 +1976,9 @@ pub export fn pemCloseNumberInput() callconv(.c) void {
         deleteStepsFromTo(currentStep, frontier_next_step.findNextStep(currentStep));
     }
 
+    if (option_unit_algebra and frontier_bufferize.inNimUnitPart()) {
+        frontier_bufferize.nimUnitMenusPop();
+    }
     aimBuffer[0] = '!';
     nimNumberPart = NP_EMPTY;
     lastIntegerBase = 0;
@@ -2073,6 +2100,27 @@ pub export fn insertStepInProgram(newFunc: i16) callconv(.c) void {
         firstDisplayedLocalStepNumber = 0;
     }
 
+    if (option_unit_algebra and frontier_bufferize.inNimUnitPart()) {
+        // The unit of a number is being typed: a glyph goes into the unit part, where
+        // numlock and the case toggle apply as they do to alpha entry. Anything else
+        // closes it with its unit as ENTER does, or keeps the entry open under its
+        // error when the unit is not one.
+        var glyph = func;
+        if (frontier_bufferize.nimUnitPartChar(func)) {
+            glyph = @bitCast(numlockReplacements(0, func, getSystemFlag(FLAG_NUMLOCK), shiftF, shiftG));
+            if (alphaCase == AC_LOWER and ITM_A <= glyph and glyph <= ITM_Z) {
+                glyph += ITM_a - ITM_A;
+            }
+        }
+        pemAddNumber(glyph, true);
+        showFunctionNameItem = 0;
+        showFunctionNameCounter = 0;
+        if (frontier_bufferize.inNimUnitPart() or frontier_bufferize.nimUnitPartChar(func) or func == ITM_ENTER) {
+            return;
+        }
+        // The number closed: the function's own step follows it, as after a plain number.
+    }
+
     if (func == ITM_AIM or (tam.mode == 0 and getSystemFlag(FLAG_ALPHA))) {
         if (aimBuffer[0] != 0 and !getSystemFlag(FLAG_ALPHA)) {
             pemCloseNumberInput();
@@ -2117,6 +2165,9 @@ pub export fn insertStepInProgram(newFunc: i16) callconv(.c) void {
         pemAddNumber(func, true);
         return;
     } else if (nimNumberPart == NP_INT_BASE) {
+        return;
+    } else if (option_unit_algebra and func == ITM_SHOW and aimBuffer[0] != 0 and !getSystemFlag(FLAG_ALPHA) and lastIntegerBase == 0 and (nimNumberPart == NP_INT_10 or nimNumberPart == NP_REAL_FLOAT_PART or nimNumberPart == NP_REAL_EXPONENT)) { // f . opens the unit part of the number
+        pemAddNumber(func, true);
         return;
     } else if (ufunc == ITM_CONSTpi and aimBuffer[0] != 0 and !getSystemFlag(FLAG_ALPHA) and frontier_bufferize.nimPiAfterI()) {
         pemCloseNumberInput();
@@ -2440,6 +2491,23 @@ pub export fn insertUserItemInProgram(func: i16, funcParam: [*c]const u8) callco
     }
 }
 
+// Inserts a parameterized item with its numeric value already decided: a UNITS cell or
+// an assigned unit key. addStepInProgram owns the cursor, so the step lands after the
+// current one with the pointer on it. The TAM slots only take the parameter in and
+// come back untouched.
+pub export fn insertNumericParamItemInProgram(func: i16, param: u16) callconv(.c) void {
+    const savedAlpha = tam.alpha;
+    const savedIndirect = tam.indirect;
+    const savedValue = tam.value;
+    tam.alpha = false;
+    tam.indirect = false;
+    tam.value = @bitCast(param);
+    addStepInProgram(func);
+    tam.alpha = savedAlpha;
+    tam.indirect = savedIndirect;
+    tam.value = savedValue;
+}
+
 // ===========================================================================
 // addStepInProgram (public)
 // ===========================================================================
@@ -2603,13 +2671,6 @@ pub export fn getNumberOfSteps() callconv(.c) u16 {
         }
         return numberOfSteps;
     } else {
-        return @intCast(absI(programList[currentProgramNumber].step - programList[currentProgramNumber - 1].step));
+        return @intCast(programList[currentProgramNumber].step - programList[currentProgramNumber - 1].step);
     }
-}
-
-// ===========================================================================
-// z47_frontier_program_current_program_in_ram — helper used by program_clear.zig.
-// ===========================================================================
-pub fn z47_frontier_program_current_program_in_ram() bool {
-    return programList[currentProgramNumber - 1].step > 0;
 }

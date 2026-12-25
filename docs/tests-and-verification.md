@@ -227,8 +227,9 @@ touched, for example:
   stops reaching a branch turns it red.
 - `zig build t47_dsl_parity` (the T47 DSL). It runs the spec scripts,
   upstream's `res/SCRIPTS` except the benchmark, the commands in
-  `../build/tests/t47/dsl_commands.txt` and the `--dslcommands` table through
-  the simulator that compiles upstream's `dsl.c` and `value.c` and through the
+  `../build/tests/t47/dsl_commands.txt`, the `--hwtest` files and the
+  `--dslcommands` table through the simulator that compiles upstream's `dsl.c`,
+  `value.c`, `remote.c` and `hwtest.c` and through the
   product R47 simulator, each in a sandbox holding a copy of `res/`. It compares
   what each run prints on both streams, less the elapsed time a status line
   starts with, how it ends and the files it leaves, and fails when the corpus

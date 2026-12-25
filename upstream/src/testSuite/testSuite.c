@@ -95,6 +95,20 @@ void covLoadPgmLongLabel(uint16_t unusedButMandatoryParameter);
 void covRestoreWeekRule(uint16_t unusedButMandatoryParameter);
 void covLoadStateLongLabel(uint16_t unusedButMandatoryParameter);
 void covIterationTi(uint16_t which);
+#if defined(OPTION_UNIT_ALGEBRA)
+void covUnitCompareTi(uint16_t unusedButMandatoryParameter);
+void covUnitExpr(uint16_t which);
+void covNimUnitAttach(uint16_t which);
+void covUnitExactExponent(uint16_t op);
+void covUnitDigits(uint16_t op);
+void covUnitEqual(uint16_t unusedButMandatoryParameter);
+void covUnitEditRoundTrip(uint16_t which);
+void covUnitKeyCaption(uint16_t unusedButMandatoryParameter);
+void covUnitSolveRefuse(uint16_t unusedButMandatoryParameter);
+void covUnitAssign(uint16_t which);
+void covUnitAssignRoundtrip(uint16_t unusedButMandatoryParameter);
+void covUnitAssignName(uint16_t which);
+#endif // OPTION_UNIT_ALGEBRA
 void covExportLongLiteral(uint16_t unusedButMandatoryParameter);
 void covComparisonTi(uint16_t which);
 void covCheckValueTi(uint16_t which);
@@ -108,6 +122,8 @@ void covDecimalDisplay(uint16_t which);
 void covScreenFma(uint16_t unusedButMandatoryParameter);
 void covPrinterNumber(uint16_t unusedButMandatoryParameter);
 void covExpFixedTag(uint16_t which);
+void covExpFixedKey(uint16_t which);
+void covBinaryPrefix(uint16_t which);
 void covRegParam(uint16_t options);
 void covIndirectRegParam(uint16_t localCount);
 void covDerivPgm(uint16_t order);
@@ -295,6 +311,7 @@ const funcTest_t funcTestNoParam[] = {
   {"fnAlphaLeng",                fnAlphaLeng                    },
   {"fnAlphaPos",                 fnAlphaPos                     },
   {"fnAlphaIP",                  fnAlphaIP                      },
+  {"fn42AlphaRecall",            fn42AlphaRecall                },
   {"fnAlphaRL",                  fnAlphaRL                      },
   {"fnAlphaRR",                  fnAlphaRR                      },
   {"fnAlphaSL",                  fnAlphaSL                      },
@@ -334,6 +351,28 @@ const funcTest_t funcTestNoParam[] = {
   {"fnDataShortIntSignCov",      covDataShortIntSign,          1 },
   {"covConvToSI",                covConvToSI,                 1 },
   {"covConvFromSI",              covConvFromSI,               1 },
+  {"fnUnitOp",                   fnUnitOp                       },
+  {"fnUnitPfx",                  fnUnitPfx                      },
+  {"fnEngExpLeft",               fnEngExpLeft                   },
+  {"fnEngExpRight",              fnEngExpRight                  },
+  {"fnUBase",                    fnUBase                        },
+  {"fnUBaseFrom",                fnUBaseFrom                    },
+  {"fnUVal",                     fnUVal                         },
+  {"fnUnitConvertYX",            fnUnitConvertYX                },
+  {"fnToUnit",                   fnToUnit                       },
+  {"fnUFact",                    fnUFact                        },
+  {"fnUnitCompareTiCov",         covUnitCompareTi,            1 },
+  {"fnUnitExprCov",              covUnitExpr,                 1 },
+  {"fnNimUnitAttachCov",         covNimUnitAttach,            1 },
+  {"fnUnitExactExponentCov",     covUnitExactExponent,        1 },
+  {"fnUnitDigitsCov",            covUnitDigits,               1 },
+  {"fnUnitEqualCov",             covUnitEqual,                1 },
+  {"fnUnitEditRoundTripCov",     covUnitEditRoundTrip,        1 },
+  {"fnUnitKeyCaptionCov",        covUnitKeyCaption,           1 },
+  {"fnUnitSolveRefuseCov",       covUnitSolveRefuse,          1 },
+  {"fnUnitAssignCov",            covUnitAssign,               1 },
+  {"fnUnitAssignRoundtripCov",   covUnitAssignRoundtrip,      1 },
+  {"fnUnitAssignNameCov",        covUnitAssignName,           1 },
   {"fnPlotReset",                fnPlotReset                    },
   {"fnEqSetCov",                 covEqSet,                    1 },
   {"fnEqClearCov",               covEqClear,                  1 },
@@ -387,6 +426,8 @@ const funcTest_t funcTestNoParam[] = {
   {"fnScreenFmaCov",             covScreenFma,                1 },
   {"fnPrinterNumberCov",         covPrinterNumber,            1 },
   {"fnExpFixedTagCov",           covExpFixedTag,              1 },
+  {"fnExpFixedKeyCov",           covExpFixedKey,              1 },
+  {"fnBinaryPrefixCov",          covBinaryPrefix,             1 },
   {"fnRegParamCov",              covRegParam,                 1 },
   {"fnIndirectRegParamCov",      covIndirectRegParam,         1 },
   {"fnDerivPgmCov",              covDerivPgm,                 1 },
@@ -2039,6 +2080,355 @@ void covIterationTi(uint16_t which) {
   temporaryInformation = TI_NO_INFO;
 }
 
+#if defined(OPTION_UNIT_ALGEBRA)
+void covUnitCompareTi(uint16_t unusedButMandatoryParameter) {
+  // Run x<? against R00 and leave the answer state in X: 2 when TI_TRUE, 1 when TI_FALSE, 0 when
+  // the comparison left no answer. A refused unit comparison must raise the type error alone;
+  // TI_FALSE would take the Z register line on screen and hide the message.
+  temporaryInformation = TI_NO_INFO;
+  fnXLessThan(0);
+  const int32_t answer = temporaryInformation == TI_TRUE ? 2 : temporaryInformation == TI_FALSE ? 1 : 0;
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(answer, REGISTER_REAL34_DATA(REGISTER_X));
+  temporaryInformation = TI_NO_INFO;
+}
+
+// Typed unit expressions: the ascii spelling, nonsense, and the glyphs the keys and the display put in the buffer. Shared by the
+// UEXPR prompt and the unit typed after a number in NIM.
+static const char *const unitTyped[] = {
+  "mV",                                                                        //  0 the ascii spelling
+  "flurbs",                                                                    //  1 nonsense
+  STD_SUP_1 "/mm",                                                             //  2 the display's own reciprocal
+  STD_mu "V",                                                                  //  3 the Greek letter, alpha-omega menu and the symbols' own
+  STD_MICRO "V",                                                               //  4 the micro sign, ALPHAMATH menu
+  "k" STD_OMEGA,                                                               //  5 ohm
+  STD_DEGREE "C",                                                              //  6 degree
+  "N" STD_DOT "m",                                                             //  7 the raised dot
+  "kg" STD_CROSS "m" STD_DIVIDE "s" STD_SUP_2,                                 //  8 the operator keys and a superscript digit
+  "m" STD_SUP_MINUS STD_SUP_1,                                                 //  9 a superscript minus
+  "m" STD_SUP_0 STD_SUP_DOT STD_SUP_5,                                         // 10 the display's half exponent
+  "m" STD_SUP_0 STD_SUP_COMMA STD_SUP_5,                                       // 11 the same under a comma radix
+  "tr oz",                                                                     // 12 a space
+  STD_A_RING,                                                                  // 13 the angstrom glyph
+  STD_DEGREE,                                                                  // 14 the degree alone
+  "s",                                                                         // 15 onto a unit value: the expression multiplies, as the key would
+  "1/s",                                                                       // 16 and 1/s divides
+  "",                                                                          // 17 nothing typed
+  "Btu/(ft" STD_SUP_2 STD_CROSS "h" STD_CROSS STD_DEGREE "F)",                 // 18 the HP-48 manual's own example: the group divides by all three
+  "(m/s)^2",                                                                   // 19 a group raised to a power
+  "kg/(m" STD_CROSS "(s^2))",                                                  // 20 a group inside a group
+  "(m^0.5)^0.5",                                                               // 21 off the half-unit grid
+  "(m",                                                                        // 22 unbalanced
+  "eV/kB",                                                                     // 23 the one symbol with its own slash
+  "hpE",                                                                       // 24 the subscript spelled as the glyph is drawn
+  "hp" STD_UK,                                                                 // 25 the UK mark itself
+  "gal" STD_US,                                                                // 26 and the US mark
+  "(((m)))",                                                                   // 27 the deepest nesting the reader takes
+  "((((m))))",                                                                 // 28 one deeper
+  "()",                                                                        // 29 an empty group
+  "VAr",                                                                       // 30 the reactive power is var, lower case; every other case is refused
+  "VAR",                                                                       // 31
+  "Var",                                                                       // 32
+  "VA",                                                                        // 33 apparent power spelled whole: V.A
+  "kVA",                                                                       // 34 the prefix binds to the volt: kV.A
+  "MVA",                                                                       // 35
+  STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING
+  STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING STD_A_RING,  // 36 the glyph with the longest spelling, past the ascii buffer
+  "kg" STD_DOT "m" STD_SUP_2 "/s" STD_SUP_3 "/A/K/mol",                        // 37 longer than the names the prompt takes elsewhere
+};
+
+void covUnitExpr(uint16_t which) {
+  if(which >= sizeof(unitTyped) / sizeof(unitTyped[0])) {
+    return;
+  }
+  strcpy(aimBuffer, unitTyped[which]);
+  fnUnitExpr(0);
+  aimBuffer[0] = 0;
+}
+
+void covUnitExactExponent(uint16_t op) {
+  // The same unit on both sides of + or - takes no scaling: a repeating factor would leave the round trip an ulp off, which the
+  // harness's 30-digit compare cannot see. The result's decimal exponent can: 0 for an exact 0 or 62, -37 for the 1E-37 residue
+  // or a 0E-37. X comes back as that exponent, a long integer.
+  if(op == 0) {
+    fnSubtract(0);
+  }
+  else {
+    fnAdd(0);
+  }
+  if(getRegisterDataType(REGISTER_X) != dtUnitReal34 && getRegisterDataType(REGISTER_X) != dtReal34) {
+    return;
+  }
+  int32_t exponent = real34GetExponent(REGISTER_REAL34_DATA(REGISTER_X));
+  longInteger_t li;
+  longIntegerInit(li);
+  int32ToLongInteger(exponent, li);
+  convertLongIntegerToLongIntegerRegister(li, REGISTER_X);
+  longIntegerFree(li);
+}
+
+void covUnitDigits(uint16_t op) {
+  // All 34 digits of a result, as a string in X: the harness compares two reals to 30 digits, which does not show the digits a subtraction cancelled.
+  // 5 is 1/x as a program step that is refused, where no undo runs, and answers for LASTx. 6 is a refused root in the same way, and answers for Y.
+  const uint8_t savedRunStop = programRunStop;
+  real34_t      digits;
+  char          text[80];
+
+  switch(op) {
+    case 0: fnUnitConvertYX(0); break;
+    case 1: fnAdd(0);           break;
+    case 2: fnMultiply(0);      break;
+    case 3: reallyRunFunction(ITM_cos, NOPARAM); break;                        // through the item: SIN, COS and TAN take an angle unit by the function that is running
+    case 4: reallyRunFunction(ITM_sin, NOPARAM); break;
+    case 5: {
+      programRunStop = PGM_RUNNING;
+      fnInvert(0);
+      programRunStop = savedRunStop;
+      copySourceRegisterToDestRegister(REGISTER_L, REGISTER_X);
+      break;
+    }
+    case 6: {
+      programRunStop = PGM_RUNNING;
+      fnXthRoot(0);
+      programRunStop = savedRunStop;
+      copySourceRegisterToDestRegister(REGISTER_Y, REGISTER_X);
+      break;
+    }
+    default: return;
+  }
+  strcpy(text, "not a real");
+  if(getRegisterDataType(REGISTER_X) == dtUnitReal34 || getRegisterDataType(REGISTER_X) == dtReal34) {
+    real34Reduce(REGISTER_REAL34_DATA(REGISTER_X), &digits);
+    real34ToString(&digits, text);
+    if(getRegisterDataType(REGISTER_X) == dtUnitReal34) {
+      strcat(text, " ");
+      unitToAsciiString(REGISTER_UNIT_BLOB(REGISTER_X), text + strlen(text));
+    }
+  }
+  reallocateRegister(REGISTER_X, dtString, TO_BLOCKS(strlen(text) + 1), amNone);
+  strcpy(REGISTER_STRING_DATA(REGISTER_X), text);
+}
+
+void covUnitEqual(uint16_t unusedButMandatoryParameter) {
+  // x=? against R00, the answer in X: 2 when TI_TRUE, 1 when TI_FALSE, 0 when the comparison left no answer.
+  temporaryInformation = TI_NO_INFO;
+  fnXEqualsTo(0);
+  const int32_t answer = temporaryInformation == TI_TRUE ? 2 : temporaryInformation == TI_FALSE ? 1 : 0;
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(answer, REGISTER_REAL34_DATA(REGISTER_X));
+  temporaryInformation = TI_NO_INFO;
+}
+
+void covUnitKeyCaption(uint16_t unusedButMandatoryParameter) {
+  // The caption 42KEY takes from the alpha register K for key 1, as a string in X
+  keyGto(1, 0);
+  reallocateRegister(REGISTER_X, dtString, TO_BLOCKS(strlen(programmableMenu.itemName[0]) + 1), amNone);
+  strcpy(REGISTER_STRING_DATA(REGISTER_X), programmableMenu.itemName[0]);
+  programmableMenu.itemName[0][0] = 0;
+}
+
+void covUnitEditRoundTrip(uint16_t which) {
+  // EDIT on a unit value spells its blob with unitToAsciiString into the unit part and ENTER parses it back through unitParseTyped,
+  // so every spelling a register can contain must come back as the same blob. Sweeps every row a register can contain (the powered
+  // and the compound spellings decompose on entry and never reach one) to the powers 1, 2, -1, 3 and 0.5 with the prefixes none, k and u where the
+  // row takes one, stored as unitPrefixApply stores them, then a handful of compounds. X comes back as the mismatch count (which 0)
+  // or the number of spellings tried (which 1), a long integer. Every prefix is tried, not a sample: a prefixed spelling that is read
+  // back as a row of another dimension is what unitPrefixForbidden exists to prevent, and a sample of three would miss it.
+  static const int8_t exp2s[] = { 2, 4, -2, 6, 1 };
+  static const char * const compounds[] = { "kg*m/s^2", "m/s", "1/s", "kg*m^2/s^3/A", "m^0.5", "kg*m^2/s^3/A/K/mol", "1/m^13", "uohm", "ftUS", "degC", "m*degF" };
+  char ascii[UNIT_ASCII_MAX + 1];
+  unitBlob_t blob, back;
+  int32_t tried = 0, wrong = 0;
+  for(uint8_t idx = 0; idx < numMasterUnits(); idx++) {
+    uint8_t power;
+    if(unitPowerSplit(idx, &power) != idx || unitCompoundOf(idx) != NULL) {
+      continue;
+    }
+    for(uint8_t e = 0; e < sizeof(exp2s); e++) {
+      for(uint8_t p = 0; p <= numUnitPrefixes(); p++) {                          // slot 0 is no prefix, then every one the table declares
+        int8_t pfx = p == 0 ? 0 : unitPrefixExpOf((uint8_t)(p - 1));
+        if(pfx != 0 && (!unitIsPrefixable(idx) || unitPrefixForbids(idx, pfx))) {
+          continue;
+        }
+        unitBlobClear(&blob);
+        blob.term[0].idx  = pfx == 0 ? idx : unitPrefixApply(idx, pfx, &pfx);
+        blob.term[0].exp2 = exp2s[e];
+        blob.term[0].pfx  = pfx;
+        unitToAsciiString(&blob, ascii);
+        tried++;
+        if(!unitParseTyped(ascii, &back) || !unitBlobsEqual(&blob, &back)) {
+          wrong++;
+        }
+      }
+    }
+  }
+  for(uint8_t c = 0; c < sizeof(compounds) / sizeof(compounds[0]); c++) {
+    if(!unitParseAscii(compounds[c], &blob)) {
+      wrong++;
+      continue;
+    }
+    unitToAsciiString(&blob, ascii);
+    tried++;
+    if(!unitParseTyped(ascii, &back) || !unitBlobsEqual(&blob, &back)) {
+      wrong++;
+    }
+  }
+  longInteger_t li;
+  longIntegerInit(li);
+  int32ToLongInteger(which == 0 ? wrong : tried, li);
+  convertLongIntegerToLongIntegerRegister(li, REGISTER_X);
+  longIntegerFree(li);
+}
+
+void covNimUnitAttach(uint16_t which) {
+  // The unit typed after a number in NIM (123_mV): closeNim writes the plain real and hands the text after the underscore to
+  // unitAttachTyped, which is what this drives. Entering a number is not an operation, so L must come out as it went in.
+  if(which >= sizeof(unitTyped) / sizeof(unitTyped[0])) {
+    return;
+  }
+  unitAttachTyped(unitTyped[which]);
+}
+
+void covUnitSolveRefuse(uint16_t unusedButMandatoryParameter) {
+  // SOLVE must keep refusing a formula variable containing a unit value up front (solve.c pre-flight): with ->REAL stripping
+  // on request, that whitelist is the only thing keeping the hunt off silently bared numbers. The unit value the
+  // case put in X becomes the formula variable and the guesses are then plain, so if the whitelist ever loosens
+  // the hunt RUNS and leaves a plain root with no error. On the refusal the error path undoes to the corpus's
+  // In: state (adjustResult -> undo), which is what the case asserts alongside the error code. The formula is a
+  // scratch slot, deleted afterwards so the pool and currentFormula stay as later batteries staged them.
+  const uint16_t savedFormula = currentFormula;
+  fnEqNew(NOPARAM);                                                              // its fnEqEdit tail enters EIM with alpha up: leave both at once
+  calcMode = CM_NORMAL;
+  clearSystemFlag(FLAG_ALPHA);
+  aimBuffer[0] = 0;
+  setEquation(currentFormula, "X^2-UVAR");
+  copySourceRegisterToDestRegister(REGISTER_X, findOrAllocateNamedVariable("UVAR"));
+  reallocateRegister(REGISTER_Y, dtReal34, 0, amNone);                           // plain guesses: only UVAR has the unit
+  int32ToReal34(1, REGISTER_REAL34_DATA(REGISTER_Y));
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  int32ToReal34(3, REGISTER_REAL34_DATA(REGISTER_X));
+  const uint16_t var = findOrAllocateNamedVariable("X");
+  currentSolverVariable = var;
+  currentSolverStatus = SOLVER_STATUS_USES_FORMULA;
+  fnSolve(var);
+  const uint8_t savedEC = lastErrorCode;
+  deleteEquation(currentFormula);
+  currentFormula = savedFormula;
+  currentSolverStatus = 0;
+  lastErrorCode = savedEC;
+}
+
+static void covUnitAssignPressSlot0(void) {
+  // Press MyMenu F1 the way the keyboard does: the dynamic menu content is drawn first so dynmenuGetLabel
+  // uses the same pool a user's press would.
+  char data[2] = {'1', 0};
+  showSoftmenu(-MNU_MyMenu);
+  showSoftmenuCurrentPart();
+  const int16_t pressed = determineFunctionKeyItem_C47(data, false, false);
+  runFunction(pressed);
+  popSoftmenu();
+}
+
+void covUnitAssign(uint16_t which) {
+  // End to end over the assignment chain of a UNITS cell: capture the km cell of U:LENG in ASN exactly as the
+  // keyboard does (the row selects the operation), store it in MyMenu slot 0, then press the slot and let the
+  // corpus judge X. which 1: unshifted row multiplies; 2: the f row converts to; 3: the g row divides by;
+  // 4: a dangling stored name must refuse with the invalid-unit error. The slot is restored afterwards.
+  const userMenuItem_t saved = userMenuItems[0];
+  if(which <= 3) {
+    char data[2] = {'4', 0};                       // F4 of U:LENG page 1 is km
+    calcMode = CM_ASSIGN;
+    itemToBeAssigned = 0;
+    showSoftmenu(-MNU_U_LENGTH);
+    showSoftmenuCurrentPart();
+    const int16_t captured = determineFunctionKeyItem_C47(data, which == 2, which == 3);
+    popSoftmenu();
+    calcMode = CM_NORMAL;
+    if(captured < ASSIGN_UNITS) {
+      printf("\nUNITS cell not captured: %d\n", captured);
+      abortTest();
+      return;
+    }
+    itemToBeAssigned = captured;
+    assignToMyMenu(0);                             // what _assignToMenu does for MyMenu slot F1
+    itemToBeAssigned = 0;
+  }
+  else {
+    userMenuItems[0].item = ITM_UNITOP;            // a name from another firmware's table: no unit bears it
+    stringCopy(userMenuItems[0].argumentName, STD_RIGHT_ARROW "xyzzy");
+    cachedDynamicMenu = 0;
+  }
+  covUnitAssignPressSlot0();
+  userMenuItems[0] = saved;
+  cachedDynamicMenu = 0;
+}
+
+void covUnitAssignName(uint16_t which) {
+  // The capture's name resolver: getItemCatalogName must render a captured UNITS cell as the label the cell itself
+  // draws, one arm per shift row, and answer the empty string for an encode naming no table row. This is the resolver
+  // executeFunction's verbose path hands every captured item to, compiled for the GTK simulator but not for t47, so
+  // only a direct call asserts it. which 1..3 capture km's rows in ASN exactly as fnUnitAssignCov does; 4 probes the
+  // junk encodes: an operation past the g row and a table row past the last unit.
+  if(which <= 3) {
+    char data[2] = {'4', 0};                       // F4 of U:LENG page 1 is km
+    calcMode = CM_ASSIGN;
+    itemToBeAssigned = 0;
+    showSoftmenu(-MNU_U_LENGTH);
+    showSoftmenuCurrentPart();
+    const int16_t captured = determineFunctionKeyItem_C47(data, which == 2, which == 3);
+    popSoftmenu();
+    calcMode = CM_NORMAL;
+    if(captured < ASSIGN_UNITS) {
+      printf("\nUNITS cell not captured: %d\n", captured);
+      abortTest();
+      return;
+    }
+    const char *expect = (which == 1 ? "km" : which == 2 ? STD_RIGHT_ARROW "km" : "/km");
+    const char *name = getItemCatalogName(captured);
+    if(strcmp(name, expect) != 0) {
+      printf("\ngetItemCatalogName on a captured UNITS cell answered the wrong label\n");
+      abortTest();
+    }
+  }
+  else if(which == 4) {
+    if(getItemCatalogName((int16_t)(ASSIGN_UNITS + (3 << 8)))[0] != 0 || getItemCatalogName((int16_t)(ASSIGN_UNITS + 255))[0] != 0) {
+      printf("\ngetItemCatalogName accepted a junk UNITS encode\n");
+      abortTest();
+    }
+  }
+  else {
+    char data[2] = {'1', 0};                       // the prefix menu declines capture: a prefix is a modifier, not a unit
+    calcMode = CM_ASSIGN;
+    itemToBeAssigned = 0;
+    showSoftmenu(-MNU_U_PREFIX);
+    showSoftmenuCurrentPart();
+    const int16_t captured = determineFunctionKeyItem_C47(data, false, false);
+    popSoftmenu();
+    calcMode = CM_NORMAL;
+    if(captured >= ASSIGN_UNITS) {
+      printf("\na prefix cell was captured as a unit\n");
+      abortTest();
+    }
+  }
+}
+
+void covUnitAssignRoundtrip(uint16_t unusedButMandatoryParameter) {
+  // The assignment survives a state file: assign the convert row of km to MyMenu slot 0, save, clobber the slot,
+  // load, press. The press only converts if the <item> <name> line came back from the file.
+  const userMenuItem_t saved = userMenuItems[0];
+  userMenuItems[0].item = ITM_UNITOP;
+  stringCopy(userMenuItems[0].argumentName, STD_RIGHT_ARROW "km");
+  cachedDynamicMenu = 0;
+  fnSave(SM_STATE_SAVE);
+  userMenuItems[0].item            = ITM_NULL;
+  userMenuItems[0].argumentName[0] = 0;
+  cachedDynamicMenu = 0;
+  fnLoad(LM_STATE_LOAD);
+  covUnitAssignPressSlot0();
+  userMenuItems[0] = saved;
+  cachedDynamicMenu = 0;
+}
+#endif // OPTION_UNIT_ALGEBRA
 /********************************************//**
  * \brief Converts the value in X through the public timer-recall route and
  * returns the resulting millisecond count in X.
@@ -2862,6 +3252,111 @@ void covExpFixedTag(uint16_t which) {
   }
 }
 
+void covExpFixedKey(uint16_t which) {
+  // One press of ←ENG or ENG→ on a complex number. A step whose digits do not fit the line beside TE leaves the tag off, however far apart the two parts are, and a
+  // Polar complex takes the step from its magnitude alone. The value is the same after every press.
+  static const struct {
+    const char *re;
+    const char *im;
+    bool_t      polar;
+    bool_t      left;
+    int16_t     step;
+  } probes[] = {
+    {"1.5", "2.5",            false, true,   1          }, {"1.5", "2.5",           false, false, -1          },
+    {"1.5", "1.234567e-15",   false, true,  EXP_STEP_OFF}, {"1.5", "-1.234567e21",  false, true,  EXP_STEP_OFF},
+    {"1.5", "1.234567e-34",   false, true,  EXP_STEP_OFF}, {"1.5", "1.234567e40",   false, false, EXP_STEP_OFF},
+    {"1.5", "1.234567e-155",  false, true,  EXP_STEP_OFF}, {"1.5", "1.234567e155",  false, true,  EXP_STEP_OFF},
+    {"1.5", "1.234567e-6000", false, false, EXP_STEP_OFF}, {"1.5", "1.234567e6000", false, true,  EXP_STEP_OFF},
+    {"1.5", "1.234567e-60",   true,  true,   1          },
+  };
+  real34_t re, im;
+
+  if(which >= nbrOfElements(probes)) {
+    abortTest();
+    return;
+  }
+
+  stringToReal34(probes[which].re, &re);
+  stringToReal34(probes[which].im, &im);
+  reallocateRegister(REGISTER_X, dtComplex34, 0, amNone);
+  real34Copy(&re, REGISTER_REAL34_DATA(REGISTER_X));
+  real34Copy(&im, REGISTER_IMAG34_DATA(REGISTER_X));
+  if(probes[which].polar) {
+    setComplexRegisterPolarMode(REGISTER_X, amPolar);
+  }
+
+  if(probes[which].left) {
+    fnEngExpLeft(NOPARAM);
+  }
+  else {
+    fnEngExpRight(NOPARAM);
+  }
+
+  if(getRegisterExpStep(REGISTER_X) != probes[which].step || !real34CompareEqual(REGISTER_REAL34_DATA(REGISTER_X), &re) || !real34CompareEqual(REGISTER_IMAG34_DATA(REGISTER_X), &im)) {
+    printf("\nexpFixed key probe %u (%s, %s): step=%d expected=%d\n", which, probes[which].re, probes[which].im, (int)getRegisterExpStep(REGISTER_X), (int)probes[which].step);
+    abortTest();
+  }
+}
+
+void covBinaryPrefix(uint16_t which) {
+  // Formatting a real under PFX with 1024ⁿ set leaves the real as it was, on the IRFRAC route, with a fixed exponent and on the plain route. ROUND then takes the
+  // number shown: the value over 1024^step at 13 digits, the fixed view of PFX 3, times 1024^step. A step without a binary prefix shows the ten exponent.
+  static const struct {
+    const char *value;
+    bool_t      irfrac;
+    int16_t     step;
+    const char *rounded;
+  } probes[] = {
+    {"1024.512", true, EXP_STEP_OFF, "1025.024"}, {"-2048.256", true, EXP_STEP_OFF, "-2048"},
+    {"1500000", false, 3, "1499999.999999766167552"}, {"1500000", false, 1, "1500000"}, {"1500000", false, EXP_STEP_OFF, "1500512.256"},
+    {"5", false, 1, "5"}, {"-1500000", false, 3, "-1499999.999999766167552"}, {"1500", false, -1, "1500"}, {"1500000", false, 6, "1500000"},
+    {"2048.5", true, EXP_STEP_OFF, "2048.5"},
+  };
+
+  if(which >= nbrOfElements(probes)) {
+    abortTest();
+    return;
+  }
+
+  const uint8_t savedDisplayFormat = displayFormat;
+  const uint8_t savedDisplayFormatDigits = displayFormatDigits;
+  const bool_t saved2To10 = getSystemFlag(FLAG_2TO10);
+  const bool_t savedIrfrac = getSystemFlag(FLAG_IRFRAC);
+  const uint32_t savedDenMax = denMax;
+  real34_t before;
+
+  displayFormat = DF_UN;
+  displayFormatDigits = 3;
+  denMax = 64;                                                    // 1024.512 is no fraction, and 1000.5 is one
+  forceSystemFlag(FLAG_2TO10, true);
+  forceSystemFlag(FLAG_IRFRAC, probes[which].irfrac);
+
+  reallocateRegister(REGISTER_X, dtReal34, 0, amNone);
+  stringToReal34(probes[which].value, REGISTER_REAL34_DATA(REGISTER_X));
+  real34Copy(REGISTER_REAL34_DATA(REGISTER_X), &before);
+  if(probes[which].step != EXP_STEP_OFF) {
+    setRegisterExpStep(REGISTER_X, probes[which].step);
+  }
+  real34ToDisplayString(REGISTER_REAL34_DATA(REGISTER_X), getRegisterTag(REGISTER_X), tmpString, &numericFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+  const bool_t unchanged = real34CompareEqual(REGISTER_REAL34_DATA(REGISTER_X), &before);
+  temporaryInformation = TI_NO_INFO;
+  fnRound(0);
+
+  displayFormat = savedDisplayFormat;
+  displayFormatDigits = savedDisplayFormatDigits;
+  forceSystemFlag(FLAG_2TO10, saved2To10);
+  forceSystemFlag(FLAG_IRFRAC, savedIrfrac);
+  denMax = savedDenMax;
+
+  stringToReal34(probes[which].rounded, &before);
+  if(!unchanged || !real34CompareEqual(REGISTER_REAL34_DATA(REGISTER_X), &before)) {
+    char actual[60];
+    real34ToString(REGISTER_REAL34_DATA(REGISTER_X), actual);
+    printf("\nbinary-prefix probe %u: %s is %s after formatting, and ROUND gives %s\n", which, probes[which].value, unchanged ? "unchanged" : "changed", actual);
+    abortTest();
+  }
+}
+
 void covScreenFma(uint16_t unusedButMandatoryParameter) {
   real_t factor1, factor2, term;
   real34_t result;
@@ -3472,6 +3967,21 @@ void covProgramFlow(uint16_t which) {
       fnExecute(findNamedLabel("F", GLOBAL_LABELS));
       break;
     }
+  #if defined(OPTION_UNIT_ALGEBRA)
+    case 8:   // a unit literal, the number typed with its unit in program entry: 50_m lands 50 m as the NIM entry lands it
+    case 9:   // its exponent form, 1.5e-3_km
+    case 10: { // a unit that is not one: the number lands plain under error 77, the program stops
+      static const uint8_t pgmU8[] = { ITM_LBL, STRING_LABEL_VARIABLE, 1, 'U', ITM_LITERAL, STRING_UNIT_REAL34, 4, '5', '0', '_', 'm',
+                                       (uint8_t)((ITM_END >> 8) | 0x80), (uint8_t)(ITM_END & 0xff) };
+      static const uint8_t pgmU9[] = { ITM_LBL, STRING_LABEL_VARIABLE, 1, 'U', ITM_LITERAL, STRING_UNIT_REAL34, 9, '1', '.', '5', 'e', '-', '3', '_', 'k', 'm',
+                                       (uint8_t)((ITM_END >> 8) | 0x80), (uint8_t)(ITM_END & 0xff) };
+      static const uint8_t pgmU10[] = { ITM_LBL, STRING_LABEL_VARIABLE, 1, 'U', ITM_LITERAL, STRING_UNIT_REAL34, 6, '1', '.', '5', '_', 'z', 'z',
+                                       (uint8_t)((ITM_END >> 8) | 0x80), (uint8_t)(ITM_END & 0xff) };
+      covWriteAndLoadPgm(which == 8 ? pgmU8 : which == 9 ? pgmU9 : pgmU10, which == 8 ? sizeof(pgmU8) : which == 9 ? sizeof(pgmU9) : sizeof(pgmU10));
+      fnExecute(findNamedLabel("U", GLOBAL_LABELS));
+      break;
+    }
+  #endif // OPTION_UNIT_ALGEBRA
     default: break;
   }
   programRunStop = PGM_STOPPED; // leave the run state idle for the next test
@@ -5685,7 +6195,23 @@ void setParameter(char *p) {
 
     //System flag
     else {
-      if(!strcmp(l+3, "SPCRES")) {
+      if(!strcmp(l+3, "UCNST")) {
+        if(r[0] == '0') {
+          clearSystemFlag(FLAG_UCNST);
+        }
+        else {
+          setSystemFlag(FLAG_UCNST);
+        }
+      }
+      else if(!strcmp(l+3, "UCOMB")) {
+        if(r[0] == '0') {
+          clearSystemFlag(FLAG_UCOMB);
+        }
+        else {
+          setSystemFlag(FLAG_UCOMB);
+        }
+      }
+      else if(!strcmp(l+3, "SPCRES")) {
         if(r[0] == '0') {
           clearSystemFlag(FLAG_SPCRES);
         }
@@ -6185,6 +6711,11 @@ var1:
       else if(strcmp(angMod, "NONE"  ) == 0) {
         am = amNone;
       }
+      #if defined(OPTION_UNIT_ALGEBRA)
+      else if(strncmp(angMod, "U{", 2) == 0) {                   // Real:"0.9144:U{m/s^2}" sets a unit value
+        am = amNone;
+      }
+      #endif // OPTION_UNIT_ALGEBRA
       else {
         printf("\nMalformed register real%d angular mode. Unknown angular mode after real value.\n", strcmp(l, "RE16") == 0 ? 16 : 34);
         abortTest();
@@ -6206,6 +6737,30 @@ var1:
           r[i] = '.';
         }
       }
+
+      #if defined(OPTION_UNIT_ALGEBRA)
+      if(strncmp(angMod, "U{", 2) == 0) {
+        unitBlob_t blob;
+        char *closing = strchr(angMod, '}');
+        if(closing == NULL) {
+          printf("\nMalformed unit expression: missing closing brace.\n");
+          abortTest();
+        }
+        else {
+          *closing = 0;
+          if(!unitParseAscii(angMod + 2, &blob)) {
+            printf("\nMalformed unit expression '%s'.\n", angMod + 2);
+            abortTest();
+          }
+          else {
+            real34_t v34;
+            stringToReal34(r, &v34);
+            unitMaterialize(regist, &v34, &blob);                                // U{deg} is restored as the tagged angle, as the state file's is
+          }
+        }
+        return;
+      }
+      #endif // OPTION_UNIT_ALGEBRA
 
       reallocateRegister(regist, dtReal34, 0, am);
       stringToReal34(r, REGISTER_REAL34_DATA(regist));
@@ -7184,7 +7739,27 @@ void checkExpectedOutParameter(char *p) {
 
     //System flag
     else {
-      if(!strcmp(l+3, "SPCRES")) {
+      if(!strcmp(l+3, "UCOMB")) {
+        if(r[0] == '1' && !getSystemFlag(FLAG_UCOMB)) {
+          printf("\nSystem flag UCOMB should be set but it is clear!\n");
+          abortTest();
+        }
+        else if(r[0] == '0' && getSystemFlag(FLAG_UCOMB)) {
+          printf("\nSystem flag UCOMB should be clear but it is set!\n");
+          abortTest();
+        }
+      }
+      else if(!strcmp(l+3, "UCNST")) {
+        if(r[0] == '1' && !getSystemFlag(FLAG_UCNST)) {
+          printf("\nSystem flag UCNST should be set but it is clear!\n");
+          abortTest();
+        }
+        else if(r[0] == '0' && getSystemFlag(FLAG_UCNST)) {
+          printf("\nSystem flag UCNST should be clear but it is set!\n");
+          abortTest();
+        }
+      }
+      else if(!strcmp(l+3, "SPCRES")) {
         if(r[0] == '1' && !getSystemFlag(FLAG_SPCRES)) {
           printf("\nSystem flag SPCRES should be set but it is clear!\n");
           abortTest();
@@ -7705,6 +8280,24 @@ void checkExpectedOutParameter(char *p) {
     }
   }
 
+  //Checking the text the printer route sent since the last In: line: every printable byte except the space. The rvalue is in quotes
+  else if(strcmp(l, "PRT") == 0) {
+    char printed[4096];
+    int32_t n = 0;
+    printed[n++] = '"';
+    for(int32_t k = 0; k < printedLength && n < 4090; k++) {
+      if(printedBytes[k] > ' ' && printedBytes[k] < 0x7f) {
+        printed[n++] = printedBytes[k];
+      }
+    }
+    printed[n++] = '"';
+    printed[n] = 0;
+    if(strcmp(printed, r) != 0) {
+      printf("\nThe printer should have printed %s but it printed %s!\n", r, printed);
+      abortTest();
+    }
+  }
+
   //Checking the text of X as the TSV row and the clipboard write it: copyRegisterToClipboardString2, utf8ToString and stringToASCII, the steps of
   //stackregister_csv_out. The rvalue is in quotes, \" for a quote and \\ for a backslash
   else if(strcmp(l, "TSX") == 0) {
@@ -7791,7 +8384,15 @@ void checkExpectedOutParameter(char *p) {
     int32_t n = 0;
     shown[0] = 0;
     if(getRegisterDataType(REGISTER_X) == dtReal34) {
-      real34ToDisplayString(REGISTER_REAL34_DATA(REGISTER_X), getRegisterAngularMode(REGISTER_X), shown, &numericFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+      if(getRegisterAngularMode(REGISTER_X) == amDMS) {
+        const font_t *font = dmsToScreenLine(REGISTER_REAL34_DATA(REGISTER_X), amDMS, shown, SCREEN_WIDTH);
+        if(stringWidth(shown, font, true, true) > SCREEN_WIDTH) {   // wider than the screen: no text matches
+          shown[0] = 0;
+        }
+      }
+      else {
+        real34ToDisplayString(REGISTER_REAL34_DATA(REGISTER_X), getRegisterAngularMode(REGISTER_X), shown, &numericFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+      }
     }
     else if(getRegisterDataType(REGISTER_X) == dtTime) {
       timeToDisplayString(REGISTER_X, shown, false);
@@ -7996,6 +8597,11 @@ var2:
       else if(strcmp(angMod, "MULTPI") == 0) am = amMultPi;
       else if(strcmp(angMod, "GRAD"  ) == 0) am = amGrad;
       else if(strcmp(angMod, "NONE"  ) == 0) am = amNone;
+      #if defined(OPTION_UNIT_ALGEBRA)
+      else if(strncmp(angMod, "U{", 2) == 0) {                   // Real:"0.9144:U{m/s^2}" is a unit value
+        am = amNone;
+      }
+      #endif // OPTION_UNIT_ALGEBRA
       else {
         printf("\nMalformed register real%d angular mode. Unknown angular mode after real value.\n", strcmp(l, "RE16") == 0 ? 16 : 34);
         abortTest();
@@ -8019,6 +8625,35 @@ var2:
         }
       }
 
+      #if defined(OPTION_UNIT_ALGEBRA)
+      if(strncmp(angMod, "U{", 2) == 0) {
+        unitBlob_t expectedBlob;
+        char *closing = strchr(angMod, '}');
+        if(closing == NULL || (*closing = 0, !unitParseAscii(angMod + 2, &expectedBlob))) {
+          printf("\nMalformed expected unit expression.\n");
+          abortTest();
+        }
+        else {
+          checkRegisterType(regist, letter, dtUnitReal34, amNone);
+          if(getRegisterDataType(regist) == dtUnitReal34 && !unitBlobsEqual(REGISTER_UNIT_BLOB(regist), &expectedBlob)) {
+            char haveUnit[128], wantUnit[128];
+            unitToAsciiString(REGISTER_UNIT_BLOB(regist), haveUnit);
+            unitToAsciiString(&expectedBlob, wantUnit);
+            printf("\nThe unit expression should be U{%s} but it is U{%s}!\n", wantUnit, haveUnit);
+            abortTest();
+          }
+          stringToReal34(r, &expectedReal34);
+          if(!real34AreEqual(REGISTER_REAL34_DATA(regist), &expectedReal34)) {
+            expectedAndShouldBeValue(regist, letter, r, registerExpectedAndValue);
+            if(relativeErrorReal34(&expectedReal34, REGISTER_REAL34_DATA(regist), "real", regist, letter) == RE_INACCURATE) {
+              wrongRegisterValue(regist, letter, r);
+            }
+          }
+        }
+      }
+      else {
+      #endif // OPTION_UNIT_ALGEBRA
+
       checkRegisterType(regist, letter, dtReal34, am);
       expectedReferenceToReal34(r, &expectedReal34);
       if(!real34AreEqual(REGISTER_REAL34_DATA(regist), &expectedReal34)) {
@@ -8027,6 +8662,10 @@ var2:
           wrongRegisterValue(regist, letter, r);
         }
       }
+
+      #if defined(OPTION_UNIT_ALGEBRA)
+      }
+      #endif // OPTION_UNIT_ALGEBRA
     }
     else if(strcmp(l, "STRI") == 0) {
       checkRegisterType(regist, letter, dtString, amNone);

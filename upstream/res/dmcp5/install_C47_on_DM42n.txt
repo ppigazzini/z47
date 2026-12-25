@@ -15,8 +15,26 @@ Optional: Format by going 7, 5. Not required, but does help for clean install. E
 
 6. Activate USB Disk (Observe the disk name is now DM42)
 
+
+Option 1 (preferred): Load DMCP5+C47 Combined Firmware (.bin file)
+------------------------------------------------------------------
+This is the preferred way, as it also updates the calculator to the latest DMCP5.
+
+Copy all files in c47-dmcp5 to the DM42n drive. DMCP5_flash_X.XX_C47-00.109.XX.XXXX.bin must be in the root directory.
+Release the DM42 flash drive on Linux/Mac/Windows: 'Eject'
+Leave the USB cable connected until the update is complete
+Press [ENTER] to continue anyway
+Press EXIT key to continue
+
+C47 is loaded
+
+
+Option 2: Load C47.pg5 File Only
+--------------------------------
+This does not update DMCP5.
+
 Copy the C47 files to the DM42n drive. Decide what you need on your drive: Options a, b & c below:
-a. All files in c47-dmcp5 (if you don't know, choose this option)
+a. All files in c47-dmcp5, except DMCP5_flash_X.XX_C47-00.109.XX.XXXX.bin (if you don't know, choose this option)
 b. C47.pg5 and testPgms.bin
 c. Only the necessary files and directories in c47-dmcp5:
    - Create a directory OFFIMG on the DM42 drive and copy the contents of the offimg folder to it
@@ -50,6 +68,55 @@ It may reboot. You may need to press the pinhole switch on the back of the calcu
 3. Run Program if not automatically starting.
 
 If still not loaded, follow the procedure below to load the full DM42n, and then repeat this procedure from step 1.
+
+
+---------------------------
+Update C47 to a new version
+---------------------------
+
+Step 1: Create a State Backup
+Access: [g] I/O
+Choose ONE of these backup methods:
+
+Method A (Minimum): F3 (SAVE)
+-> Creates backup file in SAVFILES folder
+Method B (Auto-restore): [g] F3 (SAVEAUT)
+-> Creates backup in SAVFILES folder that auto-loads after restart/update
+Method C (Named backup): F2 (SAVEST)
+-> Creates named backup in STATE folder (e.g., MYNAME, BU001)
+
+Step 2: Backup FAT Disk Contents to Computer
+Activate USB Disk: [f] MODE, [f] F2 (ActUSB) OR [f] MODE, [f] F1 (DMCP), then item 6
+On your computer, copy ALL folders from the calculator drive, including SAVFILES and STATE
+
+
+Option 1 (preferred): Update DMCP5+C47 Combined Firmware (.bin file)
+--------------------------------------------------------------------
+This is the preferred way, as it also updates the calculator to the latest DMCP5.
+
+With USB activated, transfer DMCP5_flash_X.XX_C47-00.109.XX.XXXX.bin to root directory
+Safely Remove Hardware and Eject Media
+Leave the USB cable connected until the update is complete
+Press [ENTER] to continue anyway
+Press EXIT key to continue
+Restore your state: [g] I/O, [f] F3 (LOAD) (Skip if you used SAVEAUT)
+Verify: [g] INFO, F1 (VERS) shows version information
+
+
+Option 2: Update C47.pg5 File Only
+----------------------------------
+This does not update DMCP5.
+
+With USB activated, transfer C47.pg5 to the root of the flash drive
+Safely Remove Hardware and Eject Media
+Press item 3 (Load program)
+Navigate with arrows to C47.pg5
+Press Enter to select
+Press Enter to continue
+Press any key to start
+Press EXIT to continue
+Restore your state: [g] I/O, [f] F3 (LOAD) (Skip if you used SAVEAUT)
+Verify: [g] INFO, F1 (VERS) shows version information
 
 
 ---------------------------

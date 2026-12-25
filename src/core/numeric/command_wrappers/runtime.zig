@@ -75,6 +75,11 @@ pub const option_slvp_poly = build_options.option_slvp_poly;
 /// packages 1-4 (3896 bytes of flash), so DMCP5 and host keep it and no DM42
 /// package does; the two items exist there and refuse cleanly.
 pub const option_algdep = build_options.option_algdep;
+
+/// defines.h's OPTION_UNIT_ALGEBRA: values with a unit expression, dtUnitReal34.
+/// Enabled by default and #undef'd for every DM42 package. The math owners reach
+/// the algebra through units/unit_hooks.zig, which answers "no unit" without it.
+pub const option_unit_algebra = build_options.option_unit_algebra;
 pub const code_section = abi.codeSection(dm42_pkg_xip);
 
 // Relocatable read-only DATA (constants whose contents are pointers, e.g. the
@@ -142,6 +147,7 @@ pub const dtReal34Matrix: u32 = 6;
 pub const dtComplex34Matrix: u32 = 7;
 pub const dtShortInteger: u32 = 8;
 pub const dtConfig: u32 = 9;
+pub const dtUnitReal34 = abi.units.dtUnitReal34;
 
 pub const LI_ZERO: u32 = 0;
 pub const LI_NEGATIVE: u32 = 1;
@@ -603,6 +609,7 @@ pub extern fn WP34S_GammaP(x: *const real_t, a: *const real_t, res: *real_t, rea
 pub extern fn WP34S_Zeta(x: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn WP34S_OrthoPoly(kind: u16, x: *const real_t, n: *const real_t, param: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn WP34S_Ln(x: *const real_t, res: *real_t, real_context: *realContext_t) void;
+pub extern fn WP34S_LnOrExp(x: *const real_t, res: *real_t, real_context: *realContext_t, isExp: bool) void;
 pub extern fn WP34S_Ln1P(x: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn WP34S_ExpM1(x: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn logxyLonI(denom: *const real_t) void;
@@ -611,7 +618,6 @@ pub extern fn logxyCplx(denom: *const real_t) void;
 pub extern fn lnComplex(z: *const cplx_t, ln: *cplx_t, real_context: *realContext_t) void;
 pub extern fn lnComplexDirect(z: *const cplx_t, ln: *cplx_t) void;
 pub extern fn logBaseCplx(denom: *const real_t) void;
-pub extern fn WP34S_Logxy(numer: *const real_t, denom: *const real_t, res: *real_t, real_context: *realContext_t) void;
 pub extern fn sqrt1Px2Complex(z: *const cplx_t, res: *cplx_t, real_context: *realContext_t) void;
 pub extern fn sqrtComplex(z: *const cplx_t, res: *cplx_t, real_context: *realContext_t) void;
 pub extern fn curtComplex(z: *const cplx_t, res: *cplx_t, real_context: *realContext_t) void;
@@ -773,7 +779,11 @@ pub extern fn distributionBetaPair(a: *const real_t, b: *const real_t, y: *const
 pub extern fn realCompareGreaterEqual(number1: *const real_t, number2: *const real_t) bool;
 pub extern fn realCompareGreaterThan(number1: *const real_t, number2: *const real_t) bool;
 pub extern fn realCompareLessEqual(number1: *const real_t, number2: *const real_t) bool;
-pub extern fn realIsAnInteger(x: *const real_t) bool;
+pub extern fn realGetParity(x: *const real_t) abi.RealParity;
+/// realIsAnInteger (comparisonReals.h): true for an infinity as well.
+pub fn realIsAnInteger(x: *const real_t) bool {
+    return realGetParity(x) != .none;
+}
 pub extern fn real34IsAnInteger(value: *const real34_t) bool;
 pub extern fn divRealComplex(numer: *const real_t, denom: *const cplx_t, quotient: *cplx_t, real_context: *realContext_t) void;
 pub extern fn fnInvertMatrix(unused_but_mandatory_parameter: u16) void;

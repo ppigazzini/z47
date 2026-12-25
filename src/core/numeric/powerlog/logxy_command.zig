@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-const logxy_owned = @import("logxy.zig");
 const powlog_power_owned = @import("powlog_power.zig");
 const runtime = @import("../command_wrappers/runtime.zig");
 const math_real_predicates = @import("../compare/real_predicates.zig");
-const transcendental_command_owned = @import("../special/transcendental_command.zig");
 
 const std_plus_minus = "\x80\xb1"; // STD_PLUS_MINUS
 const std_infinity = "\xa2\x1e"; // STD_INFINITY
@@ -106,7 +104,11 @@ fn logxyRealCore(x_real: *const runtime.real_t, y_real: *const runtime.real_t, r
             }
         }
     } else {
-        logxy_owned.logxyRealValue(y_real, x_real, &r.Real, real_context);
+        var ln_x: runtime.real_t = undefined;
+
+        runtime.WP34S_Ln(y_real, &r.Real, real_context);
+        runtime.WP34S_Ln(x_real, &ln_x, real_context);
+        runtime.realDivide(&r.Real, &ln_x, &r.Real, real_context);
     }
 
     runtime.convertRealToResultRegister(&r.Real, runtime.REGISTER_X, runtime.amNone);
@@ -229,7 +231,7 @@ pub fn logxyReal(denom: *const runtime.real_t) callconv(.c) void {
         var k: runtime.real_t = undefined;
         var p: runtime.real_t = undefined;
         copyReal(&b, &a);
-        transcendental_command_owned.lnRealValue(&a, &a, &runtime.ctxtReal39);
+        runtime.WP34S_Ln(&a, &a, &runtime.ctxtReal39);
         runtime.realDivide(&a, denom, &a, &runtime.ctxtReal39);
         realRescale(&a, &k, runtime.z47_math_wrappers_const_0(), &runtime.ctxtReal39);
         const n = runtime.realToInt32C47(&k, null);
@@ -245,7 +247,7 @@ pub fn logxyReal(denom: *const runtime.real_t) callconv(.c) void {
         }
     } else if (runtime.getFlag(@intCast(runtime.FLAG_CPXRES))) {
         runtime.realSetPositiveSign(&a);
-        transcendental_command_owned.lnRealValue(&a, &a, &runtime.ctxtReal39);
+        runtime.WP34S_Ln(&a, &a, &runtime.ctxtReal39);
         runtime.realDivide(&a, denom, &a, &runtime.ctxtReal39);
         runtime.realDivide(runtime.z47_math_wrappers_const_pi(), denom, &b, &runtime.ctxtReal39);
         runtime.convertComplexPartsToResultRegister(&a, &b, runtime.REGISTER_X);
@@ -283,7 +285,7 @@ pub fn logxyCplx(denom: *const runtime.real_t) callconv(.c) void {
         runtime.realSetZero(&x.Imag);
     } else {
         runtime.realRectangularToPolar(&x, x.mag(), x.arg(), &runtime.ctxtReal39);
-        transcendental_command_owned.lnRealValue(x.mag(), &x.Real, &runtime.ctxtReal39);
+        runtime.WP34S_Ln(x.mag(), &x.Real, &runtime.ctxtReal39);
         runtime.realDivide(&x.Real, denom, &x.Real, &runtime.ctxtReal39);
         runtime.realDivide(&x.Imag, denom, &x.Imag, &runtime.ctxtReal39);
     }
@@ -333,7 +335,7 @@ pub fn logBaseCplx(denom: *const runtime.real_t) callconv(.c) void {
             runtime.realMultiply(&result.Real, runtime.z47_math_wrappers_const_1on2(), &result.Real, &near_unit_context);
             runtime.realDivide(&result.Real, denom, &result.Real, &near_unit_context);
         } else {
-            transcendental_command_owned.lnRealValue(&result.Real, &result.Real, &runtime.ctxtReal39);
+            runtime.WP34S_Ln(&result.Real, &result.Real, &runtime.ctxtReal39);
             runtime.realDivide(&result.Real, denom, &result.Real, &runtime.ctxtReal39);
         }
         runtime.realDivide(&result.Imag, denom, &result.Imag, &runtime.ctxtReal39);
@@ -356,7 +358,7 @@ pub fn logxyLonI(denom: *const runtime.real_t) callconv(.c) void {
     var x34: runtime.real_t = undefined;
     var c: runtime.realContext_t = runtime.ctxtReal34;
     c.round = runtime.DEC_ROUND_HALF_EVEN; // the test for an exact integer takes no mode from RM
-    transcendental_command_owned.lnRealValue(&x, &x, &runtime.ctxtReal39);
+    runtime.WP34S_Ln(&x, &x, &runtime.ctxtReal39);
     runtime.realDivide(&x, denom, &x, &runtime.ctxtReal39);
     _ = runtime.decNumberPlus(&x34, &x, &c); // Round using the 34 digit context
     if (!runtime.realIsAnInteger(&x34)) {

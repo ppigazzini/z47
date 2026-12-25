@@ -3,6 +3,7 @@ const std = @import("std");
 const abi = @import("abi");
 const build_options = @import("math_command_wrappers_build_options");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const no_register = @as(runtime.calcRegister_t, -1);
 
@@ -140,6 +141,7 @@ pub fn unitVector(unused_but_mandatory_parameter: u16) void {
         return;
     }
 
+    if (unit_hooks.blocksX()) return;
     switch (runtime.getRegisterDataType(runtime.REGISTER_X)) {
         runtime.dtComplex34 => unitVectorComplex(),
         runtime.dtReal34Matrix => unitVectorRema(),

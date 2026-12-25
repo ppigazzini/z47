@@ -37,6 +37,8 @@ make test N=4               - Run test suite with 4 processes, one test file eac
 make repeattest T="zeta ln" - Run only the named test files, without cleaning first (T works with make test too)
 make repeattest             - Run test suite incrementally (only rebuilds program if sources changed)
 make test_asan              - Run test suite with AddressSanitizer enabled
+make c47test                - Run the hwSuite tests on a C47 over the serial console (detail res/SCRIPTS/t47_serial_hw_automation_examples.txt)
+make r47test                - Run the hwSuite tests on an R47 over the serial console (detail res/SCRIPTS/t47_serial_hw_automation_examples.txt)
 make testPgms               - Generate test programs
 make docs                   - Build documentation
 ```

@@ -97,8 +97,12 @@ const FLAG_ASLIFT: u32 = 0xc023;
 const FLAG_INTING: u32 = 0xc025;
 const FLAG_SOLVING: u32 = 0xc026;
 
+const dtLongInteger: u32 = 0;
 const dtReal34: u32 = 1;
 const dtComplex34: u32 = 2;
+const dtTime: u32 = 3;
+const dtDate: u32 = 4;
+const dtShortInteger: u32 = 8;
 const dtString: u32 = 5;
 const amNone: u32 = 5;
 const NOPARAM: u16 = 9876;
@@ -109,6 +113,9 @@ const SOLVER_STATUS_EQUATION_MODE: u16 = 0x200c;
 const SOLVER_STATUS_EQUATION_1ST_DERIVATIVE: u16 = 0x0008;
 const SOLVER_STATUS_EQUATION_2ND_DERIVATIVE: u16 = 0x000C;
 const SOLVER_STATUS_USES_FORMULA: u16 = 0x0100;
+const EQUATION_PARSER_MVAR: u16 = 0;
+const AIM_BUFFER_LENGTH: usize = 1024;
+const TMP_STR_LENGTH: usize = 2560;
 const SOLVER_STATUS_TVM_APPLICATION: u16 = 0x1000;
 const SOLVER_STATUS_RPN_GRAPHER: u16 = 0x4000;
 
@@ -407,6 +414,7 @@ extern fn adjustResult(res: calcRegister_t, drop_y: bool, set_cpx_res: bool, op1
 extern fn displayCalcErrorMessage(error_code: u8, err_message_register_line: calcRegister_t) void;
 extern fn findNamedLabel(label_name: [*:0]const u8, label_type: u8) calcRegister_t;
 extern fn findOrAllocateNamedVariable(variableName: [*:0]const u8) calcRegister_t;
+extern fn findNamedVariable(variableName: [*:0]const u8) calcRegister_t;
 extern fn letteredRegisterName(regist: calcRegister_t) u8;
 const refreshScreen = abi.host.requestRefresh; // routed through the host-callback boundary
 extern fn showSoftmenu(id: i16) void;
@@ -438,6 +446,36 @@ fn TO_BLOCKS(n: u32) u16 {
 // ===========================================================================
 // fnPgmSlv is owned by solve.zig (the dispatcher). We extern it here.
 
+// The formula evaluator feeds variables through fnToReal onto its real/complex
+// stack; any other type turns every residual into NaN inside _executeSolver and
+// the hunt fails long after the cause is out of sight.
+fn evaluatorTakesType(regist: calcRegister_t) linksection(runtime.code_section) bool {
+    return switch (getRegisterDataType(regist)) {
+        dtLongInteger, dtShortInteger, dtReal34, dtComplex34, dtTime, dtDate => true,
+        else => false,
+    };
+}
+
+// Refuses the solve while a variable the formula uses contains a type the
+// evaluator cannot take: the named variable list comes from the MVAR parse, the
+// variable being solved for is exempt (it gets overwritten).
+fn formulaVariablesReadable(labelOrVariable: u16) linksection(runtime.code_section) bool {
+    if ((currentSolverStatus & SOLVER_STATUS_USES_FORMULA) == 0) {
+        return true;
+    }
+    equation.parseEquation(currentFormula, EQUATION_PARSER_MVAR, tmpString + TMP_STR_LENGTH - AIM_BUFFER_LENGTH, tmpString);
+    var name: [*c]const u8 = tmpString;
+    while (name[0] != 0) : (name += @as(usize, @intCast(stringByteLength(name))) + 1) {
+        const ref = findNamedVariable(name);
+        if (ref != INVALID_VARIABLE and ref != labelOrVariable and !evaluatorTakesType(ref)) {
+            displayCalcErrorMessage(ERROR_INVALID_DATA_TYPE_FOR_OP, ERR_REGISTER_LINE);
+            runtime.infoVariableNotReadable("In function fnSolve:", name, getRegisterDataType(ref));
+            return false;
+        }
+    }
+    return true;
+}
+
 pub export fn fnSolve(labelOrVariable: u16) linksection(runtime.code_section) callconv(.c) void {
     if (runtime.isLocalLabelOrLabelOrStackRegister(labelOrVariable)) {
         // Interactive mode
@@ -459,6 +497,10 @@ pub export fn fnSolve(labelOrVariable: u16) linksection(runtime.code_section) ca
         var resultCode: c_int = 0;
 
         if (engineNestingRefused(false)) {
+            return;
+        }
+        if (!formulaVariablesReadable(labelOrVariable)) {
+            adjustResult(REGISTER_X, false, false, REGISTER_X, -1, -1);
             return;
         }
         if (getRegisterAsReal34Quiet(REGISTER_Y, &y) and getRegisterAsReal34Quiet(REGISTER_X, &x)) {

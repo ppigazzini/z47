@@ -50,6 +50,7 @@ const firmware_package_specs = [_]FirmwarePackageSpec{
         .archive_name = "c47-dmcp5.zip",
         .base_stage_name = "c47-dmcp5",
         .kind = .dmcp5,
+        .use_dist_version = true,
     },
     .{
         .step_name = "dist_dmcp5r47",

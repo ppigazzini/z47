@@ -6,6 +6,7 @@
   "printErrorTrace",
   "reportBadTypeDetail",
   "reportBugError",
+  "unitSymbolOf",
   "z47HostCheckHalfSecHook",
   "z47HostExitKeyWaitingHook",
   "z47HostProgressHalfSecHook",

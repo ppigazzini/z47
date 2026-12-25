@@ -217,7 +217,7 @@ extern fn fnClearFlag(flag: u16) void;
 extern fn utf8ToString(utf8: [*c]const u8, str: [*c]u8) void;
 extern var alphaRegister: u16;
 const indexOfItems = @extern([*]const abi.Item, .{ .name = "indexOfItems" });
-pub const LAST_ITEM: u16 = 3541; // items.h
+pub const LAST_ITEM: u16 = 3616; // items.h
 const CAT_STATUS: u16 = 0x00f0;
 const CAT_SYFL: u16 = 8 << 4;
 const FIRST_LOCAL_FLAG: i32 = 112;
@@ -1258,12 +1258,10 @@ fn restoreProgramsSection(load_mode: u16) void {
             currentStep = p;
         }
     } else if (programsLoadMode == LM_PROGRAMS) {
-        if (programList[@intCast(@as(i32, currentProgramNumber) - 1)].step > 0) {
-            currentStep -= TO_BYTES(numberOfBlocks);
-            firstDisplayedStep -= TO_BYTES(numberOfBlocks);
-            beginOfCurrentProgram -= TO_BYTES(numberOfBlocks);
-            endOfCurrentProgram -= TO_BYTES(numberOfBlocks);
-        }
+        currentStep -= TO_BYTES(numberOfBlocks);
+        firstDisplayedStep -= TO_BYTES(numberOfBlocks);
+        beginOfCurrentProgram -= TO_BYTES(numberOfBlocks);
+        endOfCurrentProgram -= TO_BYTES(numberOfBlocks);
     }
 
     calc_state.readLine(tmpString, TMP_STR_LENGTH); // firstFreeProgramByte block pointer
@@ -1308,12 +1306,10 @@ fn restoreProgramsSection(load_mode: u16) void {
                 resizeProgramMemory(@truncate(@as(u32, oldSizeInBlocks) + numberOfBlocks + 1));
                 oldFirstFreeProgramByte -= 4;
                 freeProgramBytes = tmpFreeProgramBytes + 4;
-                if (programList[@intCast(@as(i32, currentProgramNumber) - 1)].step > 0) {
-                    currentStep -= 4;
-                    firstDisplayedStep -= 4;
-                    beginOfCurrentProgram -= 4;
-                    endOfCurrentProgram -= 4;
-                }
+                currentStep -= 4;
+                firstDisplayedStep -= 4;
+                beginOfCurrentProgram -= 4;
+                endOfCurrentProgram -= 4;
             }
             oldFirstFreeProgramByte[0] = @intCast((@as(u32, @bitCast(ITM_END)) >> 8) | 0x80);
             oldFirstFreeProgramByte[1] = @intCast(@as(u32, @bitCast(ITM_END)) & 0xff);

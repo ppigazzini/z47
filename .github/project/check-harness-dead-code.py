@@ -76,7 +76,7 @@ COMMON_FLAGS = (
 # `gitCommitHash.h` was in this list and is NOT here: measured, nothing in the tree
 # produces it and every harness source compiles without it. A required input that
 # never resolves teaches the reader that a missing input is normal.
-GENERATED_HEADERS = ("constantPointers.h", "softmenuCatalogs.h")
+GENERATED_HEADERS = ("constantPointers.h", "softmenuCatalogs.h", "unitTableIndices.h")
 
 # Written by `zig build constants` and `zig build catalogs`, which copy the
 # generator output into the imported tree. Both are gitignored, so a fresh checkout
@@ -93,13 +93,15 @@ REMEDY = "run `zig build constants catalogs` (or any full `zig build sim`) first
 
 # The T47 harness files compile upstream's DSL sources, which the build compiles
 # with the simulator's flags rather than the testSuite's: _GNU_SOURCE, which is
-# what declares strcasecmp to them on Linux, the GTK front end's headers, and Jim
+# what declares strcasecmp to them on Linux, SERCON_SIM, which is what declares the
+# serial console port `serve` polls, the GTK front end's headers, and Jim
 # Tcl's -- jim.h from the jimtcl submodule and the jim-config.h it includes from
 # upstream's src/t47. Scoped to that directory, so no other file's includes
 # resolve differently.
 T47_HARNESS_DIR = "build/tests/t47/"
 T47_FLAGS = (
     "-D_GNU_SOURCE=1",
+    "-DSERCON_SIM=1",
     "-Iupstream/src/c47-gtk",
     "-Iupstream/dep/jimtcl",
     "-Iupstream/src/t47",

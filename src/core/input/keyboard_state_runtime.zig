@@ -12,6 +12,7 @@ pub const ir_printing: bool = keyboard_state_build_options.ir_printing;
 pub const monitor_irprint: bool = keyboard_state_build_options.monitor_irprint;
 pub const option_drg_cfg: bool = keyboard_state_build_options.option_drg_cfg;
 pub const option_eex_prefix: bool = keyboard_state_build_options.option_eex_prefix;
+pub const option_unit_algebra: bool = keyboard_state_build_options.option_unit_algebra;
 const std = @import("std");
 const solver_status = @import("solver_status.zig"); // std-only solver equation-mode predicates
 const builtin = @import("builtin");
@@ -33,6 +34,7 @@ pub const ITM_A: i16 = 550;
 pub const ITM_Z: i16 = 575;
 pub const ITM_a: i16 = 576;
 pub const ITM_z: i16 = 601;
+pub const ITM_z_DOT: i16 = 805;
 pub const ITM_sigma: i16 = 646;
 pub const ITM_SIGMA: i16 = 620;
 pub const ITM_delta: i16 = 631;
@@ -530,6 +532,29 @@ const STRLGINT_HEADER_SIZE: usize = 4; // sizeof(strLgIntHeader_t)
 pub const C47_NULL: u16 = 65535;
 
 pub export var nimWhenButtonPressed: bool_t = false;
+/// The key closed the unit part of a number, 3_m: the ENTER that did so ends the
+/// entry without the RPN duplicate.
+pub var nimUnitWhenButtonPressed: bool_t = false;
+/// The length of aimBuffer as the key was pressed: a long press takes back what the
+/// press typed, which can be nothing.
+pub export var nimUnitLengthWhenPressed: i16 = 0;
+
+// bufferize.c's unit part of a number, and unitAlgebra.c's assigned UNITS cells.
+const bufferize = struct {
+    extern fn inNimUnitPart() bool;
+};
+/// False without the unit algebra, and the tests fold away.
+pub fn inNimUnitPart() bool {
+    return option_unit_algebra and bufferize.inNimUnitPart();
+}
+pub extern fn nimUnitPartValid() bool;
+pub extern fn nimUnitMenusPop() void;
+pub extern fn unitsMenuOf(menu_item: i16) ?*const abi.units.UnitsMenu;
+pub extern fn unitPrefixMenuCount() u8;
+pub extern fn unitPrefixSlotOfCell(cell: u8) u8;
+pub extern fn unitOpAssignDecode(name: [*:0]const u8, param: *u16) bool;
+pub extern fn unitOpRunAssigned(name: [*:0]const u8) void;
+pub extern fn insertNumericParamItemInProgram(func: i16, param: u16) void;
 pub extern var ram: [*c]u32;
 pub extern var allFormulae: [*c]formulaHeader_t;
 pub extern var tmpString: [*c]u8;
@@ -1287,8 +1312,6 @@ pub extern var beginOfCurrentProgram: [*c]u8;
 pub extern var endOfCurrentProgram: [*c]u8;
 pub extern var currentProgramNumber: u16;
 pub extern var firstDisplayedLocalStepNumber: u16;
-pub const programList_t = abi.ProgramList;
-pub extern var programList: [*c]align(4) programList_t;
 pub extern fn resizeProgramMemory(new_size_in_blocks: u16) void;
 pub extern fn scanLabelsAndPrograms() void;
 pub extern fn defineFirstDisplayedStep() void;

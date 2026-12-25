@@ -47,7 +47,6 @@ extern fn decNumberSubtract(result: *real_t, lhs: *const real_t, rhs: *const rea
 extern fn decNumberMultiply(result: *real_t, lhs: *const real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberDivide(result: *real_t, lhs: *const real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberSquareRoot(result: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
-extern fn decNumberPower(result: *real_t, lhs: *const real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 fn realAdd(lhs: *const real_t, rhs: *const real_t, result: *real_t, ctxt: *realContext_t) void {
     _ = decNumberAdd(result, lhs, rhs, ctxt);
 }
@@ -63,9 +62,7 @@ fn realDivide(lhs: *const real_t, rhs: *const real_t, result: *real_t, ctxt: *re
 fn realSquareRoot(rhs: *const real_t, result: *real_t, ctxt: *realContext_t) void {
     _ = decNumberSquareRoot(result, rhs, ctxt);
 }
-fn realPower(lhs: *const real_t, rhs: *const real_t, result: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberPower(result, lhs, rhs, ctxt);
-}
+const realPower = runtime.realPower;
 const realChangeSign = runtime.realChangeSign;
 const realSetZero = runtime.realSetZero;
 const realSetOne = runtime.realSetOne;
@@ -126,10 +123,6 @@ fn const_2() *const real_t {
 // real ops / predicates / copy. Some are C macros; reproduce them.
 extern fn decNumberCopy(res: *real_t, source: *const real_t) *real_t;
 extern fn decNumberMinus(res: *real_t, operand: *const real_t, ctxt: *realContext_t) *real_t;
-extern fn decNumberRemainder(res: *real_t, lhs: *const real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
-fn realDivideRemainder(operand1: *const real_t, operand2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberRemainder(res, operand1, operand2, ctxt);
-}
 fn realCopy(source: *const real_t, destination: *real_t) void {
     _ = decNumberCopy(destination, source);
 }
@@ -754,16 +747,14 @@ comptime {
 /// Copies the order alpha to a, without its sign for an integer order, and
 /// returns whether alpha is an odd integer: J and Y of order -n are (-1)^n times
 /// those of order n.
-fn bessel_order(alpha: *const real_t, a: *real_t, realContext: *realContext_t) linksection(runtime.code_section) bool {
-    var parity: real_t = undefined;
+fn bessel_order(alpha: *const real_t, a: *real_t) linksection(runtime.code_section) bool {
+    const parity = runtime.realGetParity(alpha);
 
     realCopy(alpha, a);
-    if (!realIsAnInteger(alpha)) {
-        return false;
+    if (parity != .none) {
+        realSetPositiveSign(a);
     }
-    realSetPositiveSign(a);
-    realDivideRemainder(alpha, const_2(), &parity, realContext);
-    return !realIsZero(&parity);
+    return parity == .odd;
 }
 
 /// The routes for an order a above 90, and for x above 90 and above 1.25 a:
@@ -810,7 +801,7 @@ fn WP34S_BesselJ(alpha: *const real_t, x_in: *const real_t, res: *real_t, realCo
         realSetZero(res);
         return;
     }
-    const odd = bessel_order(alpha, &a, realContext);
+    const odd = bessel_order(alpha, &a);
     var negate = odd and realIsNegative(alpha);
     if (realIsZero(x)) {
         if (realIsZero(alpha)) {
@@ -963,7 +954,7 @@ fn WP34S_BesselY(alpha: *const real_t, x: *const real_t, res: *real_t, realConte
         realSetZero(res);
         return;
     }
-    const negate = bessel_order(alpha, &a, realContext) and realIsNegative(alpha);
+    const negate = bessel_order(alpha, &a) and realIsNegative(alpha);
     if (realIsZero(x)) {
         realSetMinusInfinity(res);
         if (negate) {

@@ -478,6 +478,9 @@ pub const LocalFlags = u32;
 /// Typed constant-blob accessors (L1), reached as `abi.constants.const1on2()`.
 pub const constants = @import("constants.zig");
 
+/// The unit algebra's layouts, parameters and items.
+pub const units = @import("units.zig");
+
 /// Typed C-runtime wrappers (L1), reached as `abi.runtime.add(&a, &b, &r)`.
 pub const runtime = @import("runtime.zig");
 
@@ -499,6 +502,47 @@ pub const DECSPECIAL: u8 = DECINF | DECNAN | DECSNAN;
 /// realIsZero: a finite zero of either sign.
 pub fn realIsZero(r: *const Real) bool {
     return r.lsu[0] == 0 and r.digits == 1 and (r.bits & DECSPECIAL) == 0;
+}
+
+/// realParity_t (typeDefinitions.h): what realGetParity reports. An infinity is an
+/// integer to realIsAnInteger, and neither odd nor even.
+pub const RealParity = enum(CEnum) {
+    none = 0, // NaN or a value that is not an integer
+    odd = 1,
+    even = 2,
+    infinite = 3, // infinity of either sign
+};
+
+/// realGetParity (comparisonReals.c). The coefficient keeps three digits a unit,
+/// the lowest unit first, and the units digit is at position -exponent; the
+/// digits below it are zero for an integer. The coefficient is read through a
+/// pointer because a working real holds more units than `Real` declares.
+pub fn realGetParity(x: *const Real) RealParity {
+    const digits_per_unit = 3; // DECDPUN
+
+    if ((x.bits & (DECNAN | DECSNAN)) != 0) return .none;
+    if ((x.bits & DECINF) != 0) return .infinite;
+    if (x.exponent > 0) return .even;
+
+    const lsu: [*]const u16 = &x.lsu;
+    const below: u32 = @abs(x.exponent);
+    if (below >= @abs(x.digits)) {
+        return if (realIsZero(x)) .even else .none;
+    }
+    for (lsu[0 .. below / digits_per_unit]) |unit| {
+        if (unit != 0) return .none;
+    }
+    var unit = lsu[below / digits_per_unit];
+    for (0..below % digits_per_unit) |_| {
+        if (unit % 10 != 0) return .none;
+        unit /= 10;
+    }
+    return if ((unit & 1) != 0) .odd else .even;
+}
+
+/// realIsAnInteger (comparisonReals.h): true for an infinity as well.
+pub fn realIsAnInteger(x: *const Real) bool {
+    return realGetParity(x) != .none;
 }
 
 /// real34IsSpecial: `!decQuadIsFinite`, which is decNumber's DFISSPECIAL test of
@@ -598,6 +642,44 @@ test "RealBlob is a drop-in for Real (same size and align)" {
     try testing.expectEqual(@alignOf(Real), @alignOf(RealBlob));
 }
 
+/// A finite real of `coefficient` 10^`exponent`, for the parity tests.
+fn testReal(coefficient: u32, exponent: i32) Real {
+    var r: Real = .{ .digits = 1, .exponent = exponent, .bits = 0, .lsu = @splat(0) };
+    var rest = coefficient;
+    var index: usize = 0;
+    while (rest != 0) : (index += 1) {
+        r.lsu[index] = @intCast(rest % 1000);
+        rest /= 1000;
+    }
+    var digits: i32 = 0;
+    rest = coefficient;
+    while (rest != 0) : (rest /= 10) digits += 1;
+    if (digits != 0) r.digits = digits;
+    return r;
+}
+
+test "realGetParity reads the units digit and the digits below it" {
+    try testing.expectEqual(RealParity.even, realGetParity(&testReal(0, 0)));
+    try testing.expectEqual(RealParity.even, realGetParity(&testReal(0, -5)));
+    try testing.expectEqual(RealParity.odd, realGetParity(&testReal(7, 0)));
+    try testing.expectEqual(RealParity.even, realGetParity(&testReal(7, 1)));
+    try testing.expectEqual(RealParity.none, realGetParity(&testReal(7, -1)));
+    try testing.expectEqual(RealParity.odd, realGetParity(&testReal(1230000, -4)));
+    try testing.expectEqual(RealParity.even, realGetParity(&testReal(1240000, -4)));
+    try testing.expectEqual(RealParity.none, realGetParity(&testReal(1230010, -4)));
+    try testing.expectEqual(RealParity.none, realGetParity(&testReal(1231000, -4)));
+}
+
+test "realGetParity keeps the special values apart" {
+    var r = testReal(0, 0);
+    r.bits = DECINF | DECNEG;
+    try testing.expectEqual(RealParity.infinite, realGetParity(&r));
+    try testing.expect(realIsAnInteger(&r));
+    r.bits = DECNAN;
+    try testing.expectEqual(RealParity.none, realGetParity(&r));
+    try testing.expect(!realIsAnInteger(&r));
+}
+
 test "decNumber special-flag mask is INF|NAN|SNAN" {
     try testing.expectEqual(@as(u8, DECINF | DECNAN | DECSNAN), DECSPECIAL);
 }
@@ -612,6 +694,7 @@ pub const registerReal34 = registers.registerReal34;
 pub const registerImag34 = registers.registerImag34;
 pub const registerComplex34 = registers.registerComplex34;
 pub const registerShortInteger = registers.registerShortInteger;
+pub const registerUnitBlob = registers.registerUnitBlob;
 pub const registerString = registers.registerString;
 pub const registerBytes = registers.registerBytes;
 pub const registerConfig = registers.registerConfig;

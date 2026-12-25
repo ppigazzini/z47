@@ -1,0 +1,9 @@
+Creative Commons Zero v1.0 Universal
+Author	SpicyGame
+Tags	16x16, 2D, Board Game, Chess, Fonts, Pixel Art, PNG, ttf
+Content	No generative AI was used
+
+https://spicygame.itch.io/chess-pieces
+
+Original chess glyphs modified substantially for use in C47__StandardFont.ttf, C47__NumericFont.ttf, C47__NumericFontBold.ttf. 
+

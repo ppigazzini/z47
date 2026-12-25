@@ -193,6 +193,7 @@ _Static_assert(dtReal34Matrix == 6, "register data-type enum");
 _Static_assert(dtComplex34Matrix == 7, "register data-type enum");
 _Static_assert(dtShortInteger == 8, "register data-type enum");
 _Static_assert(dtConfig == 9, "register data-type enum");
+_Static_assert(dtUnitReal34 == 10, "register data-type enum");
 // items.h item code (needs items.h above): frontier_items.isFunctionAllowingNew-
 // Variable keys on this; 1645 (ITM_XtoALPHA_OLD) matched the deprecated x->alpha.
 _Static_assert(ITM_XtoALPHA == 2785, "current fnXToAlpha item code (was 1645 = deprecated _OLD)");

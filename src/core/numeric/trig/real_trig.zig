@@ -20,10 +20,6 @@ fn isAbsLessThan(lhs: *const runtime.real_t, rhs: *const runtime.real_t) bool {
     return !runtime.realCompareAbsGreaterThan(lhs, rhs) and !runtime.realCompareAbsEqual(lhs, rhs);
 }
 
-fn realExp(rhs: *const runtime.real_t, result: *runtime.real_t, real_context: *runtime.realContext_t) void {
-    _ = runtime.decNumberExp(result, rhs, real_context);
-}
-
 pub fn arcsinReal(
     x: *const runtime.real_t,
     angle: *runtime.real_t,
@@ -124,7 +120,7 @@ pub fn sinhCoshReal(
             runtime.realAdd(&u, runtime.z47_math_wrappers_const_1(), &u, real_context);
             runtime.realMultiply(&u, &v, output, real_context);
         } else {
-            realExp(x, &u, real_context);
+            runtime.realExp(x, &u, real_context);
             runtime.realDivide(runtime.z47_math_wrappers_const_1(), &u, &v, real_context);
             runtime.realSubtract(&u, &v, output, real_context);
             runtime.realMultiply(output, runtime.z47_math_wrappers_const_1on2(), output, real_context);
@@ -132,7 +128,7 @@ pub fn sinhCoshReal(
     }
 
     if (cosh_out) |output| {
-        realExp(x, &u, real_context);
+        runtime.realExp(x, &u, real_context);
         runtime.realDivide(runtime.z47_math_wrappers_const_1(), &u, &v, real_context);
         runtime.realAdd(&u, &v, output, real_context);
         runtime.realMultiply(output, runtime.z47_math_wrappers_const_1on2(), output, real_context);

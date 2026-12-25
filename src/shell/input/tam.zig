@@ -28,6 +28,7 @@ const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
 const old_hw: bool = frontier_build_options.old_hw;
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 const code_section = abi.codeSection(dmcp_build and old_hw);
 const code_data_section = abi.codeDataSection(dmcp_build and old_hw);
@@ -104,6 +105,7 @@ const ERROR_RESERVED_VARIABLE_NAME = 61;
 const ERROR_UNDEF_MENU = 59;
 const ERROR_UNDEF_SOURCE_VAR = 36;
 const ERR_REGISTER_LINE = 102;
+const ERROR_NON_PROGRAMMABLE_COMMAND = 50;
 const FAILED_INDIRECTION = 9999;
 const FIRST_LABEL = 2200;
 const FIRST_LC_LOCAL_LABEL = 112;
@@ -119,7 +121,7 @@ const FLAG_ALPHA = 32782;
 const FLAG_IGN1ER = 32804;
 const FLAG_M = 211;
 const FLAG_W = 224;
-const INVALID_MENU = 3541; // items.h: LAST_ITEM
+const INVALID_MENU = 3616; // items.h: LAST_ITEM
 const INVALID_VARIABLE = 2199;
 const ITM_0 = 540;
 const ITM_0P = 988;
@@ -154,6 +156,7 @@ const ITM_INFINITY = 924;
 const ITM_IP = 93;
 const ITM_KEYX = 1499;
 const ITM_42STRING = 2775; // items.h
+const ITM_UENTRY = abi.units.ITM_UENTRY;
 const ITM_42APPEND = 2776; // items.h
 const ITM_42KEYG = 2795; // items.h
 const ITM_42KEYX = 2796; // items.h
@@ -234,7 +237,7 @@ const ITM_dddVEL2 = 2648;
 const ITM_dddVEL3 = 2649;
 const ITM_l = 587;
 const ITM_toINT = 1687;
-const LAST_ITEM = 3541;
+const LAST_ITEM = 3616;
 const LAST_RESERVED_VARIABLE = 2047;
 const MNU_AMORT = 3011;
 const MNU_DYNAMIC = 3052;
@@ -411,6 +414,7 @@ extern fn isFunctionAllowingNewVariable(op: u16) bool_t;
 extern fn findNamedVariable(variableName: [*c]const u8) i16;
 extern fn findOrAllocateNamedVariable(variableName: [*c]const u8) i16;
 extern fn reallocateRegister(regist: calcRegister_t, dataType: u32, dataSizeWithoutDataLenBlocks: u16, tag: u32) bool;
+extern fn getRegisterDataType(regist: calcRegister_t) u32;
 extern fn getRegisterDataPointer(regist: calcRegister_t) *align(4) anyopaque;
 extern fn fnLint(unusedButMandatoryParameter: u16) void;
 extern fn fnFp(unusedButMandatoryParameter: u16) void;
@@ -761,7 +765,16 @@ fn _tamProcessInput(item: u16) void {
     dupNum = 0;
     const itm: i16 = @bitCast(item);
 
-    if ((item == ITM_ENTER and !(tam.function == ITM_toINT or tam.function == ITM_HASH_JM)) or (tam.alpha and frontier_char_string.stringGlyphLength(aimBuffer) > (if (tam.mode == TM_MENU) @as(i32, 8) else if (tam.mode == TM_STRING) (if (tam.function == ITM_42STRING) @as(i32, 14) else @as(i32, 13)) else @as(i32, 6)))) {
+    var maxLen: i32 = if (tam.mode == TM_MENU) 8 else if (tam.mode == TM_STRING) (if (tam.function == ITM_42STRING) 14 else 13) else 6;
+    if (option_unit_algebra and tam.function == ITM_UENTRY and tam.alpha) {
+        // A unit expression runs on ENTER alone: a prefix of it, kg.m^2/s^3/A/K of
+        // kg.m^2/s^3/A/K/mol, is another unit.
+        maxLen = abi.units.UNIT_ENTRY_MAX_GLYPHS;
+        if (frontier_char_string.stringGlyphLength(aimBuffer) > maxLen) {
+            frontier_bufferize.deleteAlphaCharacter(&alphaCursor);
+        }
+    }
+    if ((item == ITM_ENTER and !(tam.function == ITM_toINT or tam.function == ITM_HASH_JM)) or (tam.alpha and frontier_char_string.stringGlyphLength(aimBuffer) > maxLen)) {
         forceTry = true;
         if (tam.alpha and calcMode == CM_ASSIGN) {
             frontier_assign.assignLeaveAlpha();
@@ -1060,7 +1073,9 @@ fn _tamProcessInput(item: u16) void {
         } else {
             saveForUndo();
             fnFp(NOPARAM);
-            fnToReal(NOPARAM);
+            if (getRegisterDataType(REGISTER_X) != abi.units.dtUnitReal34) { // a unit value is real already, and fnToReal would take it to SI base units
+                fnToReal(NOPARAM);
+            }
         }
         leaveTamModeIfEnabled();
         return;
@@ -1495,6 +1510,16 @@ const CMP_COMMAND: i32 = 4;
 // ===========================================================================
 pub export fn tamEnterMode(funcIn: i16) callconv(.c) void {
     var func = funcIn;
+    if (option_unit_algebra and func == ITM_UENTRY and calcMode == CM_PEM) {
+        // A typed string is not a program operand, so the step could never be recorded:
+        // report it rather than take the typing and drop it.
+        frontier_error.displayCalcErrorMessage(ERROR_NON_PROGRAMMABLE_COMMAND, ERR_REGISTER_LINE);
+        if (comptime extra_info) {
+            moreInfoOnError("In function tamEnterMode:", "UENTRY is a keyboard command;", "record UNIT.OP, UNIT.PFX or " ++ STD_RIGHT_ARROW ++ "UNIT instead", null);
+        }
+        return;
+    }
+
     tam.mode = @bitCast(if (func == ITM_ASSIGN) TM_LABEL else if (func == ITM_USERMODE) TM_NEWMENU else indexOfItems[@intCast(func)].param);
     func = if (func == ITM_USERMODE) ITM_ASSIGN else func;
     tam.function = func;

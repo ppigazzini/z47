@@ -234,11 +234,52 @@ fn lcdPutsRAt(line: c_int, text: [*c]const u8) void {
     display.inv = 0;
 }
 
+// SERCON_T47_FILE_MAX: a request I of t47 --remote gives a name of up to 48 bytes.
+const SERCON_T47_FILE_MAX: usize = 64;
+
+/// The file name t47 --remote gives the next file function, in place of the file
+/// chooser. Only a build with the serial console takes requests.
+var ioFileNameOverride: [SERCON_T47_FILE_MAX]u8 = @splat(0);
+comptime {
+    if (build_options.serial_console) @export(&ioFileNameOverride, .{ .name = "_ioFileNameOverride" });
+}
+
+// Takes the name a request I gave, if there is one. A name with no folder goes to
+// the folder of the chooser, and a '/' is a '\' of the flash disk.
+fn takeFileNameOverride(base_dir: [*c]const u8, filename: [*c]u8) bool {
+    if (ioFileNameOverride[0] == 0) return false;
+
+    var folder = false;
+    for (&ioFileNameOverride) |*c| {
+        if (c.* == 0) break;
+        if (c.* == '/') c.* = '\\';
+        folder = folder or c.* == '\\';
+    }
+    var name = filename;
+    if (!folder) {
+        copyCString(name, base_dir);
+        name += @intCast(cStringLength(base_dir));
+        name[0] = '\\';
+        name += 1;
+    }
+    copyCString(name, &ioFileNameOverride);
+    ioFileNameOverride[0] = 0;
+    return true;
+}
+
 // One file selection screen: the directory is created first, the DMCP menu
 // takes the screen, and afterwards the status bar strip it drew over is
 // blanked and the screen update mode put back to automatic.
 fn fileSelectionHelper(title: [*c]const u8, base_dir: [*c]const u8, ext: [*c]const u8, sel_fn: ?*const rom.file_sel_fn_t, is_save: c_int, filename: [*c]u8) c_int {
     checkCreateDir(base_dir);
+    if (comptime build_options.serial_console) {
+        if (takeFileNameOverride(base_dir, filename)) {
+            if (sel_fn == &save_statefile) {
+                setResetStateFile(filename); // As save_statefile does for a file chosen
+            }
+            return FILE_OK;
+        }
+    }
     const ret = fileSelectionScreen(title, base_dir, ext, sel_fn, is_save, is_save, filename);
     clearScreenStatusBar(204);
     screenUpdatingMode = SCRUPD_AUTO;
@@ -257,8 +298,13 @@ extern var programRunStop: u8;
 extern fn getRegisterDataType(regist: i16) u32;
 extern fn getRegisterDataPointer(regist: i16) [*c]align(4) u8;
 
-// The bytes ioFileOpen hands _ioFileNameFromFilePath for the name.
+// The bytes of the name a running program can give in register X.
 const FILENAME_CAPACITY: usize = 40;
+
+// The bytes ioFileOpen hands _ioFileNameFromFilePath for the name. A request I can
+// give 48 bytes, which with the folder of the chooser do not fit the 40 the C
+// passes.
+const FILENAME_BUFFER_LENGTH: usize = "PROGRAMS\\".len + SERCON_T47_FILE_MAX;
 
 // dir "\" X ext, the name of the file a running program loads, from the string
 // in register X. A string the 40-byte name cannot hold is refused as a file that
@@ -328,7 +374,7 @@ pub export fn _ioFileNameFromFilePath(path: c_int, filename: [*c]u8) callconv(.c
 }
 
 pub export fn ioFileOpen(path: c_int, mode: c_int) callconv(.c) c_int {
-    var filename: [40]u8 = @splat(0);
+    var filename: [FILENAME_BUFFER_LENGTH]u8 = @splat(0);
     var filemode: u8 = 0;
 
     fileNameSelected[0] = 0;

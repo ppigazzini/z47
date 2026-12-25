@@ -1,0 +1,1098 @@
+{\rtf1\ansi\ansicpg1252\deff0\nouicompat{\fonttbl{\f0\fnil\fcharset0 C47__StandardFont;}}{\pard\sl240\slmult1\f0\fs24\lang9\f0\loch
+C47 Program file export: Export format version 3, C47 program version 1.
+ \par
+0000: { Prgm #1/1: 5567 bytes / 1036 steps } \par
+0001:    REM \u8216?Chess and draughts glyph demo\u8217?\par
+\par
+0002:    LBL \u8216?BoardBig\u8217?\par
+0003:    XEQ :GLYPH:\par
+0004:    REM \u8216?chess set in all four font combinations: standard, standard bold, numeric, numeric bold\u8217?\par
+0005:    XEQ :SETUPC:\par
+0006:    0\par
+0007:    STO \u8216?ANI\u8217?\par
+0008:    DROPx\par
+0009:    20\par
+0010:    STO \u8216?PF\u8217?\par
+0011:    DROPx\par
+0012:    XEQ :SHOW:\par
+0013:    \u8216?Standard\u8217?\par
+0014:    STO 80\par
+0015:    200\par
+0016:    250\par
+0017:    XEQ :CAP:\par
+0018:    PAUSE 99\par
+0019:    22\par
+0020:    STO \u8216?PF\u8217?\par
+0021:    DROPx\par
+0022:    XEQ :SHOW:\par
+0023:    \u8216?Std bold\u8217?\par
+0024:    STO 80\par
+0025:    200\par
+0026:    250\par
+0027:    XEQ :CAP:\par
+0028:    PAUSE 99\par
+0029:    30\par
+0030:    STO \u8216?PF\u8217?\par
+0031:    DROPx\par
+0032:    XEQ :SHOW:\par
+0033:    \u8216?Numeric\u8217?\par
+0034:    STO 80\par
+0035:    200\par
+0036:    250\par
+0037:    XEQ :CAP:\par
+0038:    PAUSE 99\par
+0039:    40\par
+0040:    STO \u8216?PF\u8217?\par
+0041:    DROPx\par
+0042:    XEQ :SHOW:\par
+0043:    \u8216?Num bold\u8217?\par
+0044:    STO 80\par
+0045:    200\par
+0046:    250\par
+0047:    XEQ :CAP:\par
+0048:    PAUSE 99\par
+0049:    XEQ :GLYPH:\par
+0050:    REM \u8216?reference: every piece on a light and a dark square\u8217?\par
+0051:    XEQ :SETUPA:\par
+0052:    0\par
+0053:    STO \u8216?ANI\u8217?\par
+0054:    DROPx\par
+0055:    XEQ :SHOW:\par
+0056:    \u8216?All men\u8217?\par
+0057:    STO 80\par
+0058:    200\par
+0059:    250\par
+0060:    XEQ :CAP:\par
+0061:    \u8216?lt and dk\u8217?\par
+0062:    STO 80\par
+0063:    180\par
+0064:    250\par
+0065:    XEQ :CAP:\par
+0066:    PAUSE 99\par
+0067:    REM \u8216?stage 1: chess checkmate position\u8217?\par
+0068:    XEQ :SETUPC:\par
+0069:    0\par
+0070:    STO \u8216?ANI\u8217?\par
+0071:    DROPx\par
+0072:    XEQ :OPERA:\par
+0073:    XEQ :SHOW:\par
+0074:    \u8216?Opera Game\u8217?\par
+0075:    STO 80\par
+0076:    200\par
+0077:    250\par
+0078:    XEQ :CAP:\par
+0079:    \u8216?Rd8 mate\u8217?\par
+0080:    STO 80\par
+0081:    180\par
+0082:    250\par
+0083:    XEQ :CAP:\par
+0084:    PAUSE 99\par
+0085:    REM \u8216?stage 2: draughts setup\u8217?\par
+0086:    XEQ :SETUPD:\par
+0087:    XEQ :SHOW:\par
+0088:    \u8216?Draughts\u8217?\par
+0089:    STO 80\par
+0090:    200\par
+0091:    250\par
+0092:    XEQ :CAP:\par
+0093:    \u8216?setup\u8217?\par
+0094:    STO 80\par
+0095:    180\par
+0096:    250\par
+0097:    XEQ :CAP:\par
+0098:    PAUSE 99\par
+0099:    REM \u8216?stage 3: animate the chess game\u8217?\par
+0100:    XEQ :SETUPC:\par
+0101:    XEQ :SHOW:\par
+0102:    \u8216?Morphy 1858\u8217?\par
+0103:    STO 80\par
+0104:    200\par
+0105:    250\par
+0106:    XEQ :CAP:\par
+0107:    1\par
+0108:    STO \u8216?ANI\u8217?\par
+0109:    DROPx\par
+0110:    XEQ :OPERA:\par
+0111:    \u8216?Rd8 mate\u8217?\par
+0112:    STO 80\par
+0113:    180\par
+0114:    250\par
+0115:    XEQ :CAP:\par
+0116:    PAUSE 99\par
+0117:    REM \u8216?stage 4: animate the draughts game\u8217?\par
+0118:    XEQ :SETUPD:\par
+0119:    XEQ :SHOW:\par
+0120:    \u8216?Draughts\u8217?\par
+0121:    STO 80\par
+0122:    200\par
+0123:    250\par
+0124:    XEQ :CAP:\par
+0125:    1\par
+0126:    STO \u8216?ANI\u8217?\par
+0127:    DROPx\par
+0128:    XEQ :DRGAME:\par
+0129:    PAUSE 99\par
+0130:    RTN\par
+\par
+0131:    LBL :CAP:\par
+0132:    REM \u8216?caption string R80 at X (stack) Y (stack), standard font\u8217?\par
+0133:    20\par
+0134:    GRFNT\par
+0135:    DROPx\par
+0136:    1\par
+0137:    GRMOD\par
+0138:    DROPx\par
+0139:    ATEXT 80\par
+0140:    DROPx\par
+0141:    DROPx\par
+0142:    0\par
+0143:    GRMOD\par
+0144:    DROPx\par
+0145:    RTN\par
+\par
+0146:    LBL :GLYPH:\par
+0147:    REM \u8216?glyph strings, codes 1..16 -> R64..R79; stipple and solid patterns\u8217?\par
+0148:    \u8216?\u9812?\u8217?\par
+0149:    STO 64\par
+0150:    \u8216?\u9813?\u8217?\par
+0151:    STO 65\par
+0152:    \u8216?\u9814?\u8217?\par
+0153:    STO 66\par
+0154:    \u8216?\u9815?\u8217?\par
+0155:    STO 67\par
+0156:    \u8216?\u9816?\u8217?\par
+0157:    STO 68\par
+0158:    \u8216?\u9817?\u8217?\par
+0159:    STO 69\par
+0160:    \u8216?\u9818?\u8217?\par
+0161:    STO 70\par
+0162:    \u8216?\u9819?\u8217?\par
+0163:    STO 71\par
+0164:    \u8216?\u9820?\u8217?\par
+0165:    STO 72\par
+0166:    \u8216?\u9821?\u8217?\par
+0167:    STO 73\par
+0168:    \u8216?\u9822?\u8217?\par
+0169:    STO 74\par
+0170:    \u8216?\u9823?\u8217?\par
+0171:    STO 75\par
+0172:    \u8216?\u9920?\u8217?\par
+0173:    STO 76\par
+0174:    \u8216?\u9921?\u8217?\par
+0175:    STO 77\par
+0176:    \u8216?\u9922?\u8217?\par
+0177:    STO 78\par
+0178:    \u8216?\u9923?\u8217?\par
+0179:    STO 79\par
+0180:    WSIZE 30\par
+0181:    DROPx\par
+0182:    357\u8200?913\u8200?941\par
+0183:    \u8594?INT 10\par
+0184:    STO 89\par
+0185:    DROPx\par
+0186:    715\u8200?827\u8200?882\par
+0187:    \u8594?INT 10\par
+0188:    STO \u8216?PB\u8217?\par
+0189:    DROPx\par
+0190:    1\u8200?073\u8200?741\u8200?823\par
+0191:    \u8594?INT 10\par
+0192:    STO \u8216?PS\u8217?\par
+0193:    DROPx\par
+0194:    30\par
+0195:    STO \u8216?PF\u8217?\par
+0196:    DROPx\par
+0197:    40\par
+0198:    STO \u8216?PFB\u8217?\par
+0199:    DROPx\par
+0200:    FS? \u8216?BOLD\u8217?\par
+0201:    XEQ :PFBOLD:\par
+0202:    RTN\par
+\par
+0203:    LBL :PFBOLD:\par
+0204:    REM \u8216?BOLD flag set: pieces take the bold piece font\u8217?\par
+0205:    RCL \u8216?PFB\u8217?\par
+0206:    STO \u8216?PF\u8217?\par
+0207:    DROPx\par
+0208:    RTN\par
+\par
+0209:    LBL :CLR:\par
+0210:    0\par
+0211:    STO 80\par
+0212:    DROPx\par
+0213:    64\par
+0214:    STO 88\par
+0215:    DROPx\par
+\par
+0216:    LBL :CL0:\par
+0217:    0\par
+0218:    STO \u8594?80\par
+0219:    INCR 80\par
+0220:    DSE 88\par
+0221:      GTO :CL0:\par
+0222:    RTN\par
+\par
+0223:    LBL :XY:\par
+0224:    REM \u8216?square R80 -> f R83, rk R84, x R85, y R86; cell 30, origin (0,0)\u8217?\par
+0225:    RCL 80\par
+0226:    8\par
+0227:    IDIV\par
+0228:    STO 84\par
+0229:    DROPx\par
+0230:    DROPx\par
+0231:    RCL 80\par
+0232:    8\par
+0233:    MOD\par
+0234:    STO 83\par
+0235:    DROPx\par
+0236:    DROPx\par
+0237:    RCL 83\par
+0238:    30\par
+0239:    \u215?\par
+0240:    STO 85\par
+0241:    DROPx\par
+0242:    RCL 84\par
+0243:    30\par
+0244:    \u215?\par
+0245:    STO 86\par
+0246:    DROPx\par
+0247:    RTN\par
+\par
+0248:    LBL :DARK:\par
+0249:    REM \u8216?X = 0 if square R80 is dark (grey), else 1\u8217?\par
+0250:    RCL 83\par
+0251:    RCL 84\par
+0252:    +\par
+0253:    2\par
+0254:    MOD\par
+0255:    RTN\par
+\par
+0256:    LBL :FILLG:\par
+0257:    REM \u8216?grey stipple cell at (R85,R86), mode 1 paints every pixel\u8217?\par
+0258:    1\par
+0259:    GRMOD\par
+0260:    DROPx\par
+0261:    RCL 85\par
+0262:    STO 83\par
+0263:    DROPx\par
+0264:    30\par
+0265:    STO 87\par
+0266:    DROPx\par
+\par
+0267:    LBL :GP:\par
+0268:    RCL 83\par
+0269:    2\par
+0270:    MOD\par
+0271:    x=+0?\par
+0272:      GTO :GA:\par
+0273:    RCL 86\par
+0274:    RCL 83\par
+0275:    AGRAPH \u8216?PB\u8217?\par
+0276:    DROPx\par
+0277:    DROPx\par
+0278:    GTO :GN:\par
+\par
+0279:    LBL :GA:\par
+0280:    RCL 86\par
+0281:    RCL 83\par
+0282:    AGRAPH 89\par
+0283:    DROPx\par
+0284:    DROPx\par
+\par
+0285:    LBL :GN:\par
+0286:    INCR 83\par
+0287:    DSE 87\par
+0288:      GTO :GP:\par
+0289:    RTN\par
+\par
+0290:    LBL :FILLW:\par
+0291:    REM \u8216?solid white cell at (R85,R86)\u8217?\par
+0292:    2\par
+0293:    GRMOD\par
+0294:    DROPx\par
+0295:    RCL 86\par
+0296:    RCL 85\par
+0297:    30\par
+0298:    STO 87\par
+0299:    DROPx\par
+\par
+0300:    LBL :WP:\par
+0301:    AGRAPH \u8216?PS\u8217?\par
+0302:    DSE 87\par
+0303:      GTO :WP:\par
+0304:    DROPx\par
+0305:    DROPx\par
+0306:    0\par
+0307:    GRMOD\par
+0308:    DROPx\par
+0309:    RTN\par
+\par
+0310:    LBL :CELLBG:\par
+0311:    REM \u8216?paint the cell background of square R80: grey if dark, white if light\u8217?\par
+0312:    XEQ :XY:\par
+0313:    XEQ :DARK:\par
+0314:    x=+0?\par
+0315:      GTO :CBD:\par
+0316:    DROPx\par
+0317:    XEQ :FILLW:\par
+0318:    RTN\par
+\par
+0319:    LBL :CBD:\par
+0320:    DROPx\par
+0321:    XEQ :FILLG:\par
+0322:    RTN\par
+\par
+0323:    LBL :PIECE:\par
+0324:    REM \u8216?draw piece code R82 at square R80, centred, white pieces filled white by their solid twin\u8217?\par
+0325:    XEQ :XY:\par
+0326:    RCL 82\par
+0327:    63\par
+0328:    +\par
+0329:    STO 81\par
+0330:    DROPx\par
+0331:    RCL \u8216?PF\u8217?\par
+0332:    GRFNT\par
+0333:    DROPx\par
+0334:    3\par
+0335:    GRMOD\par
+0336:    DROPx\par
+0337:    RCL 86\par
+0338:    RCL 85\par
+0339:    ATEXT \u8594?81\par
+0340:    STO 83\par
+0341:    DROPx\par
+0342:    DROPx\par
+0343:    RCL 86\par
+0344:    RCL 85\par
+0345:    ATEXT \u8594?81\par
+0346:    DROPx\par
+0347:    DROPx\par
+0348:    RCL 85\par
+0349:    RCL 83\par
+0350:    -\par
+0351:    30\par
+0352:    +\par
+0353:    2\par
+0354:    IDIV\par
+0355:    STO 83\par
+0356:    DROPx\par
+0357:    DROPx\par
+0358:    1\par
+0359:    STO 87\par
+0360:    DROPx\par
+0361:    RCL \u8216?PF\u8217?\par
+0362:    30\par
+0363:    -\par
+0364:    sign\par
+0365:    1\par
+0366:    +\par
+0367:    x=+0?\par
+0368:      XEQ :PSML:\par
+0369:    DROPx\par
+0370:    RCL 82\par
+0371:    12\par
+0372:    -\par
+0373:    sign\par
+0374:    1\par
+0375:    -\par
+0376:    x=+0?\par
+0377:      XEQ :PDMG:\par
+0378:    DROPx\par
+0379:    0\par
+0380:    STO 84\par
+0381:    DROPx\par
+0382:    RCL 82\par
+0383:    7\par
+0384:    -\par
+0385:    sign\par
+0386:    1\par
+0387:    +\par
+0388:    x=+0?\par
+0389:      XEQ :PWCS:\par
+0390:    DROPx\par
+0391:    RCL 82\par
+0392:    13\par
+0393:    -\par
+0394:    x=+0?\par
+0395:      XEQ :PWDS:\par
+0396:    DROPx\par
+0397:    RCL 82\par
+0398:    14\par
+0399:    -\par
+0400:    x=+0?\par
+0401:      XEQ :PWDS:\par
+0402:    DROPx\par
+0403:    RCL 84\par
+0404:    x=+0?\par
+0405:      GTO :POUT:\par
+0406:    XEQ :PFILL:\par
+\par
+0407:    LBL :POUT:\par
+0408:    DROPx\par
+0409:    0\par
+0410:    GRMOD\par
+0411:    DROPx\par
+0412:    RCL 86\par
+0413:    RCL 87\par
+0414:    +\par
+0415:    RCL 85\par
+0416:    RCL 83\par
+0417:    +\par
+0418:    ATEXT \u8594?81\par
+0419:    DROPx\par
+0420:    DROPx\par
+0421:    RTN\par
+\par
+0422:    LBL :PSML:\par
+0423:    REM \u8216?a font smaller than the cell (GRFNT 20) is lifted off the floor to sit centred\u8217?\par
+0424:    7\par
+0425:    STO 87\par
+0426:    DROPx\par
+0427:    RTN\par
+\par
+0428:    LBL :PDMG:\par
+0429:    REM \u8216?draughts discs 13..16 sit centred in the block, chess on the floor\u8217?\par
+0430:    9\par
+0431:    STO 87\par
+0432:    DROPx\par
+0433:    RTN\par
+\par
+0434:    LBL :PWCS:\par
+0435:    REM \u8216?white chess 1..6: solid twin is the black piece six codes on\u8217?\par
+0436:    RCL 81\par
+0437:    6\par
+0438:    +\par
+0439:    STO 84\par
+0440:    DROPx\par
+0441:    RTN\par
+\par
+0442:    LBL :PWDS:\par
+0443:    REM \u8216?white draughts 13,14: solid twin is the black disc two codes on\u8217?\par
+0444:    RCL 81\par
+0445:    2\par
+0446:    +\par
+0447:    STO 84\par
+0448:    DROPx\par
+0449:    RTN\par
+\par
+0450:    LBL :PFILL:\par
+0451:    REM \u8216?fill the piece interior white with the solid twin R84, same place as the outline\u8217?\par
+0452:    2\par
+0453:    GRMOD\par
+0454:    DROPx\par
+0455:    RCL 86\par
+0456:    RCL 87\par
+0457:    +\par
+0458:    RCL 85\par
+0459:    RCL 83\par
+0460:    +\par
+0461:    ATEXT \u8594?84\par
+0462:    DROPx\par
+0463:    DROPx\par
+0464:    RTN\par
+\par
+0465:    LBL :DRAWSQ:\par
+0466:    REM \u8216?paint square R80: background then its piece if any\u8217?\par
+0467:    XEQ :CELLBG:\par
+0468:    RCL \u8594?80\par
+0469:    STO 82\par
+0470:    DROPx\par
+0471:    RCL 82\par
+0472:    x=+0?\par
+0473:      GTO :DQX:\par
+0474:    XEQ :PIECE:\par
+\par
+0475:    LBL :DQX:\par
+0476:    RTN\par
+\par
+0477:    LBL :BOARD:\par
+0478:    REM \u8216?empty board: paint every cell background\u8217?\par
+0479:    CLLCD\par
+0480:    0\par
+0481:    STO 80\par
+0482:    DROPx\par
+0483:    64\par
+0484:    STO 88\par
+0485:    DROPx\par
+\par
+0486:    LBL :BD:\par
+0487:    XEQ :CELLBG:\par
+0488:    INCR 80\par
+0489:    DSE 88\par
+0490:      GTO :BD:\par
+0491:    XEQ :VLINE:\par
+0492:    RTN\par
+\par
+0493:    LBL :VLINE:\par
+0494:    REM \u8216?black divider at x=240, the full board height in eight 30px columns\u8217?\par
+0495:    0\par
+0496:    GRMOD\par
+0497:    DROPx\par
+0498:    0\par
+0499:    STO 87\par
+0500:    DROPx\par
+0501:    8\par
+0502:    STO 88\par
+0503:    DROPx\par
+\par
+0504:    LBL :VL:\par
+0505:    RCL 87\par
+0506:    240\par
+0507:    AGRAPH \u8216?PS\u8217?\par
+0508:    DROPx\par
+0509:    DROPx\par
+0510:    RCL 87\par
+0511:    30\par
+0512:    +\par
+0513:    STO 87\par
+0514:    DROPx\par
+0515:    DSE 88\par
+0516:      GTO :VL:\par
+0517:    RTN\par
+\par
+0518:    LBL :SHOW:\par
+0519:    REM \u8216?full redraw: board then every piece from the model\u8217?\par
+0520:    XEQ :BOARD:\par
+0521:    0\par
+0522:    STO 80\par
+0523:    DROPx\par
+0524:    64\par
+0525:    STO 88\par
+0526:    DROPx\par
+\par
+0527:    LBL :SP:\par
+0528:    RCL \u8594?80\par
+0529:    STO 82\par
+0530:    DROPx\par
+0531:    RCL 82\par
+0532:    x=+0?\par
+0533:      GTO :SPX:\par
+0534:    XEQ :PIECE:\par
+\par
+0535:    LBL :SPX:\par
+0536:    INCR 80\par
+0537:    DSE 88\par
+0538:      GTO :SP:\par
+0539:    RTN\par
+\par
+0540:    LBL :PUT:\par
+0541:    REM \u8216?file rank code -> store in the model and draw that square\u8217?\par
+0542:    STO 82\par
+0543:    DROPx\par
+0544:    1\par
+0545:    -\par
+0546:    8\par
+0547:    \u215?\par
+0548:    +\par
+0549:    1\par
+0550:    -\par
+0551:    STO 80\par
+0552:    DROPx\par
+0553:    RCL 82\par
+0554:    STO \u8594?80\par
+0555:    XEQ :DRAWSQ:\par
+0556:    RTN\par
+\par
+0557:    LBL :SETUPC:\par
+0558:    REM \u8216?standard chess start, Unicode-order codes\u8217?\par
+0559:    XEQ :CLR:\par
+0560:    3\par
+0561:    STO 00\par
+0562:    5\par
+0563:    STO 01\par
+0564:    4\par
+0565:    STO 02\par
+0566:    2\par
+0567:    STO 03\par
+0568:    1\par
+0569:    STO 04\par
+0570:    4\par
+0571:    STO 05\par
+0572:    5\par
+0573:    STO 06\par
+0574:    3\par
+0575:    STO 07\par
+0576:    8\par
+0577:    STO 80\par
+0578:    DROPx\par
+0579:    8\par
+0580:    STO 88\par
+0581:    DROPx\par
+\par
+0582:    LBL :CWP:\par
+0583:    6\par
+0584:    STO \u8594?80\par
+0585:    INCR 80\par
+0586:    DSE 88\par
+0587:      GTO :CWP:\par
+0588:    48\par
+0589:    STO 80\par
+0590:    DROPx\par
+0591:    8\par
+0592:    STO 88\par
+0593:    DROPx\par
+\par
+0594:    LBL :CBP:\par
+0595:    12\par
+0596:    STO \u8594?80\par
+0597:    INCR 80\par
+0598:    DSE 88\par
+0599:      GTO :CBP:\par
+0600:    9\par
+0601:    STO 56\par
+0602:    11\par
+0603:    STO 57\par
+0604:    10\par
+0605:    STO 58\par
+0606:    8\par
+0607:    STO 59\par
+0608:    7\par
+0609:    STO 60\par
+0610:    10\par
+0611:    STO 61\par
+0612:    11\par
+0613:    STO 62\par
+0614:    9\par
+0615:    STO 63\par
+0616:    RTN\par
+\par
+0617:    LBL :SETUPD:\par
+0618:    REM \u8216?draughts: white men on ranks 0..2 dark squares, black men on ranks 5..7\u8217?\par
+0619:    XEQ :CLR:\par
+0620:    0\par
+0621:    STO 80\par
+0622:    DROPx\par
+0623:    24\par
+0624:    STO 88\par
+0625:    DROPx\par
+\par
+0626:    LBL :DWS:\par
+0627:    XEQ :XY:\par
+0628:    XEQ :DARK:\par
+0629:    x=+0?\par
+0630:      XEQ :SW:\par
+0631:    DROPx\par
+0632:    INCR 80\par
+0633:    DSE 88\par
+0634:      GTO :DWS:\par
+0635:    40\par
+0636:    STO 80\par
+0637:    DROPx\par
+0638:    24\par
+0639:    STO 88\par
+0640:    DROPx\par
+\par
+0641:    LBL :DBS:\par
+0642:    XEQ :XY:\par
+0643:    XEQ :DARK:\par
+0644:    x=+0?\par
+0645:      XEQ :SB:\par
+0646:    DROPx\par
+0647:    INCR 80\par
+0648:    DSE 88\par
+0649:      GTO :DBS:\par
+0650:    RTN\par
+\par
+0651:    LBL :SW:\par
+0652:    13\par
+0653:    STO \u8594?80\par
+0654:    DROPx\par
+0655:    RTN\par
+\par
+0656:    LBL :SB:\par
+0657:    15\par
+0658:    STO \u8594?80\par
+0659:    DROPx\par
+0660:    RTN\par
+\par
+0661:    LBL :SETUPA:\par
+0662:    REM \u8216?every piece on a light and a dark square: ranks 8,7 hold codes 1..8, ranks 6,5 codes 9..16\u8217?\par
+0663:    XEQ :CLR:\par
+0664:    1\par
+0665:    STO 56\par
+0666:    2\par
+0667:    STO 57\par
+0668:    3\par
+0669:    STO 58\par
+0670:    4\par
+0671:    STO 59\par
+0672:    5\par
+0673:    STO 60\par
+0674:    6\par
+0675:    STO 61\par
+0676:    7\par
+0677:    STO 62\par
+0678:    8\par
+0679:    STO 63\par
+0680:    1\par
+0681:    STO 48\par
+0682:    2\par
+0683:    STO 49\par
+0684:    3\par
+0685:    STO 50\par
+0686:    4\par
+0687:    STO 51\par
+0688:    5\par
+0689:    STO 52\par
+0690:    6\par
+0691:    STO 53\par
+0692:    7\par
+0693:    STO 54\par
+0694:    8\par
+0695:    STO 55\par
+0696:    9\par
+0697:    STO 40\par
+0698:    10\par
+0699:    STO 41\par
+0700:    11\par
+0701:    STO 42\par
+0702:    12\par
+0703:    STO 43\par
+0704:    13\par
+0705:    STO 44\par
+0706:    14\par
+0707:    STO 45\par
+0708:    15\par
+0709:    STO 46\par
+0710:    16\par
+0711:    STO 47\par
+0712:    9\par
+0713:    STO 32\par
+0714:    10\par
+0715:    STO 33\par
+0716:    11\par
+0717:    STO 34\par
+0718:    12\par
+0719:    STO 35\par
+0720:    13\par
+0721:    STO 36\par
+0722:    14\par
+0723:    STO 37\par
+0724:    15\par
+0725:    STO 38\par
+0726:    16\par
+0727:    STO 39\par
+0728:    RTN\par
+\par
+0729:    LBL :MV2:\par
+0730:    REM \u8216?from to -> move one piece; R90 from square, R91 to square\u8217?\par
+0731:    STO 91\par
+0732:    DROPx\par
+0733:    STO 90\par
+0734:    DROPx\par
+0735:    XEQ :MV:\par
+0736:    RTN\par
+\par
+0737:    LBL :MV2J:\par
+0738:    STO 91\par
+0739:    DROPx\par
+0740:    STO 90\par
+0741:    DROPx\par
+0742:    RCL \u8594?90\par
+0743:    STO 82\par
+0744:    DROPx\par
+0745:    0\par
+0746:    STO \u8594?90\par
+0747:    RCL \u8216?ANI\u8217?\par
+0748:    x=+0?\par
+0749:      GTO :MJN:\par
+0750:    RCL 90\par
+0751:    STO 80\par
+0752:    DROPx\par
+0753:    XEQ :CELLBG:\par
+0754:    RCL 91\par
+0755:    STO 99\par
+0756:    DROPx\par
+0757:    XEQ :DRWC:\par
+0758:    PAUSE 02\par
+\par
+0759:    LBL :MJN:\par
+0760:    RCL 82\par
+0761:    STO \u8594?91\par
+0762:    RTN\par
+\par
+0763:    LBL :MVD2:\par
+0764:    STO 91\par
+0765:    DROPx\par
+0766:    STO 90\par
+0767:    DROPx\par
+0768:    XEQ :MV:\par
+0769:    RCL 91\par
+0770:    RCL 90\par
+0771:    -\par
+0772:    |x|\par
+0773:    10\par
+0774:    -\par
+0775:    sign\par
+0776:    1\par
+0777:    -\par
+0778:    x=+0?\par
+0779:      XEQ :JCAP:\par
+0780:    RTN\par
+\par
+0781:    LBL :JCAP:\par
+0782:    RCL 90\par
+0783:    RCL 91\par
+0784:    +\par
+0785:    2\par
+0786:    IDIV\par
+0787:    STO 80\par
+0788:    DROPx\par
+0789:    DROPx\par
+0790:    0\par
+0791:    STO \u8594?80\par
+0792:    RTN\par
+\par
+0793:    LBL :MV:\par
+0794:    REM \u8216?lift the code off R90, clear it, animate if 'ANI' set, land it on R91\u8217?\par
+0795:    RCL \u8594?90\par
+0796:    STO 82\par
+0797:    DROPx\par
+0798:    0\par
+0799:    STO \u8594?90\par
+0800:    RCL \u8216?ANI\u8217?\par
+0801:    x=+0?\par
+0802:      GTO :MVN:\par
+0803:    XEQ :HOP:\par
+\par
+0804:    LBL :MVN:\par
+0805:    RCL 82\par
+0806:    STO \u8594?91\par
+0807:    RTN\par
+\par
+0808:    LBL :HOP:\par
+0809:    REM \u8216?slide the piece from R90 to R91 one square at a time, erasing each square left behind\u8217?\par
+0810:    RCL 90\par
+0811:    STO 80\par
+0812:    DROPx\par
+0813:    XEQ :XY:\par
+0814:    RCL 83\par
+0815:    STO 92\par
+0816:    DROPx\par
+0817:    RCL 84\par
+0818:    STO 93\par
+0819:    DROPx\par
+0820:    XEQ :CELLBG:\par
+0821:    RCL 91\par
+0822:    STO 80\par
+0823:    DROPx\par
+0824:    XEQ :XY:\par
+0825:    RCL 83\par
+0826:    STO 94\par
+0827:    DROPx\par
+0828:    RCL 84\par
+0829:    STO 95\par
+0830:    DROPx\par
+0831:    RCL 94\par
+0832:    RCL 92\par
+0833:    -\par
+0834:    |x|\par
+0835:    RCL 95\par
+0836:    RCL 93\par
+0837:    -\par
+0838:    |x|\par
+0839:    \u215?\par
+0840:    2\par
+0841:    -\par
+0842:    x=+0?\par
+0843:      GTO :KNT:\par
+0844:    RCL 94\par
+0845:    RCL 92\par
+0846:    -\par
+0847:    sign\par
+0848:    STO 96\par
+0849:    DROPx\par
+0850:    RCL 95\par
+0851:    RCL 93\par
+0852:    -\par
+0853:    sign\par
+0854:    STO 97\par
+0855:    DROPx\par
+0856:    RCL 94\par
+0857:    RCL 92\par
+0858:    -\par
+0859:    |x|\par
+0860:    RCL 95\par
+0861:    RCL 93\par
+0862:    -\par
+0863:    |x|\par
+0864:    MAX\par
+0865:    STO 98\par
+0866:    DROPx\par
+0867:    RCL 90\par
+0868:    STO 99\par
+0869:    DROPx\par
+0870:    RCL 98\par
+0871:    STO 77\par
+0872:    DROPx\par
+\par
+0873:    LBL :HPL:\par
+0874:    RCL 99\par
+0875:    RCL 96\par
+0876:    +\par
+0877:    RCL 97\par
+0878:    8\par
+0879:    \u215?\par
+0880:    +\par
+0881:    STO 99\par
+0882:    DROPx\par
+0883:    XEQ :DRWC:\par
+0884:    PAUSE 02\par
+0885:    RCL 99\par
+0886:    RCL 91\par
+0887:    -\par
+0888:    x=+0?\par
+0889:      GTO :HPK:\par
+0890:    XEQ :CLRC:\par
+\par
+0891:    LBL :HPK:\par
+0892:    DSE 77\par
+0893:      GTO :HPL:\par
+0894:    RTN\par
+\par
+0895:    LBL :KNT:\par
+0896:    RCL 91\par
+0897:    STO 99\par
+0898:    DROPx\par
+0899:    XEQ :DRWC:\par
+0900:    PAUSE 02\par
+0901:    RTN\par
+\par
+0902:    LBL :DRWC:\par
+0903:    RCL 99\par
+0904:    STO 80\par
+0905:    DROPx\par
+0906:    XEQ :CELLBG:\par
+0907:    XEQ :PIECE:\par
+0908:    RTN\par
+\par
+0909:    LBL :CLRC:\par
+0910:    RCL 99\par
+0911:    STO 80\par
+0912:    DROPx\par
+0913:    XEQ :CELLBG:\par
+0914:    RTN\par
+\par
+0915:    LBL :OPERA:\par
+0916:    12\par
+0917:    28\par
+0918:    XEQ :MV2:\par
+0919:    52\par
+0920:    36\par
+0921:    XEQ :MV2:\par
+0922:    6\par
+0923:    21\par
+0924:    XEQ :MV2:\par
+0925:    51\par
+0926:    43\par
+0927:    XEQ :MV2:\par
+0928:    11\par
+0929:    27\par
+0930:    XEQ :MV2:\par
+0931:    58\par
+0932:    30\par
+0933:    XEQ :MV2:\par
+0934:    27\par
+0935:    36\par
+0936:    XEQ :MV2:\par
+0937:    30\par
+0938:    21\par
+0939:    XEQ :MV2:\par
+0940:    3\par
+0941:    21\par
+0942:    XEQ :MV2:\par
+0943:    43\par
+0944:    36\par
+0945:    XEQ :MV2:\par
+0946:    5\par
+0947:    26\par
+0948:    XEQ :MV2:\par
+0949:    62\par
+0950:    45\par
+0951:    XEQ :MV2:\par
+0952:    21\par
+0953:    17\par
+0954:    XEQ :MV2:\par
+0955:    59\par
+0956:    52\par
+0957:    XEQ :MV2:\par
+0958:    1\par
+0959:    18\par
+0960:    XEQ :MV2:\par
+0961:    50\par
+0962:    42\par
+0963:    XEQ :MV2:\par
+0964:    2\par
+0965:    38\par
+0966:    XEQ :MV2:\par
+0967:    49\par
+0968:    33\par
+0969:    XEQ :MV2:\par
+0970:    18\par
+0971:    33\par
+0972:    XEQ :MV2:\par
+0973:    42\par
+0974:    33\par
+0975:    XEQ :MV2:\par
+0976:    26\par
+0977:    33\par
+0978:    XEQ :MV2:\par
+0979:    57\par
+0980:    51\par
+0981:    XEQ :MV2:\par
+0982:    4\par
+0983:    2\par
+0984:    XEQ :MV2J:\par
+0985:    0\par
+0986:    3\par
+0987:    XEQ :MV2J:\par
+0988:    56\par
+0989:    59\par
+0990:    XEQ :MV2:\par
+0991:    3\par
+0992:    51\par
+0993:    XEQ :MV2:\par
+0994:    59\par
+0995:    51\par
+0996:    XEQ :MV2:\par
+0997:    7\par
+0998:    3\par
+0999:    XEQ :MV2:\par
+1000:    52\par
+1001:    44\par
+1002:    XEQ :MV2:\par
+1003:    33\par
+1004:    51\par
+1005:    XEQ :MV2:\par
+1006:    45\par
+1007:    51\par
+1008:    XEQ :MV2:\par
+1009:    17\par
+1010:    57\par
+1011:    XEQ :MV2:\par
+1012:    51\par
+1013:    57\par
+1014:    XEQ :MV2:\par
+1015:    3\par
+1016:    59\par
+1017:    XEQ :MV2:\par
+1018:    RTN\par
+\par
+1019:    LBL :DRGAME:\par
+1020:    20\par
+1021:    27\par
+1022:    XEQ :MVD2:\par
+1023:    45\par
+1024:    38\par
+1025:    XEQ :MVD2:\par
+1026:    27\par
+1027:    34\par
+1028:    XEQ :MVD2:\par
+1029:    43\par
+1030:    25\par
+1031:    XEQ :MVD2:\par
+1032:    18\par
+1033:    32\par
+1034:    XEQ :MVD2:\par
+1035:    RTN\par
+1036:  END\par
+}}

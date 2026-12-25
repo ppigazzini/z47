@@ -1,23 +1,23 @@
 ** AUDIT CERTIFICATE of the C47/R47 conversion constants comprising INDEPENDENT sources and calculations.             **
-** Generated:   2026-10-13 (UTC date; the input hashes below pin the exact audited state)                             **
-** Commit:      7798818d6f03fff8ab857528d76d1bb4413f3822                                                              **
+** Generated:   2026-12-22 (UTC date; the input hashes below pin the exact audited state)                             **
+** Commit:      b13e6652b3548621350913b824f8d44d5db38062 (working tree had uncommitted changes)                       **
 ** Note:        Regenerated at every testSuite run; re-written only when the parts between the ruled lines change.    **
 **              Committed in the normal way by a project owner, at a release tag.                                     **
 **              For a clean Commit line above: make test, commit, then make test again and re-commit the certificate. **
 ========================================================================================================================
 ** Project:     C47/R47, community firmware for DM42-class scientific calculators (this repository)                   **
-** Repository:  git@gitlab.com:rpncalculators/c43.git                                                                 **
+** Repository:  git@gitlab.com:valdesvj/c43.git                                                                       **
 **              (note: the committed copy of this file is at least one commit ahead of the recorded hash; more        **
 **              when the certified content has been stable across multiple commits)                                   **
 ** Input:       src/generateConstants/generateConstants.c                                                             **
-**              SHA-256 0222db1779705270f45b649d60ac26788275586a6af72671fa570b1d3ea5163c                              **
+**              SHA-256 8757c778b92b6792655526f8cfec9637bd54f516e8f8ecd710acb0ced1a5ea40                              **
 ** Input:       src/c47/defines.h - only the defines consulted for #if branch selection (form "#if (NAME == n)"):     **
 **              MMHG_PA_133_3224 = 1                                                                                  **
 **              SHA-256 of the list above: b6120bb810c1e19b4cd94046ec907e1f38eef9ad01cbd689f759ff469396126d           **
 ** Input:       src/c47/conversionUnits.h                                                                             **
 **              SHA-256 db95377dd7f2b1673932e6f720e56218058bd2f60dbe077f8559555c7b2c2b4d                              **
 ** Input:       src/c47/conversionUnits.c                                                                             **
-**              SHA-256 7fd7a0e286cc3f865c224e167885b7ff9f9be08e3339c40a30de5a41dce5ab6c                              **
+**              SHA-256 aaec8067d69b6696e0d713d8bf223d5ae345cd5a8cf2d37ae29a1a11da8b8bd9                              **
 ** Input:       src/c47/items.c - only the 52 item rows naming the conversion items:                                  **
 **              SHA-256 of those lines: 463a609be11f0198b225b8663e8b8ae55591a87d98697b5eb22526850bc93a2b              **
 ** Generator:   src/generateTests/constantsCheck.py; regenerate with python3 src/generateTests/constantsCheck.py      **
@@ -878,4 +878,4 @@ const_ZhangToM
   verdict    Correct to 1 verified digit as the RECIPROCAL (assumption A2)
 
 ========================================================================================================================
-END OF RECORD - 146 entries; SHA-256 of the lines between the ruled lines (both excluded, LF-joined, no trailing newline): e3debb7c67b02ba0482a9bb6001cf3a815fa8312e6310bf9e382c7ec8eebf5ef
+END OF RECORD - 146 entries; SHA-256 of the lines between the ruled lines (both excluded, LF-joined, no trailing newline): d3bee9565daa146dfb1e1e7e063977a9192c7a9556897a7759218beba6f56808

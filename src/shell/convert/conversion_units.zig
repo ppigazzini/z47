@@ -26,6 +26,7 @@ const multiply: u16 = 0;
 const divide: u16 = 0x8000;
 const inverting: bool = true;
 const noninverting: bool = false;
+const ERROR_NONE: u8 = 0;
 const ERROR_ARG_EXCEEDS_FUNCTION_DOMAIN: u8 = 1;
 const FLAG_SPCRES: i32 = 0x8017;
 
@@ -49,6 +50,7 @@ extern fn decNumberDivide(res: *real_t, a: *const real_t, b: *const real_t, ctx:
 extern fn decNumberAdd(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
 extern fn decNumberSubtract(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
 
+extern var lastErrorCode: u8;
 extern fn saveLastX() bool;
 extern fn getSystemFlag(flag: i32) bool;
 extern fn moreInfoOnError(m1: [*:0]const u8, m2: ?[*:0]const u8, m3: ?[*:0]const u8, m4: ?[*:0]const u8) void;
@@ -57,7 +59,7 @@ extern fn getRegisterDataType(reg: i16) u32;
 extern fn getRegisterTag(reg: i16) u32;
 extern fn setRegisterTag(reg: i16, tag: u32) void;
 extern fn fnToReal(p: u16) void;
-extern fn WP34S_Log10(x: *const real_t, res: *real_t, ctx: *realContext_t) void;
+extern fn realLog10(x: *const real_t, res: *real_t, ctx: *realContext_t) void;
 extern fn realPower10(x: *const real_t, res: *real_t, ctx: *realContext_t) void;
 
 // Every offset into `constants` is a multiple of 4 and the blob is word-aligned,
@@ -104,23 +106,23 @@ fn setRegisterAngularMode(reg: i16, am: u32) void {
 const OFF_const_minusInfinity = 1684;
 const OFF_const_plusInfinity = 1696;
 const OFF_const_0 = 1708;
-const OFF_const_1 = 12116;
-const OFF_const_9on5 = 12176;
-const OFF_const_32 = 12572;
-const OFF_const_273p15 = 4172;
-const OFF_const_459p67 = 4188;
-const OFF_const39_kBeVK = 4204;
-const OFF_const_9on10 = 5588;
-const OFF_const39_180onPi = 12608;
-const OFF_const39_200onPi = 12656;
-const OFF_const_10 = 12392;
-const OFF_const_20 = 12416;
+const OFF_const_1 = 12512;
+const OFF_const_9on5 = 12572;
+const OFF_const_32 = 12968;
+const OFF_const_273p15 = 4196;
+const OFF_const_459p67 = 4212;
+const OFF_const39_kBeVK = 4228;
+const OFF_const_9on10 = 5984;
+const OFF_const39_180onPi = 13004;
+const OFF_const39_200onPi = 13052;
+const OFF_const_10 = 12788;
+const OFF_const_20 = 12812;
 
 // conversionFactors[constFactorEND]: offset into `constants`, or null.
 const conversionFactorOffsets = [_]?u32{
     1948, // 0 constFactorFt2Hectare = const_Ft2ToHa
     1964, // 1 constFactorFt2M2 = const_Ft2ToM2
-    15376, // 2 constFactorHectareKm2 = const_100
+    15772, // 2 constFactorHectareKm2 = const_100
     2444, // 3 constFactorAcreHa = const_AccreToHa
     2464, // 4 constFactorAcreusHa = const39_AccreusToHa
     3356, // 5 constFactorAtmPa = const_AtmToPa
@@ -128,7 +130,7 @@ const conversionFactorOffsets = [_]?u32{
     3344, // 7 constFactorBarPa = const_BarToPa
     3164, // 8 constFactorBtuJ = const_BtuToJ
     3148, // 9 constFactorCalJ = const_CalToJ
-    3440, // 10 constFactorLbfftNm = const_LbfftToNm
+    3464, // 10 constFactorLbfftNm = const_LbfftToNm
     2804, // 11 constFactorCwtKg = const_CwtToKg
     1932, // 12 constFactorFtM = const_FtToM
     1980, // 13 constFactorSfeetM = const39_SfeetToM
@@ -139,9 +141,9 @@ const conversionFactorOffsets = [_]?u32{
     2600, // 18 constFactorFt3toGalUS = const39_Ft3ToGalUS
     2656, // 19 constFactorGalukL = const_GalukToL
     2636, // 20 constFactorGalusL = const_GalusToL
-    3412, // 21 constFactorHpeW = const_HpeToW
-    3372, // 22 constFactorHpmW = const_HpmToW
-    3388, // 23 constFactorHpukW = const_HpukToW
+    3436, // 21 constFactorHpeW = const_HpeToW
+    3396, // 22 constFactorHpmW = const_HpmToW
+    3412, // 23 constFactorHpukW = const_HpukToW
     3292, // 24 constFactorInhgPa = const_InhgToPa
     1920, // 25 constFactorInchMm = const_InchToMm
     3184, // 26 constFactorWhJ = const_WhToJ
@@ -151,7 +153,7 @@ const conversionFactorOffsets = [_]?u32{
     2772, // 30 constFactorStoneKg = const_StoneToKg
     2824, // 31 constFactorShorttonKg = const_ShorttonToKg
     2840, // 32 constFactorTonKg = const_LongtonToKg
-    12416, // 33 constFactorLiangKg = const_20
+    12812, // 33 constFactorLiangKg = const_20
     2740, // 34 constFactorTrozG = const_TrozToG
     3220, // 35 constFactorLbfN = const_LbfToN
     2172, // 36 constFactorLyM = const_LyToM
@@ -164,17 +166,17 @@ const conversionFactorOffsets = [_]?u32{
     2016, // 43 constFactorYardM = const_YardToM
     3308, // 44 constFactorPsiPa = const39_PsiToPa
     3240, // 45 constFactorTorrPa = const39_TorrToPa
-    3424, // 46 constFactorYearS = const_YearToS
+    3448, // 46 constFactorYearS = const_YearToS
     2708, // 47 constFactorCaratG = const_CaratToG
-    12188, // 48 constFactorJinKg = const_2
+    12584, // 48 constFactorJinKg = const_2
     2672, // 49 constFactorQuartL = const_QuartToL
     2032, // 50 constFactorFathomM = const_FathomToM
     2328, // 51 constFactorNMiM = const_NmiToM
     2688, // 52 constFactorBarrelM3 = const_BarrelToM3
-    12860, // 53 constFactorHectareM2 = const_10000
+    13256, // 53 constFactorHectareM2 = const_10000
     2500, // 54 constFactorMuM2 = const_MuToM2
     2228, // 55 constFactorLiM = const_LiToM
-    12272, // 56 constFactorChiM = const_3
+    12668, // 56 constFactorChiM = const_3
     2264, // 57 constFactorYinM = const_YinToM
     2276, // 58 constFactorCunM = const_CunToM
     2288, // 59 constFactorZhangM = const_ZhangToM
@@ -185,112 +187,114 @@ const conversionFactorOffsets = [_]?u32{
     2380, // 64 constFactorRpmDegps = const_RpmDegps
     2392, // 65 constFactorMphmps = const_Mphmps
     2408, // 66 constFactorRpmRadps = const39_RpmRadps
-    4160, // 67 constFactorInchCm = const_InchToCm
+    4184, // 67 constFactorInchCm = const_InchToCm
     2100, // 68 constFactorNmiMi = const39_NmiToMi
-    3464, // 69 constFactorFurtom = const_furToM
-    3480, // 70 constFactorFtntos = const_ftnToS
-    3496, // 71 constFactorFpftomps = const39_fpfToMps
-    3532, // 72 constFactorBrdstom = const_brdsTom
-    3544, // 73 constFactorFirtokg = const_firToKg
-    3560, // 74 constFactorFpftokph = const39_fpfToKph
-    3596, // 75 constFactorBrdstoin = const39_brdsToIn
-    3632, // 76 constFactorFirtolb = const_firToLb
-    3644, // 77 constFactorFpftomph = const39_fpfToMph
-    3680, // 78 constFactorFpstokph = const_fpsToKph
-    3696, // 79 constFactorFpstomps = const_fpsToMps
-    15376, // 80 constFactorL100Tokml = const_100
+    3488, // 69 constFactorFurtom = const_furToM
+    3504, // 70 constFactorFtntos = const_ftnToS
+    3520, // 71 constFactorFpftomps = const39_fpfToMps
+    3556, // 72 constFactorBrdstom = const_brdsTom
+    3568, // 73 constFactorFirtokg = const_firToKg
+    3584, // 74 constFactorFpftokph = const39_fpfToKph
+    3620, // 75 constFactorBrdstoin = const39_brdsToIn
+    3656, // 76 constFactorFirtolb = const_firToLb
+    3668, // 77 constFactorFpftomph = const39_fpfToMph
+    3704, // 78 constFactorFpstokph = const_fpsToKph
+    3720, // 79 constFactorFpstomps = const_fpsToMps
+    15772, // 80 constFactorL100Tokml = const_100
     null, // 81 constFactorKmletok100K (no factor)
-    15376, // 82 constFactorK100Ktokmk = const_100
+    15772, // 82 constFactorK100Ktokmk = const_100
     null, // 83 constFactorL100Tomgus (no factor)
     null, // 84 constFactorMgeustok100M (no factor)
     2048, // 85 constFactorK100Ktok100M = const_MiToKm
     null, // 86 constFactorL100Tomguk (no factor)
     null, // 87 constFactorMgeuktok100M (no factor)
-    15376, // 88 constFactorK100Mtomik = const_100
-    3712, // 89 constFactorCupcFzus = const_CupcFzus
-    3724, // 90 constFactorCupcMl = const_CupcMl
-    3744, // 91 constFactorCupukFzuk = const_CupukFzuk
-    3756, // 92 constFactorCupukMl = const_CupukMl
-    3744, // 93 constFactorFzukCupuk = const_CupukFzuk
-    3772, // 94 constFactorFzukTbspuk = const_FzukTbspuk
-    3784, // 95 constFactorFzukTspuk = const_FzukTspuk
-    3712, // 96 constFactorFzusCupc = const_CupcFzus
-    3796, // 97 constFactorFzusTbspc = const_FzusTbspc
-    3808, // 98 constFactorFzusTspc = const_FzusTspc
-    3724, // 99 constFactorMlCupc = const_CupcMl
-    3756, // 100 constFactorMlCupuk = const_CupukMl
-    3820, // 101 constFactorMlPintlq = const_PintlqMl
-    3836, // 102 constFactorMlPintuk = const_PintukMl
-    3852, // 103 constFactorMlQt = const_QtMl
-    3868, // 104 constFactorMlQtus = const_QtusMl
-    3884, // 105 constFactorMlTbspc = const_TbspcMl
-    3904, // 106 constFactorMlTbspuk = const_TbspukMl
-    3924, // 107 constFactorMlTspc = const_TspcMl
-    3944, // 108 constFactorMlTspuk = const39_TspukMl
-    3820, // 109 constFactorPintlqMl = const_PintlqMl
-    3836, // 110 constFactorPintukMl = const_PintukMl
-    3852, // 111 constFactorQtMl = const_QtMl
-    3868, // 112 constFactorQtusMl = const_QtusMl
-    3796, // 113 constFactorTbspcFzus = const_FzusTbspc
-    3884, // 114 constFactorTbspcMl = const_TbspcMl
-    3772, // 115 constFactorTbspukFzuk = const_FzukTbspuk
-    3904, // 116 constFactorTbspukMl = const_TbspukMl
-    3808, // 117 constFactorTspcFzus = const_FzusTspc
-    3924, // 118 constFactorTspcMl = const_TspcMl
-    3784, // 119 constFactorTspukFzuk = const_FzukTspuk
-    3944, // 120 constFactorTspukMl = const39_TspukMl
-    3980, // 121 constFactorMlIn3 = const_In3Ml
-    3980, // 122 constFactorIn3Ml = const_In3Ml
-    3996, // 123 constFactorFt3Gluk = const_Ft3Gluk
-    3996, // 124 constFactorGlukFt3 = const_Ft3Gluk
-    4032, // 125 constFactorLFt3 = const_Ft3L
-    4032, // 126 constFactorFt3L = const_Ft3L
-    4052, // 127 constFactorLQtus = const39_LQtus
-    4052, // 128 constFactorQtusL = const39_LQtus
-    4088, // 129 constFactorGlukFzuk = const_GlukFzuk
-    4088, // 130 constFactorFzukGluk = const_GlukFzuk
-    4100, // 131 constFactorGlusFzus = const_GlusFzus
-    4100, // 132 constFactorFzusGlus = const_GlusFzus
+    15772, // 88 constFactorK100Mtomik = const_100
+    3736, // 89 constFactorCupcFzus = const_CupcFzus
+    3748, // 90 constFactorCupcMl = const_CupcMl
+    3768, // 91 constFactorCupukFzuk = const_CupukFzuk
+    3780, // 92 constFactorCupukMl = const_CupukMl
+    3768, // 93 constFactorFzukCupuk = const_CupukFzuk
+    3796, // 94 constFactorFzukTbspuk = const_FzukTbspuk
+    3808, // 95 constFactorFzukTspuk = const_FzukTspuk
+    3736, // 96 constFactorFzusCupc = const_CupcFzus
+    3820, // 97 constFactorFzusTbspc = const_FzusTbspc
+    3832, // 98 constFactorFzusTspc = const_FzusTspc
+    3748, // 99 constFactorMlCupc = const_CupcMl
+    3780, // 100 constFactorMlCupuk = const_CupukMl
+    3844, // 101 constFactorMlPintlq = const_PintlqMl
+    3860, // 102 constFactorMlPintuk = const_PintukMl
+    3876, // 103 constFactorMlQt = const_QtMl
+    3892, // 104 constFactorMlQtus = const_QtusMl
+    3908, // 105 constFactorMlTbspc = const_TbspcMl
+    3928, // 106 constFactorMlTbspuk = const_TbspukMl
+    3948, // 107 constFactorMlTspc = const_TspcMl
+    3968, // 108 constFactorMlTspuk = const39_TspukMl
+    3844, // 109 constFactorPintlqMl = const_PintlqMl
+    3860, // 110 constFactorPintukMl = const_PintukMl
+    3876, // 111 constFactorQtMl = const_QtMl
+    3892, // 112 constFactorQtusMl = const_QtusMl
+    3820, // 113 constFactorTbspcFzus = const_FzusTbspc
+    3908, // 114 constFactorTbspcMl = const_TbspcMl
+    3796, // 115 constFactorTbspukFzuk = const_FzukTbspuk
+    3928, // 116 constFactorTbspukMl = const_TbspukMl
+    3832, // 117 constFactorTspcFzus = const_FzusTspc
+    3948, // 118 constFactorTspcMl = const_TspcMl
+    3808, // 119 constFactorTspukFzuk = const_FzukTspuk
+    3968, // 120 constFactorTspukMl = const39_TspukMl
+    4004, // 121 constFactorMlIn3 = const_In3Ml
+    4004, // 122 constFactorIn3Ml = const_In3Ml
+    4020, // 123 constFactorFt3Gluk = const_Ft3Gluk
+    4020, // 124 constFactorGlukFt3 = const_Ft3Gluk
+    4056, // 125 constFactorLFt3 = const_Ft3L
+    4056, // 126 constFactorFt3L = const_Ft3L
+    4076, // 127 constFactorLQtus = const39_LQtus
+    4076, // 128 constFactorQtusL = const39_LQtus
+    4112, // 129 constFactorGlukFzuk = const_GlukFzuk
+    4112, // 130 constFactorFzukGluk = const_GlukFzuk
+    4124, // 131 constFactorGlusFzus = const_GlusFzus
+    4124, // 132 constFactorFzusGlus = const_GlusFzus
     156, // 133 constFactoreVJ = const_e
     156, // 134 constFactorJeV = const_e
-    4112, // 135 constFactormmBanana = const_bananamm
-    4112, // 136 constFactorBananamm = const_bananamm
-    4124, // 137 constFactorInchBanana = const39_bananaInch
-    4124, // 138 constFactorBananaInch = const39_bananaInch
+    4136, // 135 constFactormmBanana = const_bananamm
+    4136, // 136 constFactorBananamm = const_bananamm
+    4148, // 137 constFactorInchBanana = const39_bananaInch
+    4148, // 138 constFactorBananaInch = const39_bananaInch
     3196, // 139 constFactorErgJ = const_ErgToJ
     3208, // 140 constFactorFoeJ = const_FoeToJ
     2860, // 141 constFactorKnotMps = const39_KnotToMps
-    12608, // 142 constFactor180onPi = const39_180onPi
+    13004, // 142 constFactor180onPi = const39_180onPi
     2968, // 143 constFactorSlugKg = const39_SlugToKg
     3004, // 144 constFactorSlinchKg = const39_SlinchToKg
     3004, // 145 constFactorBlobKg = const39_SlinchToKg
-    12728, // 146 constFactorTonneKg = const_1000
-    4316, // 147 constFactorLbsft2Pa = const39_Lbsft2ToPa
-    4292, // 148 constFactorInlbsNm = const_InlbsToNm
+    13124, // 146 constFactorTonneKg = const_1000
+    4340, // 147 constFactorLbsft2Pa = const39_Lbsft2ToPa
+    4316, // 148 constFactorInlbsNm = const_InlbsToNm
     2968, // 149 constFactorLbsftNpm = const39_SlugToKg
     436, // 150 constFactorKgfN = const_gEarth
-    4352, // 151 constFactorKsiMpa = const39_KsiToMpa
-    4256, // 152 constFactorLbsBlob = const39_BlobInLbs
-    4388, // 153 constFactorLbsin3Tmm3 = const39_Lbsin3ToTmm3
-    4424, // 154 constFactorLbsin3Kgm3 = const39_Lbsin3ToKgm3
-    4460, // 155 constFactorKgm3Blobin3 = const39_Kgm3ToBlobin3
-    4836, // 156 constFactorKgm3Tmm3 = const_1e_12
-    4496, // 157 constFactorLbsftKgm = const39_LbsftToKgm
-    4532, // 158 constFactorIn3Mm3 = const_In3ToMm3
-    4548, // 159 constFactorIn2Mm2 = const_In2ToMm2
-    4564, // 160 constFactorIn4Mm4 = const_In4ToMm4
-    4584, // 161 constFactorIn6Mm6 = const_In6ToMm6
+    4376, // 151 constFactorKsiMpa = const39_KsiToMpa
+    4280, // 152 constFactorLbsBlob = const39_BlobInLbs
+    4412, // 153 constFactorLbsin3Tmm3 = const39_Lbsin3ToTmm3
+    4448, // 154 constFactorLbsin3Kgm3 = const39_Lbsin3ToKgm3
+    4484, // 155 constFactorKgm3Blobin3 = const39_Kgm3ToBlobin3
+    5232, // 156 constFactorKgm3Tmm3 = const_1e_12
+    4520, // 157 constFactorLbsftKgm = const39_LbsftToKgm
+    4556, // 158 constFactorIn3Mm3 = const_In3ToMm3
+    4572, // 159 constFactorIn2Mm2 = const_In2ToMm2
+    4588, // 160 constFactorIn4Mm4 = const_In4ToMm4
+    4608, // 161 constFactorIn6Mm6 = const_In6ToMm6
     436, // 162 constFactorKgmNpm = const_gEarth
-    4240, // 163 constFactorInchM = const_InchToM
+    4264, // 163 constFactorInchM = const_InchToM
     2756, // 164 constFactorLbfKgf = const_LbToKg
     2896, // 165 constFactorMphKnot = const39_MphToKnot
     2932, // 166 constFactorMphFps = const39_MphToFps
     3040, // 167 constFactorMgeusK100K = const39_MgeusToK100K
     3076, // 168 constFactorMgeukK100K = const39_MgeukToK100K
     3112, // 169 constFactorMikK100K = const39_MikToK100K
-    4608, // 170 constFactorDegMil = const39_DegToMil
-    12796, // 171 constFactorDegArcsec = const_3600
-    4644, // 172 constFactorDegMrad = const39_DegToMrad
+    4632, // 170 constFactorDegMil = const39_DegToMil
+    13192, // 171 constFactorDegArcsec = const_3600
+    4668, // 172 constFactorDegMrad = const39_DegToMrad
+    3372, // 173 constFactorKpaPa = const_KpaToPa
+    3384, // 174 constFactorKwhJ = const_KwhToJ
 };
 
 // (x - B) / C * D + E temperature-conversion coefficient offsets (see cvtTempConsts).
@@ -447,7 +451,7 @@ pub export fn fnMgeuktok100M(multiply_divide: u16) callconv(.c) void {
 pub export fn fnCvtHMSHR(multiply_divide: u16) callconv(.c) void {
     if (multiply_divide == divide) {
         frontier_date_time.fnHMStoTM(0);
-        fnToReal(0);
+        if (lastErrorCode == ERROR_NONE) fnToReal(0); // a refused input stays untouched behind its error
     } else {
         frontier_date_time.fnHRtoTM(0);
         frontier_addons.fnFrom_ms(0);
@@ -458,7 +462,7 @@ pub export fn fnCvtRatioDb(ten_or_twenty: u16) callconv(.c) void {
     var re_x: real_t = undefined;
     if (!frontier_register_value_conversions.getRegisterAsReal(REGISTER_X, &re_x)) return;
     if (!saveLastX()) return;
-    WP34S_Log10(&re_x, &re_x, &ctxtReal39);
+    realLog10(&re_x, &re_x, &ctxtReal39);
     rMul(&re_x, cst(if (ten_or_twenty == 10) OFF_const_10 else OFF_const_20), &re_x);
     frontier_register_value_conversions.convertRealToResultRegister(&re_x, REGISTER_X, amNone);
     adjustResult(REGISTER_X, false, false, -1, -1, -1);
@@ -475,36 +479,11 @@ pub export fn fnCvtDbRatio(ten_or_twenty: u16) callconv(.c) void {
 }
 
 // ─── configurable-conversion pair subsystem (conversionUnits.c) ───
-// NEW upstream feature (master fd83b4a4). Additive/unreached by the pinned
-// testSuite (no items.c dispatch wiring yet). convPair table + pure-logic
-// helpers; the softmenu/HPCONV name helpers are a later slice.
 const ITM_NULL: i16 = 0;
 const fInMim_t = abi.FInMim;
 const conversion_pairs = @import("conversion_pairs.zig"); // std-only pair table + predicates
 
 const NUM_CONVERT_PAIRS = conversion_pairs.NUM_CONVERT_PAIRS;
-
-const unitType_t = u8;
-const UT_NOT_CONFIGURABLE: unitType_t = 0;
-const UT_DISTANCE: unitType_t = 1;
-const UT_AREA: unitType_t = 2;
-const UT_VOLUME: unitType_t = 3;
-const UT_MASS: unitType_t = 4;
-const UT_TIME: unitType_t = 5;
-const UT_TEMPERATURE: unitType_t = 6;
-const UT_PRESSURE: unitType_t = 7;
-const UT_ENERGY: unitType_t = 8;
-const UT_POWER: unitType_t = 9;
-const UT_FORCE: unitType_t = 10;
-const UT_TORQUE: unitType_t = 11;
-const UT_SPEED: unitType_t = 12;
-const UT_ANGLE: unitType_t = 13;
-const UT_ANGULAR_SPEED: unitType_t = 14;
-const UT_FUELECON: unitType_t = 15;
-const UT_EVECON: unitType_t = 16;
-const UT_ACCELERATION: unitType_t = 17;
-const UT_DENSITY: unitType_t = 18;
-const UT_LINEAR_FORCE_DENSITY: unitType_t = 19;
 
 pub const MimFunctionsType3Conv = [NUM_CONVERT_PAIRS]fInMim_t{
     .{ .itemNr = 220 },
@@ -837,6 +816,10 @@ pub const MimFunctionsType3Conv = [NUM_CONVERT_PAIRS]fInMim_t{
     .{ .itemNr = 2873 }, // ITM_ARCSECtoDEG
     .{ .itemNr = 2874 }, // ITM_DEGtoMRAD
     .{ .itemNr = 2875 }, // ITM_MRADtoDEG
+    .{ .itemNr = 2876 }, // ITM_KPAtoPA
+    .{ .itemNr = 2877 }, // ITM_PAtoKPA
+    .{ .itemNr = 2878 }, // ITM_KWHtoJ
+    .{ .itemNr = 2879 }, // ITM_JtoKWH
     .{ .itemNr = 2880 }, // ITM_MWtoDBM
     .{ .itemNr = 2881 }, // ITM_DBMtoMW
     .{ .itemNr = 2885 }, // ITM_WtoDBW
@@ -877,6 +860,7 @@ pub export fn runConversionToSI(itemNr: i16) callconv(.c) void {
     }
     if (entry.unity != ITM_NULL) {
         frontier_items.runFunction(entry.unity); // execute a conversion
+        if (lastErrorCode != ERROR_NONE) return;
     }
     if (entry.exponent != 0) {
         frontier_addons.convertIntRegisterToReal(REGISTER_X); // a conversion acts on a real, with no out-of-range refusal
@@ -894,10 +878,12 @@ pub export fn runConversionFromSI(itemNr: i16) callconv(.c) void {
     if (entry.exponent != 0) {
         frontier_addons.convertIntRegisterToReal(REGISTER_X); // a conversion acts on a real, with no out-of-range refusal
         frontier_addons.fnMultiplySI(@intCast(@as(i32, 100) - entry.exponent)); // undo the exponent
+        if (lastErrorCode != ERROR_NONE) return;
     }
     if (entry.unity != ITM_NULL) {
         if (conversion_pairs.findPair(entry.unity)) |unityEntry| { // a unity outside convertPairs[] must not crash
             frontier_items.runFunction(unityEntry.partner); // inverse of the unity step
+            if (lastErrorCode != ERROR_NONE) return;
         }
     }
     frontier_items.runFunction(entry.partner); // inverse of the user's choice
@@ -968,15 +954,11 @@ pub export fn executionConversionPartner(item: i16, itemNrPair: ?*i16, pairName:
     }
     const softKeyIx: i16 = dynamicMenuItem ^ 1;
     const curMenu: i16 = -%softmenu[@intCast(softmenuStack[0].softmenuId)].menuItem;
-    // dynamicMenuItem is -1 outside a softmenu selection (e.g. when a running
-    // program executes a conversion step), making softKeyIx negative. The C
-    // indexes userMenuItems/userMenus with a signed int16_t and reads out of
-    // bounds; the garbage never forms a configurable pair, so it falls through
-    // to the standard-pair name. Guard the negative index (which @intCast cannot
-    // represent) and yield the same "no partner" outcome without the OOB read.
-    const softKeyPartner: i16 = if (softKeyIx >= 0 and curMenu == MNU_MyMenu)
+    const softKeyPartner: i16 = if (dynamicMenuItem < 0) // no softkey: a program step, or an item run by its number
+        0
+    else if (curMenu == MNU_MyMenu)
         userMenuItems[@intCast(softKeyIx)].item
-    else if (softKeyIx >= 0 and curMenu == MNU_DYNAMIC)
+    else if (curMenu == MNU_DYNAMIC)
         userMenus[@intCast(currentUserMenu)].menuItem[@intCast(softKeyIx)].item
     else
         0;

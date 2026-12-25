@@ -304,6 +304,7 @@ pub fn addBuildOptions(
     build_options.addOption(bool, "serial_console", build_common.serialConsoleAvailable(options.board, options.linkage));
     build_options.addOption(bool, "dmcp_build", options.board.isDmcp());
     build_options.addOption(bool, "old_hw", options.board.isOldHw());
+    build_options.addOption(bool, "glyph_row_table", !options.board.isOldHw());
     // RAM_SIZE_IN_BLOCKS, from defines.h.
     build_options.addOption(u16, "ram_size_in_blocks", build_common.ramSizeInBlocks(b, options.board));
     build_options.addOption(bool, "option_elec", options.option_elec);
@@ -318,6 +319,7 @@ pub fn addBuildOptions(
     build_options.addOption(bool, "option_eml", options.option_eml);
     build_options.addOption(bool, "option_structured_pgm", options.option_structured_pgm);
     build_options.addOption(bool, "option_algdep", options.option_algdep);
+    build_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     build_options.addOption(bool, "option_tvm_amort", options.option_tvm_amort);
     build_options.addOption(bool, "option_mx_show", options.option_mx_show);
     build_options.addOption(bool, "option_lp_dp_timing", options.option_lp_dp_timing);
@@ -361,6 +363,8 @@ pub fn addBuildOptions(
     const version_str2 = b.fmt("  {s} {s} {s}, dd ", .{ modeltext, sim_or_qspi, version1 });
     build_options.addOption([]const u8, "version_str", version_str);
     build_options.addOption([]const u8, "version_str2", version_str2);
+    // versionStrX: what VERS leaves in X.
+    build_options.addOption([]const u8, "version_str_x", b.fmt("{s} {s} SHA {s}", .{ modeltext, version1, stamp.short() }));
     // VERSION1 and VERSION_SHORT for the CAT sequence header, as version.h
     // defines VERSION_SHORT.
     build_options.addOption([]const u8, "version1", version1);

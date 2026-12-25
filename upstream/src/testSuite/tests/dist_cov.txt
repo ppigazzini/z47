@@ -151,7 +151,7 @@ Out: EC=0 RX=Real:"0"
 
 ; --- Pareto (sigma=1, alpha=2, mu=0) ---
 Func: fnParetoP
-In:  AM=DEG FL_ASLIFT=0 RM=Real:"0" RS=Real:"1" RQ=Real:"2" RX=Real:"3"
+In:  AM=DEG FL_ASLIFT=0 RMODE=0 RM=Real:"0" RS=Real:"1" RQ=Real:"2" RX=Real:"3"
 Out: EC=0 RX=Real:"0.07407407407407407407407407407407407"
 Func: fnParetoL
 In:  AM=DEG FL_ASLIFT=0 RM=Real:"0" RS=Real:"1" RQ=Real:"2" RX=Real:"3"
@@ -166,10 +166,10 @@ Out: EC=0 RX=Real:"1.414213562373095048801688724209698"
 ; --- Pareto2 (sigma=1, alpha=2, mu=0) ---
 Func: fnPareto2P
 In:  AM=DEG FL_ASLIFT=0 RM=Real:"0" RS=Real:"1" RQ=Real:"2" RX=Real:"3"
-Out: EC=0 RX=Real:"0.03125"                                                  ;round mode 6 is floor, so incoming solution 0.0312500000000000000000000000000000000000000000000008 will round to 0.03125 no problem
+Out: EC=0 RX=Real:"0.03125"
 Func: fnPareto2L
 In:  AM=DEG FL_ASLIFT=0 RM=Real:"0" RS=Real:"1" RQ=Real:"2" RX=Real:"3"
-Out: EC=0 RX=Real:"0.937499999999999999999999999999999999999999999999999999" ;round mode 6 is floor, so incomiing solution 0.937499999999999999999999999999999999999999999999999 will round at 34th digit to 9, not up to 0, therefore we have to change the expected golden to that rounding mode applied, not 0.9375 which is either 0.5up or 0.5E both will be 0.9375. But floor is flooring it ;-)
+Out: EC=0 RX=Real:"0.9375"                                                   ;1 - 4^-2 = 15/16
 Func: fnPareto2U
 In:  AM=DEG FL_ASLIFT=0 RM=Real:"0" RS=Real:"1" RQ=Real:"2" RX=Real:"3"
 Out: EC=0 RX=Real:"0.0625"

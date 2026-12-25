@@ -30,7 +30,8 @@ pub const Dsl = struct {
     jim: jim.Jim,
 };
 
-/// The Zig owners of upstream's src/t47 files: t47_dsl.zig of dsl.c and
+/// The Zig owners of upstream's src/t47 files: t47_dsl.zig of dsl.c, which
+/// brings t47_remote.zig of remote.c and t47_hwtest.zig of hwtest.c, and
 /// t47_value.zig of value.c.
 pub const T47Owner = enum { dsl, value };
 
@@ -57,6 +58,9 @@ pub fn addT47Object(
         .optimize = optimize,
     }));
     module.addImport("jim", jim.addBinding(b, target, optimize, with_jim));
+    const options = b.addOptions();
+    options.addOption([]const u8, "version_short", build_common.versionStamp(b).short());
+    module.addOptions("t47_options", options);
     return b.addObject(.{
         .name = b.fmt("{s}-t47-{t}", .{ name_prefix, owner }),
         .root_module = module,
@@ -109,6 +113,8 @@ pub fn addSimulator(
         exe.root_module.addCMacro("HAVE_DLADDR", "1");
     }
     exe.root_module.addCMacro("CALCMODEL", calc_model);
+    // The simulator has a serial console port, as src/c47-gtk/meson.build sets it.
+    exe.root_module.addCMacro("SERCON_SIM", "1");
     exe.root_module.addIncludePath(build_common.upstreamPath(b, "dep/decNumberICU"));
     exe.root_module.addIncludePath(build_common.upstreamPath(b, "src/c47"));
     exe.root_module.addIncludePath(build_common.upstreamPath(b, "src/c47-gtk"));

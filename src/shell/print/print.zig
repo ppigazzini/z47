@@ -44,6 +44,7 @@ pub const is_dmcp_build = dmcp_build;
 // MONITOR_IRPRINT: defined for the simulator and the testSuite, undefined for t47.
 const monitor_irprint: bool = frontier_build_options.monitor_irprint;
 const old_hw: bool = frontier_build_options.old_hw;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 pub const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 
 // OPTION_IR_PRINTING: on for host and dmcp5, and per package on the DM42.
@@ -237,6 +238,8 @@ const CM_AIM: u8 = 1;
 const CM_MIM: u8 = 12;
 const CM_NO_UNDO: u8 = 16;
 const DF_ALL: u8 = 0;
+const DF_ENG: u8 = 3;
+const DF_UN: u8 = 5;
 
 const PGM_RUNNING: u8 = 1;
 const PGM_SINGLE_STEP: u8 = 6;
@@ -479,6 +482,9 @@ const complex34Copy = abi.complex34Copy;
 extern fn strlen(s: [*c]const u8) usize;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
+// The unit engine; reached only under option_unit_algebra.
+extern fn unitDisplayMovePrefix(number: [*:0]u8, blob: *abi.units.UnitBlob) bool;
+extern fn unitToAsciiString(blob: *const abi.units.UnitBlob, out: [*]u8) void;
 extern fn memmove(dst: ?*anyopaque, src: ?*const anyopaque, n: usize) ?*anyopaque;
 extern fn memset(dst: ?*anyopaque, c: c_int, n: usize) ?*anyopaque;
 
@@ -629,7 +635,7 @@ const ITM_SHUFFLE: u16 = 1694;
 const ITM_RS: u16 = 1725;
 const ITM_SQRT1PX2: u16 = 1794;
 const ITM_EE_EXP_TH: u16 = 1816;
-const LAST_ITEM: u16 = 3541;
+const LAST_ITEM: u16 = 3616;
 
 const STD_SQUARE_ROOT = "\xa2\x1a";
 const STD_SUP_3 = "\xa1\x63";
@@ -1236,6 +1242,26 @@ comptime {
     }
 }
 
+// A unit value in tmpString for the printer. Under PFX the number's SI letter goes onto
+// the unit, as on the stack: 25.0_mm. The unit takes its plain-letter form, because the
+// printer has no raised digits.
+fn unitValueToPrintString(regist: calcRegister_t, max_len: i16) void {
+    var shown = abi.registerUnitBlob(regist).*;
+    const savedFormat = displayFormat;
+    if (displayFormat == DF_UN and getSystemFlag(FLAG_2TO10)) {
+        displayFormat = DF_ENG;
+    }
+    _real34ToPrintString(reg34(regist), @intCast(amNone), tmpString, max_len * 9);
+    if (displayFormat == DF_UN and !unitDisplayMovePrefix(tmpString, &shown)) {
+        displayFormat = DF_ENG;
+        _real34ToPrintString(reg34(regist), @intCast(amNone), tmpString, max_len * 9);
+    }
+    displayFormat = savedFormat;
+    _realStringToPrint(tmpString, max_len);
+    _ = strcat(tmpString, "_");
+    unitToAsciiString(&shown, tmpString + strlen(tmpString));
+}
+
 fn printRegImpl(regist: u16, label: [*c]const u8, eq: bool_t, where: print_area_t, prSigma: bool) void {
     var max_len: i16 = if ((where == LINE_FULL) or (where == LINE_NOLF)) 17 else 11;
     if (prSigma) {
@@ -1334,7 +1360,9 @@ fn printRegImpl(regist: u16, label: [*c]const u8, eq: bool_t, where: print_area_
             n += 1;
             _ = strcpy(tmpString, errorMessage + @as(usize, @intCast(n)));
         },
-        else => {
+        else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) {
+            unitValueToPrintString(@bitCast(regist), max_len);
+        } else {
             frontier_screen_snap.copyRegisterToClipboardString(@bitCast(regist), tmpString, @intFromBool(true));
         },
     }

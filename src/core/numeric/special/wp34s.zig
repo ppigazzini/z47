@@ -63,7 +63,7 @@ pub fn const_2() *const real_t {
     return consts.c4928();
 }
 fn const_3() *const real_t {
-    return consts.c5012();
+    return consts.const_3Off();
 }
 fn const__1() *const real_t {
     return consts.c4376();
@@ -157,9 +157,6 @@ pub fn const39_3piOn4() *const real_t {
 }
 fn const39_ln2() *const real_t {
     return consts.c4628();
-}
-fn const39_ln10() *const real_t {
-    return consts.c4940();
 }
 pub fn const39_root2on2() *const real_t {
     return consts.c4700();
@@ -317,7 +314,6 @@ extern fn decNumberSubtract(res: *real_t, op1: *const real_t, op2: *const real_t
 extern fn decNumberMultiply(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberDivide(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberSquareRoot(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
-extern fn decNumberPower(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberCompare(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberRemainder(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberNextToward(res: *real_t, from: *const real_t, toward: *const real_t, ctxt: *realContext_t) *real_t;
@@ -392,9 +388,7 @@ pub fn realDivide(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *r
 pub fn realSquareRoot(operand: *const real_t, res: *real_t, ctxt: *realContext_t) void {
     _ = decNumberSquareRoot(res, operand, ctxt);
 }
-fn realPower(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberPower(res, op1, op2, ctxt);
-}
+const realPower = runtime.realPower;
 pub fn realCompare(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
     _ = decNumberCompare(res, op1, op2, ctxt);
 }
@@ -858,7 +852,7 @@ pub export fn fnDistribution(param: u16) callconv(.c) void {
         DIST_CTX_51 => &ctxtReal51,
         else => &ctxtReal39,
     };
-    if (which == DIST_P and (flags & DIST_PDF_INTEGER_ONLY) != 0 and !math_comparison_reals.realIsAnInteger(&val)) {
+    if (which == DIST_P and (flags & DIST_PDF_INTEGER_ONLY) != 0 and !runtime.realIsAnInteger(&val)) {
         realSetZero(&ans);
     } else if (d.arity > 1) {
         const secondFirst = d.secondFirst != 0;
@@ -1294,13 +1288,13 @@ fn WP34S_Gamma_LnGamma(xin: *const real_t, calculateLnGamma: bool, res: *real_t,
     if (math_comparison_reals.realCompareLessEqual(xin, const_0())) {
         reflect = true;
         realSubtract(const_1(), xin, &t, realContext); // t = 1 - xin
-        if (math_comparison_reals.realIsAnInteger(&t)) {
+        if (runtime.realIsAnInteger(&t)) {
             realSetNaN(res);
             return;
         }
     } else {
         // Fast path for positive integer args that aren't too large (<= 205).
-        if (math_comparison_reals.realIsAnInteger(xin) and math_comparison_reals.realCompareLessEqual(xin, const_205())) {
+        if (runtime.realIsAnInteger(xin) and math_comparison_reals.realCompareLessEqual(xin, const_205())) {
             realSubtract(xin, const_1(), &x, realContext); // x = xin - 1
             realSetOne(res);
             while (math_comparison_reals.realCompareGreaterEqual(&x, const_2())) {
@@ -1370,116 +1364,318 @@ pub export fn WP34S_LnGamma(xin: *const real_t, res: *real_t, realContext: *real
 }
 
 // ===========================================================================
-// WP34S_Ln
+// WP34S_LnOrExp / WP34S_Ln
 // ===========================================================================
-pub export fn WP34S_Ln(xin: *const real_t, res: *real_t, realContext: *realContext_t) callconv(.c) void {
-    var z: real_t = undefined;
-    var t: real_t = undefined;
-    var f: real_t = undefined;
-    var n: real_t = undefined;
-    var m: real_t = undefined;
-    var i: real_t = undefined;
-    var v: real_t = undefined;
-    var w: real_t = undefined;
-    var e: real_t = undefined;
-    var expon: i32 = undefined;
+/// ceil(sqrt(10) 10^5): a mantissa m with trunc(m 10^5) from here on is divided by 10.
+const LN_TABLE_SPLIT: i32 = 316228;
+/// The digits of the three ln factors together.
+const LN_TABLE_REDUCTION_DIGITS = 12;
+const LN_TABLE_WIDE_DIGITS = 75 + LN_TABLE_REDUCTION_DIGITS;
+/// -1000 log10(a^2) for the largest |a| of the ln series.
+const LN_TABLE_TERM_MILLIDIGITS: i32 = 7183;
+const LN_TABLE_TERM_OFFSET: i32 = 999 - LN_TABLE_TERM_MILLIDIGITS;
+const EXP_TABLE_GUARD_DIGITS = 4;
+/// n = round(x/ln(10)) comes from trunc(x/ln(10) 10^3).
+const EXP_TABLE_QUOTIENT_SHIFT: i32 = 3;
+/// The digits each term of the e^x series adds, in thousandths.
+const EXP_TABLE_TERM_MILLIDIGITS: i32 = 7575;
+/// The least offset that gives enough terms at 1 to 75 digits.
+const EXP_TABLE_TERM_OFFSET: i32 = -1400 - EXP_TABLE_TERM_MILLIDIGITS;
 
-    if (realIsSpecial(xin)) {
-        if (realIsNaN(xin) or realIsNegative(xin)) {
-            realSetNaN(res);
-            return;
+/// trunc(z 10^5) from which a stage takes its next factor, at the geometric mean
+/// of the reciprocals of neighbouring factors; stage s starts at index
+/// (first factor) - s.
+const lnTableThreshold: [42]i32 linksection(runtime.code_data_section) = .{
+    35008,  38659,  42696,  47234,  52284,  57707,  63778,  70509,  77921,  85933,  94916,
+    105118, 116154, 128366, 141924, 156809, 173229, 191442, 211690, 233927, 258392, 285663,
+    95467,  96480,  97515,  98524,  99504,  100499, 101499, 102497, 103500, 104500, 99553,
+    99652,  99751,  99851,  99951,  100051, 100151, 100251, 100350, 100451,
+};
+
+/// trunc(-y 10^5) from which a stage takes its next factor, at the midpoint of two
+/// neighbouring -ln(factor), indexed as lnTableThreshold.
+const expTableThreshold: [42]i32 linksection(runtime.code_data_section) = .{
+    -104962, -95040, -85108, -75007, -64849, -54981, -44978, -34944, -24948, -15161, -5218,
+    4991,    14975,  24971,  35012,  44985,  54944,  64941,  74995,  84984,  94931,  104964,
+    -4639,   -3584,  -2517,  -1488,  -498,   497,    1487,   2466,   3440,   4402,   -449,
+    -349,    -250,   -150,   -50,    50,     150,    250,    349,    449,
+};
+
+/// The index of the last factor of each stage.
+const lnTableStageEnd: [3]u8 linksection(runtime.code_data_section) = .{ 22, 33, 44 };
+
+// The reals of the tables below, by blob offset, which cstR reads.
+
+/// Stage A: about e^(-k/10) for k = -11..11, rounded to 3 digits. Stage B:
+/// 1/(1 + j/100), stage C: 1/(1 + j/1000) for j = -5..5, rounded to 4 and 5
+/// digits.
+const lnTableFactor: [45]u32 linksection(runtime.code_data_section) = .{
+    12668, // const_3
+    16180, // const_lnFacA_01
+    16252, // const_lnFacA_02
+    16324, // const_lnFacA_03
+    16396, // const_lnFacA_04
+    16468, // const_lnFacA_05
+    16540, // const_lnFacA_06
+    16612, // const_lnFacA_07
+    16684, // const_lnFacA_08
+    16756, // const_lnFacA_09
+    16828, // const_lnFacA_10
+    12512, // const_1
+    16900, // const_lnFacA_12
+    16972, // const_lnFacA_13
+    17044, // const_lnFacA_14
+    17116, // const_lnFacA_15
+    17188, // const_lnFacA_16
+    17260, // const_lnFacA_17
+    17332, // const_lnFacA_18
+    17404, // const_lnFacA_19
+    17476, // const_lnFacA_20
+    17548, // const_lnFacA_21
+    17620, // const_lnFacA_22
+    17692, // const_lnFacB_00
+    17768, // const_lnFacB_01
+    17844, // const_lnFacB_02
+    17920, // const_lnFacB_03
+    17992, // const_lnFacB_04
+    12512, // const_1
+    18064, // const_lnFacB_06
+    18140, // const_lnFacB_07
+    18216, // const_lnFacB_08
+    18292, // const_lnFacB_09
+    18368, // const_lnFacB_10
+    18444, // const_lnFacC_00
+    18520, // const_lnFacC_01
+    18596, // const_lnFacC_02
+    18672, // const_lnFacC_03
+    18748, // const_lnFacC_04
+    12512, // const_1
+    18824, // const_lnFacC_06
+    18896, // const_lnFacC_07
+    18968, // const_lnFacC_08
+    19044, // const_lnFacC_09
+    19120, // const_lnFacC_10
+};
+
+/// -ln of each factor.
+const lnTableLog: [45]u32 linksection(runtime.code_data_section) = .{
+    16120, // const75_lnLogA_00
+    16192, // const75_lnLogA_01
+    16264, // const75_lnLogA_02
+    16336, // const75_lnLogA_03
+    16408, // const75_lnLogA_04
+    16480, // const75_lnLogA_05
+    16552, // const75_lnLogA_06
+    16624, // const75_lnLogA_07
+    16696, // const75_lnLogA_08
+    16768, // const75_lnLogA_09
+    16840, // const75_lnLogA_10
+    1708, // const_0
+    16912, // const75_lnLogA_12
+    16984, // const75_lnLogA_13
+    17056, // const75_lnLogA_14
+    17128, // const75_lnLogA_15
+    17200, // const75_lnLogA_16
+    17272, // const75_lnLogA_17
+    17344, // const75_lnLogA_18
+    17416, // const75_lnLogA_19
+    17488, // const75_lnLogA_20
+    17560, // const75_lnLogA_21
+    17632, // const75_lnLogA_22
+    17708, // const75_lnLogB_00
+    17784, // const75_lnLogB_01
+    17860, // const75_lnLogB_02
+    17932, // const75_lnLogB_03
+    18004, // const75_lnLogB_04
+    1708, // const_0
+    18080, // const75_lnLogB_06
+    18156, // const75_lnLogB_07
+    18232, // const75_lnLogB_08
+    18308, // const75_lnLogB_09
+    18384, // const75_lnLogB_10
+    18460, // const75_lnLogC_00
+    18536, // const75_lnLogC_01
+    18612, // const75_lnLogC_02
+    18688, // const75_lnLogC_03
+    18764, // const75_lnLogC_04
+    1708, // const_0
+    18836, // const75_lnLogC_06
+    18908, // const75_lnLogC_07
+    18984, // const75_lnLogC_08
+    19060, // const75_lnLogC_09
+    19136, // const75_lnLogC_10
+};
+
+/// 1/(2k + 1) for k = 1..10.
+const lnTableSeries: [10]u32 linksection(runtime.code_data_section) = .{
+    19196, // const75_1on3
+    5448, // const_1on5
+    19256, // const75_1on7
+    19316, // const75_1on9
+    19376, // const75_1on11
+    19436, // const75_1on13
+    19496, // const75_1on15
+    19556, // const75_1on17
+    19616, // const75_1on19
+    19676, // const75_1on21
+};
+
+/// e_k = c_k/4^k for k = 1..9, where tanh(h) = h + sum(c_k h^(2k + 1)):
+/// 2 tanh(y/2) = y + y sum(e_k y^(2k)).
+const expTableSeries: [9]u32 linksection(runtime.code_data_section) = .{
+    19736, // const75_expTanh_1
+    19796, // const75_expTanh_2
+    19856, // const75_expTanh_3
+    19916, // const75_expTanh_4
+    19976, // const75_expTanh_5
+    20036, // const75_expTanh_6
+    20096, // const75_expTanh_7
+    20156, // const75_expTanh_8
+    20216, // const75_expTanh_9
+};
+
+/// trunc(x 10^5) for x below 21474. `scratch` takes a copy of x, as wide as x.
+fn lnTableLeading(x: *const real_t, scratch: *real_t) i32 {
+    realCopy(x, scratch);
+    scratch.exponent += 5;
+    return runtime.realToInt32C47(scratch, null);
+}
+
+/// ln x or e^x for a context of at most 75 digits; the two share the factor
+/// stages and the series.
+///
+/// ln: x = m 10^e with m in [1/sqrt(10), sqrt(10)). Three multiplications by
+/// short tabulated factors, exactly at LN_TABLE_REDUCTION_DIGITS above the
+/// context, bring m to z with |z - 1| < 5.1E-4. ln z = 2 atanh(a) with
+/// a = (z - 1)/(z + 1). The result is e ln(10) plus the three tabulated
+/// -ln(factor) plus ln z.
+///
+/// e^x: x = n ln(10) + y with n = round(x/ln(10)). Each stage adds to y the
+/// tabulated -ln(factor) nearest -y, which leaves |y| < 5.2E-4, and multiplies
+/// the factor into f exactly. e^y = (2 + v)/(2 - v) with v = 2 tanh(y/2). The
+/// result is f 10^n e^y.
+///
+/// Both series are a + a b sum(c_k b^k) with b = a^2 and tabulated c_k, of fixed
+/// length, with three (ln) or four (e^x) guard digits up to the final rounding.
+///
+/// `xin` is positive and finite for ln, finite with |x| <= 2E6 for e^x.
+pub export fn WP34S_LnOrExp(xin: *const real_t, res: *real_t, realContext: *realContext_t, isExp: bool) callconv(.c) void {
+    var context: realContext_t = realContext.*;
+    var expon: i32 = 0;
+    var leading: i32 = undefined;
+    var entry: usize = 0;
+    var terms: i32 = undefined;
+    var used: [3]usize = undefined;
+
+    var z_storage: BigReal(LN_TABLE_WIDE_DIGITS) = undefined;
+    var scratch_storage: BigReal(LN_TABLE_WIDE_DIGITS) = undefined;
+    var u_storage: BigReal(LN_TABLE_WIDE_DIGITS) = undefined;
+    var a_storage: BigReal(75 + EXP_TABLE_GUARD_DIGITS) = undefined;
+    var b_storage: BigReal(75 + EXP_TABLE_GUARD_DIGITS) = undefined;
+    var s_storage: BigReal(75 + EXP_TABLE_GUARD_DIGITS) = undefined;
+    const z = z_storage.ptr();
+    const scratch = scratch_storage.ptr();
+    const u = u_storage.ptr();
+    const a = a_storage.ptr();
+    const b = b_storage.ptr();
+    const s = s_storage.ptr();
+    const threshold: []const i32 = if (isExp) &expTableThreshold else &lnTableThreshold;
+    const series: []const u32 = if (isExp) &expTableSeries else &lnTableSeries;
+
+    if (isExp) {
+        // |y e_(terms+1) y^(2 terms + 2)| < 10^-(digits + 2)
+        terms = 1 + @divTrunc(realContext.digits * 1000 + EXP_TABLE_TERM_OFFSET, EXP_TABLE_TERM_MILLIDIGITS);
+        context.digits += EXP_TABLE_GUARD_DIGITS;
+        if (xin.exponent + xin.digits > 0) { // |x| >= 1
+            realMultiply(xin, consts.const39_1onLn10(), s, &ctxtReal39);
+            s.exponent += EXP_TABLE_QUOTIENT_SHIFT;
+            leading = runtime.realToInt32C47(s, null);
+            expon = @divTrunc(leading + @as(i32, if (leading < 0) -500 else 500), 1000);
         }
+        int32ToReal(-expon, s);
+        realFMA(s, consts.const87_ln10(), xin, z, &context);
+        realCopy(const_1(), a); // f, the product of the factors
+    } else {
+        // a^(2 terms + 2) < 10^-(digits + 1)
+        terms = 1 + @divTrunc(realContext.digits * 1000 + LN_TABLE_TERM_OFFSET, LN_TABLE_TERM_MILLIDIGITS);
+        context.digits += LN_TABLE_REDUCTION_DIGITS;
+        realCopy(xin, z);
+        expon = z.exponent + z.digits - 1;
+        z.exponent = 1 - z.digits; // z = m in [1, 10)
+    }
 
+    for (0..3) |stage| {
+        leading = lnTableLeading(z, scratch);
+        if (leading >= LN_TABLE_SPLIT) { // ln stage A only: m in [sqrt(10), 10) is divided by 10
+            z.exponent -= 1;
+            expon += 1;
+            leading = @divTrunc(leading, 10);
+        }
+        if (isExp) {
+            leading = -leading;
+        }
+        while (entry < lnTableStageEnd[stage] and threshold[entry - stage] <= leading) {
+            entry += 1;
+        }
+        if (isExp) {
+            realAdd(z, cstR(lnTableLog[entry]), z, &context);
+            realMultiply(a, cstR(lnTableFactor[entry]), a, &ctxtReal39);
+        } else {
+            realMultiply(z, cstR(lnTableFactor[entry]), z, &context);
+        }
+        used[stage] = entry;
+        entry = @as(usize, lnTableStageEnd[stage]) + 1;
+    }
+
+    if (!isExp) {
+        realSubtract(z, const_1(), u, &context);
+        context.digits -= LN_TABLE_REDUCTION_DIGITS - 3;
+        realPlus(u, u, &context);
+        realAdd(u, const_2(), s, &context);
+        realDivide(u, s, z, &context);
+    }
+    realMultiply(z, z, b, &context); // z is a for ln and y for e^x
+    realPlus(cstR(series[@intCast(terms - 1)]), s, &context);
+    while (terms > 1) {
+        terms -= 1;
+        realFMA(s, b, cstR(series[@intCast(terms - 1)]), s, &context);
+    }
+    realMultiply(s, b, s, &context);
+    realFMA(z, s, z, u, &context);
+
+    if (isExp) {
+        realAdd(const_2(), u, b, &context);
+        realSubtract(const_2(), u, s, &context);
+        realDivide(b, s, u, &context);
+        a.exponent += expon;
+        realMultiply(u, a, res, realContext);
+    } else {
+        realAdd(u, u, u, &context);
+        var stage: usize = 3;
+        while (stage > 0) {
+            stage -= 1;
+            realAdd(u, cstR(lnTableLog[used[stage]]), u, &context);
+        }
+        int32ToReal(expon, s);
+        realFMA(s, const75_ln10(), u, res, realContext);
+    }
+}
+
+/// The natural logarithm for a context, and an argument, of at most 75 digits.
+pub export fn WP34S_Ln(xin: *const real_t, res: *real_t, realContext: *realContext_t) callconv(.c) void {
+    if (realIsNaN(xin) or realIsNegative(xin)) {
+        realSetNaN(res);
+        return;
+    }
+    if (realIsInfinite(xin)) {
         realSetPlusInfinity(res);
         return;
     }
-
-    if (math_comparison_reals.realCompareLessEqual(xin, const_0())) {
-        if (realIsNegative(xin)) {
-            realSetNaN(res);
-            return;
-        }
-
+    if (realIsZero(xin)) {
         realSetMinusInfinity(res);
         return;
     }
-
-    realCopy(xin, &z);
-    realCopy(const_2(), &f);
-    realSubtract(xin, const_1(), &t, realContext);
-    realCopy(&t, &v);
-    realSetPositiveSign(&v);
-    if (math_comparison_reals.realCompareGreaterThan(&v, const_1on2())) {
-        expon = z.exponent + z.digits;
-        z.exponent = -z.digits;
-    } else {
-        expon = 0;
-    }
-
-    // Range reduce the value by repeated square roots.
-    while (math_comparison_reals.realCompareLessEqual(&z, const39_root2on2())) {
-        realMultiply(&f, const_2(), &f, realContext);
-        realSquareRoot(&z, &z, realContext);
-    }
-
-    realAdd(&z, const_1(), &t, realContext);
-    realSubtract(&z, const_1(), &v, realContext);
-    realDivide(&v, &t, &n, realContext);
-    realCopy(&n, &v);
-    realMultiply(&v, &v, &m, realContext);
-    realCopy(const_3(), &i);
-
-    while (true) {
-        realMultiply(&m, &n, &n, realContext);
-        realDivide(&n, &i, &e, realContext);
-        realAdd(&v, &e, &w, realContext);
-        if (WP34S_RelativeError(&w, &v, 1 - realContext.digits, realContext)) {
-            break;
-        }
-        realCopy(&w, &v);
-        realAdd(&i, const_2(), &i, realContext);
-    }
-
-    realMultiply(&f, &w, res, realContext);
-    if (expon == 0) {
-        return;
-    }
-
-    int32ToReal(expon, &e);
-    realMultiply(&e, if (realContext.digits > 39) const75_ln10() else const39_ln10(), &w, realContext);
-    realAdd(res, &w, res, realContext);
-}
-
-// ===========================================================================
-// WP34S_Log / WP34S_Log10 / WP34S_Logxy
-// ===========================================================================
-pub export fn WP34S_Log(xin: *const real_t, base: *const real_t, res: *real_t, realContext: *realContext_t) callconv(.c) void {
-    var y: real_t = undefined;
-
-    if (realIsSpecial(xin)) {
-        if (realIsNaN(xin) or realIsNegative(xin)) {
-            realSetNaN(res);
-            return;
-        }
-
-        realSetPlusInfinity(res);
-        return;
-    }
-
-    WP34S_Ln(xin, &y, realContext);
-
-    realDivide(&y, base, res, realContext);
-}
-
-pub export fn WP34S_Log10(xin: *const real_t, res: *real_t, realContext: *realContext_t) callconv(.c) void {
-    WP34S_Log(xin, const39_ln10(), res, realContext);
-}
-
-pub export fn WP34S_Logxy(yin: *const real_t, xin: *const real_t, res: *real_t, realContext: *realContext_t) callconv(.c) void {
-    var lx: real_t = undefined;
-
-    WP34S_Ln(xin, &lx, realContext);
-    WP34S_Log(yin, &lx, res, realContext);
+    WP34S_LnOrExp(xin, res, realContext, false);
 }
 
 // ===========================================================================
@@ -1825,7 +2021,7 @@ fn WP34S_ComplexGammaLnGamma(z: *const cplx_t, calculateLnGamma: bool, res: *cpl
     if (realIsNegative(&z.Real)) {
         reflect = true;
         realSubtract(const_1(), &z.Real, &t.Real, realContext);
-        if (realIsZero(&z.Imag) and math_comparison_reals.realIsAnInteger(&t.Real)) {
+        if (realIsZero(&z.Imag) and runtime.realIsAnInteger(&t.Real)) {
             realSetNaN(&res.Real);
             realSetNaN(&res.Imag);
             return;
@@ -2644,7 +2840,7 @@ pub export fn WP34S_betai(b: *const real_t, a: *const real_t, x: *const real_t, 
 pub export fn WP34S_Bernoulli(x: *const real_t, res: *real_t, bn_star: bool, realContext: *realContext_t) callconv(.c) void {
     var p: real_t = undefined;
 
-    if ((!math_comparison_reals.realIsAnInteger(x)) or math_comparison_reals.realCompareLessThan(x, const_0())) {
+    if ((!runtime.realIsAnInteger(x)) or math_comparison_reals.realCompareLessThan(x, const_0())) {
         realSetNaN(res);
         return;
     }
@@ -2659,7 +2855,7 @@ pub export fn WP34S_Bernoulli(x: *const real_t, res: *real_t, bn_star: bool, rea
             return;
         } else {
             realMultiply(x, const_1on2(), &p, realContext);
-            if (!math_comparison_reals.realIsAnInteger(&p)) { // Bn_odd
+            if (!runtime.realIsAnInteger(&p)) { // Bn_odd
                 realSetZero(res);
                 return;
             }
@@ -2764,9 +2960,9 @@ pub export fn WP34S_Zeta(x: *const real_t, res: *real_t, realContext: *realConte
         realSetPlusInfinity(res);
         return;
     }
-    if (realIsNegative(x) and math_comparison_reals.realIsAnInteger(x)) { // the trivial zeros at the negative even integers
+    if (realIsNegative(x) and runtime.realIsAnInteger(x)) { // the trivial zeros at the negative even integers
         realMultiply(x, const_1on2(), &p, realContext);
-        if (math_comparison_reals.realIsAnInteger(&p)) {
+        if (runtime.realIsAnInteger(&p)) {
             realSetZero(res);
             return;
         }
@@ -3089,7 +3285,7 @@ pub export fn WP34S_OrthoPoly(kind: u16, rX: *const real_t, rN: *const real_t, r
     var incC: bool = false;
 
     // ortho_default
-    if (realIsSpecial(rX) or (!math_comparison_reals.realIsAnInteger(rN)) or realIsNegative(rN)) {
+    if (realIsSpecial(rX) or (!runtime.realIsAnInteger(rN)) or realIsNegative(rN)) {
         realSetNaN(res);
         return;
     }

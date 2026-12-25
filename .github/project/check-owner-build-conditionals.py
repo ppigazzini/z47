@@ -72,6 +72,7 @@ ALLOWED: dict[str, str] = {
     "state_old_hw": "OLD_HW",
     "dm42_pkg_xip": "the DM42 QSPI XIP packaging split",
     "trig_result_cache": "the DM42 SRAM2 budget -- upstream caches the four inverse trig results in 588 bytes of .bss the board does not have, and upstream's own DM42 build is over the line at that pin; a hit returns what a recompute returns, which is what upstream's CACHE_VERIFY build asserts, so the board computes every call and the answers are unchanged",
+    "glyph_row_table": "the DM42 SRAM2 budget -- upstream keeps the code page of every font browser row in 656 bytes of .bss, and the board has no room for the rows the fonts now hold; the fonts are constant, so the board reads a row back from them and shows the same one",
     "extra_info_on_calc_error": "EXTRA_INFO_ON_CALC_ERROR",
     "extra_file_checks": "EXTRA_FILE_CHECKS",
     "serial_console": "SERIAL_CONSOLE_AVAILABLE -- the DMCP5 firmware's serial console, and the simulator's (SERCON_SIM)",
@@ -85,6 +86,7 @@ ALLOWED: dict[str, str] = {
     "is_r47": "CALCMODEL -- the C47 vs R47 model split",
     "option_slvp_poly": "OPTION_SLVP_POLY",
     "option_algdep": "OPTION_ALGDEP",
+    "option_unit_algebra": "OPTION_UNIT_ALGEBRA",
     "option_elliptic": "OPTION_ELLIPTIC",
     "option_bessel": "OPTION_BESSEL",
     "option_ortho": "OPTION_ORTHO",
@@ -140,6 +142,7 @@ ALLOWED: dict[str, str] = {
     "strip_elliptic": "!OPTION_ELLIPTIC",
     "version_str": "the version string, assembled at build time",
     "version_str2": "the version string, assembled at build time",
+    "version_str_x": "versionStrX -- the string VERS leaves in X, assembled at build time",
     "version1": "VERSION1 -- defines.h's release string, which the CAT sequence header names",
     "version_short": "VERSION_SHORT -- version.h's VCS id, which the CAT sequence header names",
 }

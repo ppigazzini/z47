@@ -16,6 +16,7 @@
 
 const std = @import("std");
 const frontier_build_options = @import("frontier_build_options");
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -149,6 +150,9 @@ extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strncat(dst: [*c]u8, src: [*c]const u8, n: usize) [*c]u8;
 extern fn strlen(s: [*c]const u8) usize;
+// The unit engine; reached only under option_unit_algebra.
+extern fn unitToDisplayString(blob: *const abi.units.UnitBlob, out: [*:0]u8) void;
+extern fn unitValueToDisplayString(real34: *const abi.Real34, blob: *const abi.units.UnitBlob, out: [*:0]u8, font: *const abi.Font, maxWidth: i16, digits: i16, limitExponent: bool, frontSpace: bool, limitIrfrac: c_int) void;
 
 // ---------------------------------------------------------------------------
 // Inline wrappers (the C macros)
@@ -284,7 +288,17 @@ fn showRegisterInRbr(regist: calcRegister_t, registerNameWidth: i16) void {
                 abi.fmtBufZ(tmpString[0..2560], "{d} bytes", .{@as(i32, CONFIG_SIZE_IN_BYTES)});
             }
         },
-        else => {
+        else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) {
+            if (showContent) {
+                const blob = abi.registerUnitBlob(regist);
+                var unitSuffix: [160:0]u8 = undefined;
+                unitSuffix[0] = '_';
+                unitToDisplayString(blob, unitSuffix[1..]);
+                unitValueToDisplayString(reg34(regist), blob, tmpString, &standardFont, @intCast(SCREEN_WIDTH - 1 - registerNameWidth - frontier_char_string.stringWidth(&unitSuffix, &standardFont, true, true)), 34, !LIMITEXP, !FRONTSPACE, LIMITIRFRAC);
+            } else {
+                abi.fmtBufZ(tmpString[0..2560], "{d} bytes", .{toBytes(abi.units.UNIT_REAL34_SIZE_IN_BLOCKS)});
+            }
+        } else {
             abi.fmtBufZ(tmpString[0..2560], "Data type {s}: to be coded", .{std.mem.span(frontier_debug.getDataTypeName(@intCast(getRegisterDataType(regist)), false, true))});
         },
     }

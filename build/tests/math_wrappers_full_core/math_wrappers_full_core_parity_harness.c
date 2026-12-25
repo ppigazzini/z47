@@ -186,6 +186,7 @@ extern void (*const oracle_subtraction[NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NU
 extern void (*const oracle_multiplication[NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS])(void);
 extern void (*const oracle_division[NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS])(void);
 extern void (*const oracle_unitVector[NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS])(void);
+bool_t oracle_unitDyadicCoreFor(void (*const op[NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS][NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS])(void));
 
 // The owner-side tables. c43 does not declare these in c47.h -- they are
 // file-scope in mathematics/*.c. The Zig owner exports Round, idiv and idivr
@@ -768,6 +769,28 @@ static void seedRealHprp(void) {
   setSystemFlag(FLAG_HPRP);
 }
 
+// A number with a unit expression. Both sides take the operand from the same parser
+// and the same store; what the command does with it is each side's own engine.
+static void seedUnitRegister(calcRegister_t reg, const char *number, const char *unit) {
+  real34_t   value;
+  unitBlob_t blob;
+  stringToReal34(number, &value);
+  if(!unitParseAscii(unit, &blob)) {
+    printf("math-wrappers full-core: cannot parse the unit %s\n", unit);
+    exit(1);
+  }
+  unitMaterialize(reg, &value, &blob);
+}
+
+static void seedUnitValue(void) {
+  seedUnitRegister(REGISTER_X, "3", "km");
+}
+
+// A temperature alone converts with an offset, which no other expression does.
+static void seedUnitTemperature(void) {
+  seedUnitRegister(REGISTER_X, "-40.5", "degC");
+}
+
 static const fixture_t FIXTURES[] = {
   { "realPositive",    seedRealPositive    },
   { "realWithAngle",   seedRealWithAngle   },
@@ -821,6 +844,10 @@ static const fixture_t FIXTURES[] = {
   { "realNearOverflow",       seedRealNearOverflow         },
   { "realNearUnderflow",      seedRealNearUnderflow        },
   { "realSubnormal",          seedRealSubnormal            },
+
+  // A value with a unit, which most wrappers refuse and the rest pass to the unit engine.
+  { "unitValue",              seedUnitValue                },
+  { "unitTemperature",        seedUnitTemperature          },
 };
 
 // ---------------------------------------------------------------------------
@@ -859,6 +886,7 @@ static const partitionClass_t PARTITION_PROPERTIES[] = {
   { "dataType", "real34Matrix",    "matrix2x3"             },
   { "dataType", "complex34Matrix", "complexMatrix"         },
   { "dataType", "time",            "time"                  },
+  { "dataType", "unitReal34",      "unitValue"             },
 
   // The sign of X. Signed zeros are their own classes: decQuad distinguishes them
   // and so does the calculator.
@@ -886,6 +914,10 @@ static const partitionClass_t PARTITION_PROPERTIES[] = {
   { "magnitude", "infinite",     "realInfinity"         },
   { "magnitude", "minusInfinite", "realNegativeInfinity" },
   { "magnitude", "nan",          "realNaN"              },
+
+  // How a unit converts to SI: by a factor, or for a temperature alone by an offset too.
+  { "unitScale", "factor", "unitValue"       },
+  { "unitScale", "affine", "unitTemperature" },
 
   // Integer parity, which fnCheckInteger dispatches on.
   { "parity", "even", "realEven" },
@@ -1273,6 +1305,10 @@ static void exhaustRam(void) {
   }
 }
 
+static void secondUnitMetres(void)    { seedUnitRegister(REGISTER_Y, "250", "m");  seedUnitRegister(REGISTER_Z, "250", "m"); }
+static void secondUnitSeconds(void)   { seedUnitRegister(REGISTER_Y, "4", "s");    seedUnitRegister(REGISTER_Z, "4", "s"); }
+static void secondUnitFahrenheit(void) { seedUnitRegister(REGISTER_Y, "71", "degF"); seedUnitRegister(REGISTER_Z, "71", "degF"); }
+
 static void secondLongIntegerRamFull(void) { secondLongIntegerNegative(); exhaustRam(); }
 
 static const pair_t PAIRS[] = {
@@ -1422,6 +1458,22 @@ static const pair_t PAIRS[] = {
   { "real1234:complexMatrix",   seedRealPositive,         secondComplexMatrix           },
   { "complexMatrix:complexMatrix", seedComplexMatrix,     secondComplexMatrix           },
   { "longInteger:ramFull",      seedLongInteger,          secondLongIntegerRamFull      }, // saveLastX refused
+
+  // Unit values: one dimension, two, a bare number on either side, a zero divisor, the
+  // temperature rule, and the types the engine passes on or refuses.
+  { "unit:unitSameDimension",   seedUnitValue,            secondUnitMetres              },
+  { "unit:unitOtherDimension",  seedUnitValue,            secondUnitSeconds             },
+  { "unit:real7",               seedUnitValue,            secondReal7                   },
+  { "real1234:unit",            seedRealPositive,         secondUnitMetres              },
+  { "zero:unit",                seedRealPlusZero,         secondUnitMetres              },
+  { "unit:longIntNeg",          seedUnitValue,            secondLongIntegerNegative     },
+  { "unit:degUnderRad",         seedUnitValue,            secondDegreesUnderRadians     },
+  { "temperature:temperature",  seedUnitTemperature,      secondUnitFahrenheit          },
+  { "temperature:unitOtherDimension", seedUnitTemperature, secondUnitSeconds            },
+  { "unit:string",              seedUnitValue,            secondString                  },
+  { "string:unit",              seedString,               secondUnitMetres              },
+  { "unit:complex",             seedUnitValue,            secondComplex                 },
+  { "unit:matrix2x3",           seedUnitValue,            secondMatrix2x3               },
 };
 
 static const predicate_t BINARY[] = {
@@ -1707,6 +1759,10 @@ int main(void) {
   }
   if((const void *)oracle_division == (const void *)division) {
     printf("math-wrappers full-core: oracle_division IS division -- dispatch-table rename did not take\n");
+    return 1;
+  }
+  if((const void *)&oracle_unitDyadicCoreFor == (const void *)&unitDyadicCoreFor) {
+    printf("math-wrappers full-core: oracle_unitDyadicCoreFor IS unitDyadicCoreFor -- rename did not take\n");
     return 1;
   }
   if((const void *)oracle_idivr == (const void *)idivr) {

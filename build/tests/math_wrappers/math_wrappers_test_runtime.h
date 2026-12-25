@@ -130,6 +130,10 @@ typedef struct {
   uint32_t dec_number_exp_calls;
   int32_t dec_number_exp_input_value;
   uint8_t dec_number_exp_input_bits;
+  uint32_t ln_or_exp_calls;
+  int32_t ln_or_exp_input_value;
+  uint8_t ln_or_exp_input_bits;
+  uint8_t ln_or_exp_is_exp;
 
   uint32_t dec_number_add_calls;
   uint32_t dec_number_subtract_calls;

@@ -7,7 +7,15 @@
 #define isComplex true
 #define isReal    false
 static void real34ToDisplayString2(const real34_t *real34, char *displayString, int16_t displayHasNDigits, bool_t limitExponent, bool_t noFix, bool_t frontSpace, bool_t complex, irfracOption_t limitIrfrac);
-static void complex34ToDisplayString2(const complex34_t *complex34, char *displayString, int16_t displayHasNDigits, bool_t limitExponent, bool_t frontSpace, const uint16_t tagAngle, const bool_t tagPolar, const int16_t expStep, irfracOption_t limitIrfrac, rectToPolarCache_t *cache);
+
+typedef struct {
+  bool_t   valid;
+  real34_t value;
+} irfracMiss_t;                                                                    // the last value the IRFRAC search found no multiple for
+
+static bool_t irfracFound;                                                         // the last real34ToDisplayString2() call wrote an IRFRAC form
+
+static void complex34ToDisplayString2(const complex34_t *complex34, char *displayString, int16_t displayHasNDigits, bool_t limitExponent, bool_t frontSpace, const uint16_t tagAngle, const bool_t tagPolar, const int16_t expStep, irfracOption_t limitIrfrac, rectToPolarCache_t *cache, irfracMiss_t *miss);
 static void insertSepsIntoIntegerText(char *displayString);
 static int32_t appendRadixMark(char *displayString, int32_t charIndex);           // defined below, used before its definition by emitSciDigits
 
@@ -61,6 +69,26 @@ static bool_t engFixedActive = false;                          // set while a re
 static int32_t engFixedExp = 0;                                // the forced shown exponent for that register, read from the signed tag step times three
 
 /********************************************//**
+ * \brief Returns true when a part of a rectangular complex, shown at the fixed exponent of step, has its leading digit more than
+ *        34 digits from the radix mark. The line shows fewer, and the formatter indexes a part with a byte.
+ ***********************************************/
+static bool_t expStepOffTheLine(const real34_t *part, int16_t step) {
+  return !real34IsSpecial(part) && !real34IsZero(part) && abs(real34GetExponent(part) + (int32_t)real34Digits(part) - 3 * step) > 34;
+}
+
+
+static void binaryPrefixToDisplayValue(char *shownValue, int32_t exponent) {   // the value shown is the mantissa times 1024^(exponent/3)
+  real_t shown;
+  stringToReal(shownValue, &shown, &ctxtReal75);
+  for(int32_t k = exponent / 3; k > 0; k--) {
+    realMultiply(&shown, const_1024, &shown, &ctxtReal75);
+  }
+  realPlus(&shown, &shown, &ctxtReal34);                                       // 34 digits: a complex writes two parts into the 80 bytes of displayValueX
+  realToString(&shown, shownValue);
+}
+
+
+/********************************************//**
  * \brief Steps X's fixed display exponent by three, keeping the stored value. The first press seeds the step at the natural ENG
  *        exponent and sets the tag; when X already sits on a multiple of three the first press also steps one in the key's
  *        direction. Later presses step the signed tag step. direction +1 raises the shown exponent (←ENG), -1 lowers it (ENG→).
@@ -83,19 +111,37 @@ static void engExpShift(int16_t direction) {
     }
   #endif //EEX_NO_CONVERT_LI_SI
 
-  if(getRegisterDataType(REGISTER_X) != dtReal34 && !isCplx) {
+  bool_t isUnit = false;
+  #if defined(OPTION_UNIT_ALGEBRA)
+    isUnit = (getRegisterDataType(REGISTER_X) == dtUnitReal34);    // a unit value takes the fixed exponent where its prefix has no step
+  #endif // OPTION_UNIT_ALGEBRA
+
+  if(getRegisterDataType(REGISTER_X) != dtReal34 && !isCplx && !isUnit) {
     return;                                                        // only a Real scalar or a Complex takes the fixed exponent
   }
   if(!isCplx && (real34IsSpecial(REGISTER_REAL34_DATA(REGISTER_X)) || real34IsZero(REGISTER_REAL34_DATA(REGISTER_X)))) {
     return;                                                        // a special or zero Real has no exponent to fix
   }
   bool_t bitSet = (getRegisterExpFixed(REGISTER_X) != 0);          // the keys write only this per-register tag, never the global display format
+  #if defined(OPTION_UNIT_ALGEBRA)
+    if(isUnit && !bitSet && displayFormat != DF_UN && unitEngStep(direction)) {  // the prefix steps and the number with it. PFX already shows the prefix on the unit,
+      fnRefreshState();                                                          // so there the keys scale the display, and once the display is scaled they go on
+      return;                                                                    // scaling it
+    }
+  #endif // OPTION_UNIT_ALGEBRA
   {
     int16_t  step;
     uint32_t oldTag   = getRegisterTag(REGISTER_X);
     bool_t   savedUpd = updateDisplayValueX;
-    char     fitStr[128];
     int16_t  teWidth  = stringWidth("TE", &standardFont, true, true) + noShiftOffset;   // the fixed-exponent register shows the TE prefix on the left, so a step is measured against the line less that width
+    #if defined(OPTION_UNIT_ALGEBRA)
+      if(isUnit) {
+        char unitSuffix[160];                                      // the stack line shows the unit beside the digits, so its width comes off the line too
+        unitSuffix[0] = '_';
+        unitToDisplayString(REGISTER_UNIT_BLOB(REGISTER_X), unitSuffix + 1);
+        teWidth += stringWidth(unitSuffix, &numericFont, false, true);
+      }
+    #endif // OPTION_UNIT_ALGEBRA
     if(bitSet) {
       step = (int16_t)(getRegisterExpStep(REGISTER_X) + direction);    // already on the ladder: step the signed tag step
     }
@@ -118,17 +164,20 @@ static void engExpShift(int16_t direction) {
         step = (int16_t)(step + direction);
       }
     }
+    if(isCplx && getComplexRegisterPolarMode(REGISTER_X) != amPolar && (expStepOffTheLine(REGISTER_REAL34_DATA(REGISTER_X), step) || expStepOffTheLine(REGISTER_IMAG34_DATA(REGISTER_X), step))) {
+      step = EXP_STEP_OFF;                                      // too wide for the line: the tag stays as it is
+    }
     if(step >= -7 && step <= 7) {                               // the usable step range -7..+7; -8 (nibble 0) is the off sentinel and is never set by stepping
       setRegisterExpStep(REGISTER_X, step);                     // set the bit and the step, then render it and measure the real width of the fixed display
       updateDisplayValueX = false;
       if(isCplx) {
-        complex34ToDisplayString(REGISTER_COMPLEX34_DATA(REGISTER_X), fitStr, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC, getComplexRegisterAngularMode(REGISTER_X), getComplexRegisterPolarMode(REGISTER_X) == amPolar, step);
+        complex34ToDisplayString(REGISTER_COMPLEX34_DATA(REGISTER_X), tmpString, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC, getComplexRegisterAngularMode(REGISTER_X), getComplexRegisterPolarMode(REGISTER_X) == amPolar, step);
       }
       else {
-        real34ToDisplayString(REGISTER_REAL34_DATA(REGISTER_X), getRegisterTag(REGISTER_X), fitStr, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC);
+        real34ToDisplayString(REGISTER_REAL34_DATA(REGISTER_X), getRegisterTag(REGISTER_X), tmpString, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC);
       }
       updateDisplayValueX = savedUpd;
-      if(stringWidth(fitStr, &numericFont, false, true) > SCREEN_WIDTH - teWidth) {
+      if(stringWidth(tmpString, &numericFont, false, true) > SCREEN_WIDTH - teWidth) {
         setRegisterTag(REGISTER_X, oldTag);                     // too wide for the line beside the TE prefix: block the climb, restore the tag exactly as it was
       }
     }
@@ -376,6 +425,9 @@ void real34ToDisplayString(const real34_t *real34, uint32_t tag, char *displaySt
     else {
       angle34ToDisplayString2(real34, tag, displayString, displayHasNDigits, limitExponent, frontSpace, limitIrfrac);
     }
+    if(!irfracFound) {
+      limitIrfrac = NOIRFRAC;                                     // the value stays the same when the digits are reduced, so the search is not repeated
+    }
 
     if(displayFormat == DF_ALL || displayFormat == DF_SF) {
       if(displayHasNDigits == 2) {
@@ -398,6 +450,26 @@ void real34ToDisplayString(const real34_t *real34, uint32_t tag, char *displaySt
     setSystemFlag(FLAG_ENGOVR);
   }
   engFixedActive = false;
+}
+
+
+/********************************************//**
+ * \brief Formats a D.MS angle for one screen line. The degrees lose digits until the line fits maxWidth in the standard font
+ *
+ * \param[in] real34 const real34_t* The angle in degrees
+ * \param[in] tag uint32_t Its tag, angular mode amDMS
+ * \param[out] displayString char* The text of the line
+ * \param[in] maxWidth int16_t Width of the line in pixels
+ * \return const font_t* numericFont where the text fits in it, otherwise standardFont
+ ***********************************************/
+const font_t *dmsToScreenLine(const real34_t *real34, uint32_t tag, char *displayString, int16_t maxWidth) {
+  int16_t digits = NUMBER_OF_DISPLAY_DIGITS;
+
+  do {
+    real34ToDisplayString(real34, tag, displayString, &standardFont, maxWidth, digits, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+    digits--;
+  } while(digits >= 2 && stringWidth(displayString, &standardFont, true, true) > maxWidth);
+  return stringWidth(displayString, &numericFont, true, true) > maxWidth ? &standardFont : &numericFont;
 }
 
 
@@ -644,13 +716,13 @@ static void real34ToDisplayString2(const real34_t *real34, char *displayString, 
   bool_t flag2To10 = getSystemFlag(FLAG_2TO10);
   bool_t flag2To10_baseunit_integer = false;
   real_t tmpIp;
-  real34_t real34bak;
-  real34Copy(real34, &real34bak);
+  real34_t scaled34;
+  const real34_t *unscaled = real34;
   if(flag2To10 && displayFormat == DF_UN) {
     real_t x, xx;
     real34ToReal(real34, &x);
 
-    if(!realCompareAbsLessThan(&x, const_1024)) {
+    if(engFixedActive ? engFixedExp > 0 : !realCompareAbsLessThan(&x, const_1024)) {
       // rescale |x| from 1024^IP to 1000^IP so SI prefixes (k, M, G...) line up, via IP(log1024|x|)
       bool_t neg = realIsNegative(&x);
       if(neg) {
@@ -672,6 +744,9 @@ static void real34ToDisplayString2(const real34_t *real34, char *displayString, 
       //get IP of log1024|real34|
       realToIntegralValue(&x, &tmpIp, DEC_ROUND_DOWN, &c); // tmpIp = Integer Part log base1024 of Real34, e.g. 1
       int tmpx = realToInt32C47(&tmpIp, NULL);
+      if(engFixedActive) {
+        tmpx = engFixedExp / 3;                            // the fixed exponent names the prefix, whatever the size of the value
+      }
       if(tmpx > exponentUNlimit1024max) {
         goto overRange;
       }
@@ -689,10 +764,11 @@ static void real34ToDisplayString2(const real34_t *real34, char *displayString, 
       c.digits = 34;
       c.round = DEC_ROUND_05UP;
       realPlus(&x, &x, &c);                                // 05UP at 34 digits, so realToReal34 takes the value exactly and the display rounds it once
-      realToReal34(&x, real34);
+      realToReal34(&x, &scaled34);
+      real34 = &scaled34;                                  // the caller's value stays as it is
     }
     else {
-      flag2To10_baseunit_integer = true;
+      flag2To10_baseunit_integer = !engFixedActive;
 
 overRange:
       flag2To10 = false;
@@ -723,8 +799,9 @@ overRange:
 
   //printf(">>>## flag_proper %u\n",getSystemFlag(FLAG_PROPFR));
   //printReal34ToConsole(real34, "Irfrac: ","\n");
+  irfracFound = false;
   if(limitIrfrac != NOIRFRAC) {
-    if(getSystemFlag(FLAG_IRFRAC) && IrFractionsCurrentStatus != CF_OFF && !real34CompareAbsLessThan(real34, const34_1e_24) && !real34IsAnInteger(real34)) {      // LIMITIRFRAC [Real Matrixes, Complex Matrixes] & LIGHTIRFRAC [Vectors] for USB/BAT/SIM; FULLIRFRAC [Real, Complex] : pure fractions
+    if(getSystemFlag(FLAG_IRFRAC) && IrFractionsCurrentStatus != CF_OFF && !real34CompareAbsLessThan(unscaled, const34_1e_24) && !real34IsAnInteger(unscaled)) {      // LIMITIRFRAC [Real Matrixes, Complex Matrixes] & LIGHTIRFRAC [Vectors] for USB/BAT/SIM; FULLIRFRAC [Real, Complex] : pure fractions
       const real_t *toleranceIrrational = const_1e_24;
       real_t valueReal, valueRealAbs;
       TO_QSPI static const struct {
@@ -750,12 +827,19 @@ overRange:
           { const39_1oneEsq,  "(" STD_EulerE STD_SUP_MINUS STD_SUP_2 STD_SPACE_HAIR STD_SPACE_HAIR ")", 0, FULLIRFRAC },
       };
 
-      real34ToReal(real34, &valueReal);
+      real34ToReal(unscaled, &valueReal);
       realCopyAbs(&valueReal, &valueRealAbs);
       for(unsigned int i=0; i<nbrOfElements(replacements); i++) {
         if((limitIrfrac >= replacements[i].option && runningOnSimOrUSB) || limitIrfrac == FULLIRFRAC) {
           if(checkForAndChange(displayString, &valueReal, &valueRealAbs, replacements[i].cnst, toleranceIrrational, replacements[i].name, frontSpace, complex)) {
+            if(updateDisplayValueX) {                            // the fraction shown is the value: an integer and a ten exponent, so that two parts of 34 digits fit displayValueX
+              const int32_t tenExponent = valueReal.exponent;
+              valueReal.exponent = 0;
+              realToString(&valueReal, displayValueX + strlen(displayValueX));
+              sprintf(displayValueX + strlen(displayValueX), "E%" PRId32, tenExponent);
+            }
             IrFractionsCurrentStatus = CF_NORMAL;
+            irfracFound = true;
             return;
           }
         }
@@ -1513,6 +1597,9 @@ fixCarriedPastLimit:
       if(shownExp != 0) {
         if(displayFormat == DF_UN) {
           exponentToUnitDisplayString(shownExp, flag2To10, displayString + charIndex, updateDisplayValueX ? displayValueX + valueIndex : NULL, false);   // UNIT shows the SI prefix for the fixed exponent
+          if(updateDisplayValueX && flag2To10) {
+            binaryPrefixToDisplayValue(displayValueX + valueStart, shownExp);
+          }
         }
         else {
           exponentToDisplayString(shownExp, displayString + charIndex, updateDisplayValueX ? displayValueX + valueIndex : NULL, false);                  // ENG shows the power of ten
@@ -1615,28 +1702,19 @@ fixCarriedPastLimit:
       }                                                                                 //JM UNIT
       else {  //DF_UN                                                                   //JM UNIT
         exponentToUnitDisplayString(exponent, flag2To10, displayString + charIndex, updateDisplayValueX ? displayValueX + valueIndex : NULL, false);          //JM UNIT
-        if(updateDisplayValueX && flag2To10) {                                          // the value shown is the mantissa times 1024^(exponent/3)
-          real_t shown;
-          stringToReal(displayValueX + valueStart, &shown, &ctxtReal75);
-          for(int32_t k = exponent / 3; k > 0; k--) {
-            realMultiply(&shown, const_1024, &shown, &ctxtReal75);
-          }
-          realToString(&shown, displayValueX + valueStart);
+        if(updateDisplayValueX && flag2To10) {
+          binaryPrefixToDisplayValue(displayValueX + valueStart, exponent);
         }
       }                                                                                 //JM UNIT
     }
 
-  }
-
-  // DF_UN rescaled real34 in place above; restore caller's value
-  if(flag2To10 && displayFormat == DF_UN) {
-    real34Copy(&real34bak, real34);
   }
 }
 
 
 void complex34ToDisplayString(const complex34_t *complex34, char *displayString, const font_t *font, int16_t maxWidth, int16_t displayHasNDigits, bool_t limitExponent, bool_t frontSpace, irfracOption_t limitIrfrac, const uint16_t tagAngle, const bool_t tagPolar, const int16_t expStep) {
   rectToPolarCache_t cache = { .valid = false };
+  irfracMiss_t miss[2] = {{ .valid = false }, { .valid = false }};
   uint8_t savedDisplayFormatDigits = displayFormatDigits;
   uint8_t saveddisplayFormat       = displayFormat;
 
@@ -1651,7 +1729,7 @@ void complex34ToDisplayString(const complex34_t *complex34, char *displayString,
     displayValueX[0] = 0;
   }
 
-  complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache);
+  complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache, miss);
   bool noFix = false;
   // bool overflown = false;
   int16_t overflow = stringWidth(displayString, font, true, true) - maxWidth;
@@ -1700,7 +1778,7 @@ void complex34ToDisplayString(const complex34_t *complex34, char *displayString,
       displayValueX[0] = 0;
     }
 
-    complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache);
+    complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache, miss);
     overflow = stringWidth(displayString, font, true, true) - maxWidth;
   }
   // if(overflown && overflow < -3 * digitWidth) {
@@ -1760,7 +1838,19 @@ void strPrepend(char*dest, char*prefix) {
   }
 #endif //PC_BUILD_TELLTALE
 
-static void complex34ToDisplayString2(const complex34_t *complex34, char *displayString, int16_t displayHasNDigits, bool_t limitExponent, bool_t frontSpace, const uint16_t tagAngle, const bool_t tagPolar, const int16_t expStep, irfracOption_t limitIrfrac, rectToPolarCache_t *cache) {
+// The IRFRAC search depends on the value alone, not on the digits shown: a repeated value without a match is formatted as a decimal directly.
+static irfracOption_t irfracLimitAfterMiss(const irfracMiss_t *miss, const real34_t *value, irfracOption_t limitIrfrac) {
+  return (miss->valid && memcmp(&miss->value, value, sizeof(real34_t)) == 0) ? NOIRFRAC : limitIrfrac;
+}
+
+
+static void irfracNoteMiss(irfracMiss_t *miss, const real34_t *value, irfracOption_t limitIrfrac) {
+  miss->valid = (limitIrfrac != NOIRFRAC && !irfracFound);
+  real34Copy(value, &miss->value);
+}
+
+
+static void complex34ToDisplayString2(const complex34_t *complex34, char *displayString, int16_t displayHasNDigits, bool_t limitExponent, bool_t frontSpace, const uint16_t tagAngle, const bool_t tagPolar, const int16_t expStep, irfracOption_t limitIrfrac, rectToPolarCache_t *cache, irfracMiss_t *miss) {
   int16_t imagOffset = 100;
   real34_t real34, imag34, absimag34;
   cplx_t z;
@@ -1803,7 +1893,8 @@ polarFormat:
     engFixedExp = (int32_t)expStep * 3;
   }
   engFixedActive = cplxExpOn && !real34IsSpecial(&real34) && !real34IsZero(&real34);
-  real34ToDisplayString2(&real34, displayString, displayHasNDigits, limitExponent, false, frontSpace, isComplex, limitIrfrac);
+  real34ToDisplayString2(&real34, displayString, displayHasNDigits, limitExponent, false, frontSpace, isComplex, irfracLimitAfterMiss(&miss[0], &real34, limitIrfrac));
+  irfracNoteMiss(&miss[0], &real34, limitIrfrac);
   engFixedActive = false;
   if(updateDisplayValueX) {
     if(tagPolar) {
@@ -1817,7 +1908,8 @@ polarFormat:
   const bool_t savedUpdateDisplayValueX = updateDisplayValueX;
   updateDisplayValueX = updateDisplayValueX && !tagPolar;              // the polar angle is written into displayValueX by angle34ToDisplayString2 below
   engFixedActive = cplxExpOn && !tagPolar && !real34IsSpecial(&imag34) && !real34IsZero(&imag34);   // the imaginary part is fixed in rectangular; the polar angle is exempt
-  real34ToDisplayString2(&imag34, displayString + imagOffset, displayHasNDigits, limitExponent, false, !FRONTSPACE, isComplex, limitIrfrac);
+  real34ToDisplayString2(&imag34, displayString + imagOffset, displayHasNDigits, limitExponent, false, !FRONTSPACE, isComplex, irfracLimitAfterMiss(&miss[1], &imag34, limitIrfrac));
+  irfracNoteMiss(&miss[1], &imag34, limitIrfrac);
   engFixedActive = false;
   updateDisplayValueX = savedUpdateDisplayValueX;
 
@@ -1844,7 +1936,7 @@ polarFormat:
   if(tagPolar) { // polar mode
     strcat(displayString, STD_SPACE_4_PER_EM STD_MEASURED_ANGLE STD_SPACE_4_PER_EM);
     uint16_t kk = stringByteLength(displayString);
-    angle34ToDisplayString2(&imag34, tagAngle == amNone ? currentAngularMode : tagAngle, displayString + kk, displayHasNDigits, limitExponent, false, limitIrfrac);
+    angle34ToDisplayString2(&imag34, tagAngle == amNone ? currentAngularMode : tagAngle, displayString + kk, displayHasNDigits, limitExponent, false, irfracLimitAfterMiss(&miss[1], &imag34, limitIrfrac));
     if(strncmp(displayString + kk, STD_ALMOST_EQUAL, 2) == 0) {          //if almost equal char in front of IM part, transfer it to the Left (Real) side
       displayString[kk] = STD_NOCHAR;    //0x01 is the new 'no char' character
       displayString[kk+1] = STD_NOCHAR;  //0x01 is the new 'no char' character
@@ -4055,6 +4147,9 @@ goBreak1:
         }
         break;
 
+      #if defined(OPTION_UNIT_ALGEBRA)
+      case dtUnitReal34:                                                         // the digits show like a real; the unit expression takes its own line
+      #endif // OPTION_UNIT_ALGEBRA
       case dtReal34:
         #if defined(VERBOSE_SCREEN) && defined(PC_BUILD)
           printf("SHOW:Real\n");
@@ -4097,6 +4192,13 @@ goBreak1:
           }
         }
 
+        #if defined(OPTION_UNIT_ALGEBRA)
+        if(getRegisterDataType(showRegis) == dtUnitReal34) {
+          tmpString[4 * SHOWLineSize] = '_';                                     // the underscore the stack shows between the digits and the unit
+          unitToDisplayString(REGISTER_UNIT_BLOB(showRegis), tmpString + 4 * SHOWLineSize + 1);
+          break;
+        }
+        #endif // OPTION_UNIT_ALGEBRA
         if(getRegisterAngularMode(showRegis) != amNone) {
           aa = 0;
           bb = 0;

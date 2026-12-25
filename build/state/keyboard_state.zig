@@ -199,6 +199,7 @@ pub fn addBuildOptions(b: *std.Build, module: *std.Build.Module, options: Runtim
     // The testSuite compiles with EXTRA_INFO_ON_CALC_ERROR forced to 0, as the
     // firmware does; keep the owner's diagnostics out of both.
     kb_build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    kb_build_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     module.addOptions("keyboard_state_build_options", kb_build_options);
 }
 

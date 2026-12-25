@@ -280,19 +280,14 @@ real34_t *decQuadMultiply(real34_t *res, const real34_t *operand1, const real34_
 #define ERROR_OVERFLOW_MINUS_INF 5
 #define ERROR_RAM_FULL 11
 #define ERROR_MATRIX_MISMATCH 21
-#define ERROR_SINGULAR_MATRIX 22
 #define ERROR_STRING_WOULD_BE_TOO_LONG 33
 #define FLAG_CARRY 0x800b
 #define FLAG_CPXRES 0x8004
 #define FLAG_FRACT 0x8007
-#define FLAG_PROPFR 0x8008
 #define FLAG_OVERFLOW 0x800c
 #define FLAG_POLAR 0x8006
 #define FLAG_SPCRES 0x8017
-#define FLAG_ASLIFT 0xc023
-#define FLAG_HPRP 0x802b
 #define NOPARAM 9876
-#define NIM_REGISTER_LINE REGISTER_X
 #define TEMP_REGISTER_1 REGISTER_Z
 #define TO_QSPI
 #define TO_BLOCKS(length) (length)
@@ -346,14 +341,10 @@ void longIntegerSubtract(longInteger_t opY, longInteger_t opX, longInteger_t res
 
 #define TI_FALSE 12
 #define TI_TRUE 13
-#define TI_RADIUS_THETA 1
-#define TI_RADIUS_THETA_SWAPPED 2
 #define TI_PERC 68
 #define TI_PERCD 69
 #define TI_MRR 175
 #define TI_PMG 178
-#define TI_X_Y 4
-#define TI_X_Y_SWAPPED 5
 #define SET_TI_TRUE_FALSE(condition) do { temporaryInformation = ((condition) ? TI_TRUE : TI_FALSE); } while(0)
 
 // bugMsgUnexpectedSValue is deliberately absent. c43 numbers it 4
@@ -615,7 +606,7 @@ void realPolarToRectangular(const real_t *magnitude, const real_t *theta, cplx_t
 void realPolarToRectangularInUnit(const real_t *magnitude, const real_t *theta, angularMode_t angularMode, cplx_t *z, realContext_t *realContext);
 void realRectangularToPolar(const cplx_t *z, real_t *magnitude, real_t *theta, realContext_t *realContext);
 void WP34S_Mod(const real_t *x, const real_t *y, real_t *res, realContext_t *real_context);
-void WP34S_Logxy(const real_t *numer, const real_t *denom, real_t *res, realContext_t *real_context);
+void WP34S_LnOrExp(const real_t *x, real_t *res, realContext_t *real_context, bool_t isExp);
 void C47_WP34S_Cvt2RadSinCosTan(const real_t *angle,
                                 angularMode_t mode,
                                 real_t *sin,
@@ -708,7 +699,18 @@ bool_t realCompareEqual(const real_t *number1, const real_t *number2);
 bool_t realCompareLessThan(const real_t *number1, const real_t *number2);
 bool_t realCompareAbsEqual(const real_t *number1, const real_t *number2);
 bool_t realCompareAbsGreaterThan(const real_t *number1, const real_t *number2);
-bool_t realIsAnInteger(const real_t *x);
+typedef enum {
+  REAL_PARITY_NONE = 0,
+  REAL_PARITY_ODD  = 1,
+  REAL_PARITY_EVEN = 2,
+  REAL_PARITY_INF  = 3
+} realParity_t;
+realParity_t realGetParity(const real_t *x);
+#define realIsAnInteger(x) (realGetParity(x) != REAL_PARITY_NONE)
+void badTypeError(calcRegister_t reg);
+// OPTION_UNIT_ALGEBRA stays undefined here, so this is upstream's own set of
+// inert stand-ins; the lane has no unit values to give the algebra.
+#include "../../../upstream/src/c47/unitAlgebra.h"
 void realSetNaN(real_t *value);
 void realSetZero(real_t *value);
 void realSetOne(real_t *value);
@@ -889,8 +891,6 @@ extern const enum rounding roundingModeTable[7];
 #define const34_86400 ((real34_t *)z47_math_wrappers_const34_86400())
 #define amPolarCYL 64
 #define amPolarSPH 128
-#define TI_REGTYPE 123
-#define TI_VECTOR 127
 #define getRegisterAngularMode(reg) (getRegisterTag(reg) & amAngleMask)
 #define getComplexRegisterAngularMode(reg) (getRegisterTag(reg) & amAngleMask)
 #define getComplexRegisterPolarMode(reg) (getRegisterTag(reg) & amPolar)

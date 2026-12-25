@@ -71,6 +71,7 @@ const option_algdep: bool = frontier_build_options.option_algdep;
 const option_xfn_1000: bool = frontier_build_options.option_xfn_1000;
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
 const option_eex_prefix: bool = frontier_build_options.option_eex_prefix;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 // The relation x->POLY recovered, rendered as x^3 - x - 1 (algdep.h). Empty until a search succeeded.
 extern fn algdepPolynomialString() [*:0]const u8;
 
@@ -188,7 +189,7 @@ const MATRIX_MAX_ROWS_ON_SHOW: usize = if (option_mx_show) 11 else 9; // sizes t
 const SHOWLineSize: i16 = 120;
 const TMP_STR_LENGTH: usize = 2560;
 const ERROR_MESSAGE_LENGTH: usize = 512;
-const TAM_BUFFER_LENGTH: usize = 56;
+const TAM_BUFFER_LENGTH: usize = 80;
 const AIM_BUFFER_LENGTH: usize = 1024;
 const NIM_BUFFER_LENGTH: usize = 200;
 const SHOWLineMax: i16 = @intCast(TMP_STR_LENGTH / @as(usize, @intCast(SHOWLineSize)));
@@ -340,6 +341,7 @@ const SIM_UNSIGN: u8 = 0;
 // display formats
 const DF_ALL: u8 = 0;
 const DF_SCI: u8 = 2;
+const DF_ENG: u8 = 3;
 const DF_UN: u8 = 5;
 
 // items
@@ -362,7 +364,7 @@ const ITM_dotD: i16 = 1741;
 const ITM_HASH_JM: i16 = 1872;
 const ITM_toINT: i16 = 1687;
 const ITM_CLRMOD: i16 = 2005;
-const LAST_ITEM: i16 = 3541;
+const LAST_ITEM: i16 = 3616;
 const MNU_DYNAMIC: i16 = 3052;
 const FIRST_CONSTANT: i16 = 128;
 const LAST_CONSTANT: i16 = 212;
@@ -796,10 +798,10 @@ const STD_NOCHAR: u8 = 1;
 // ---------------------------------------------------------------------------
 const constR = abi.constants.cstRAligned;
 const constR34 = abi.constants.cst34;
-const const_1000 = constR(12728);
+const const_1000 = constR(13124);
 // const34_0 / const34_1e6 : real34 constants. (offsets via constantPointers.h)
-const const34_0 = constR34(28784);
-const const34_1e6 = constR34(29440);
+const const34_0 = constR34(33440);
+const const34_1e6 = constR34(34096);
 
 // ---------------------------------------------------------------------------
 // font tables (real extern const structs, taken by &name).
@@ -1256,8 +1258,16 @@ extern fn linkToComplexMatrixRegister(regist: calcRegister_t, matrix: *complex34
 extern fn real34CompareLessThan(a: *const real34_t, b: *const real34_t) bool_t;
 extern fn real34CompareLessEqual(a: *const real34_t, b: *const real34_t) bool_t;
 extern fn real34CompareAbsLessThan(a: *const real34_t, b: *const real34_t) bool_t;
-extern fn realIsAnInteger(r: *const real_t) bool_t;
 extern fn findNamedVariable(name: [*c]const u8) calcRegister_t;
+
+// The unit engine; reached only under option_unit_algebra.
+extern fn unitToDisplayString(blob: *const abi.units.UnitBlob, out: [*:0]u8) void;
+extern fn unitRealToDisplayString(real34: *const real34_t, tag: u32, out: [*:0]u8, font: *const font_t, maxWidth: i16, digits: i16, limitExponent: bool, frontSpace: bool, limitIrfrac: irfracOption_t) void;
+extern fn unitDisplayMovePrefix(number: [*:0]u8, blob: *abi.units.UnitBlob) bool;
+extern fn unitOpRunAssigned(name: [*:0]const u8) void;
+extern fn unitOpAssignName(param: u16, out: [*]u8) void;
+extern fn unitOpAssignDecode(name: [*:0]const u8, param: *u16) bool;
+extern var nimUnitLengthWhenPressed: i16;
 extern fn processKeyAction(item: i16) void;
 extern fn fnKeyBackspace(p: u16) void;
 extern fn fnInc(regist: u16) void;
@@ -1994,6 +2004,8 @@ pub export fn _executeItem(item: i16, keyCode: c_int) callconv(.c) void {
                 moreInfoOnError("In function _executeItem:", errorMessage, null, null);
             }
         }
+    } else if (option_unit_algebra and item == abi.units.ITM_UNITOP and getSystemFlag(FLAG_USER) != 0 and funcParam[0] != 0) {
+        unitOpRunAssigned(funcParam);
     } else {
         frontier_items.runFunction(item);
     }
@@ -2179,25 +2191,36 @@ pub export fn LongpressKey_handler() callconv(.c) void {
                 }
             }
 
-            if ((calcMode == CM_AIM or calcMode == CM_EIM or tam.alpha) and !((currentKeyCode == 16 or currentKeyCode == 12)) and JM_auto_longpress_enabled != ITM_CLRMOD and JM_auto_longpress_enabled > 0) {
+            if ((calcMode == CM_AIM or calcMode == CM_EIM or tam.alpha or frontier_bufferize.inNimUnitPart()) and !((currentKeyCode == 16 or currentKeyCode == 12)) and JM_auto_longpress_enabled != ITM_CLRMOD and JM_auto_longpress_enabled > 0) {
                 if (JM_auto_longpress_enabled == ITM_NOP) {
                     return;
                 }
                 if (isArrowUp(currentKeyCode) != 0 or isArrowDown(currentKeyCode) != 0) {
                     return;
                 }
-                fnKeyBackspace(NOPARAM);
-                frontier_bufferize.addItemToBuffer(@intCast(JM_auto_longpress_enabled));
+                if (option_unit_algebra and frontier_bufferize.inNimUnitPart()) { // EXIT, 0 and R/S type nothing on the press, and in PEM a glyph is typed by the program editor
+                    if (stringByteLength(aimBuffer) > nimUnitLengthWhenPressed) {
+                        fnKeyBackspace(NOPARAM);
+                    }
+                    if (calcMode == CM_PEM) {
+                        frontier_manage.addStepInProgram(JM_auto_longpress_enabled);
+                    } else {
+                        frontier_bufferize.addItemToBuffer(@intCast(JM_auto_longpress_enabled));
+                    }
+                } else {
+                    fnKeyBackspace(NOPARAM);
+                    frontier_bufferize.addItemToBuffer(@intCast(JM_auto_longpress_enabled));
+                }
                 FN_timeouts_in_progress = 0;
                 frontier_timer.fnTimerStop(TO_FN_LONG);
                 if (calcMode == CM_AIM) {
                     refreshRegisterLine(AIM_REGISTER_LINE);
-                } else if (calcMode == CM_EIM or tam.alpha) {
+                } else if (calcMode == CM_EIM or tam.alpha or frontier_bufferize.inNimUnitPart()) { // the unit part: the letter typed on the press gives way to the g-row glyph
                     screenUpdatingMode &= ~(SCRUPD_MANUAL_MENU | SCRUPD_SKIP_MENU_ONE_TIME);
                     refreshScreen(1312);
                 }
                 return;
-            } else if ((funcParam[0] != 0) and ((JM_auto_longpress_enabled == -MNU_DYNAMIC) or (JM_auto_longpress_enabled == ITM_XEQ) or (JM_auto_longpress_enabled == ITM_RCL))) {
+            } else if ((funcParam[0] != 0) and ((JM_auto_longpress_enabled == -MNU_DYNAMIC) or (JM_auto_longpress_enabled == ITM_XEQ) or (JM_auto_longpress_enabled == ITM_RCL) or (JM_auto_longpress_enabled == abi.units.ITM_UNITOP))) {
                 showFunctionName(JM_auto_longpress_enabled, @intCast(JM_TO_CL_LONG + 50), funcParam);
             } else if (funcParam[0] == 0 and (JM_auto_longpress_enabled == ITM_XEQ or JM_auto_longpress_enabled == ITM_GTO)) {
                 showFunctionName(JM_auto_longpress_enabled, @intCast(JM_TO_CL_LONG + 50), funcParam);
@@ -3153,6 +3176,16 @@ pub export fn showFunctionName(itm: i16, delayInMs: i16, arg: [*c]const u8) call
         if (functionName[0] == 0) {
             _ = stringCopy(&functionName, &indexOfItems[@intCast(absI(item))].itemCatalogName);
         }
+    } else if (option_unit_algebra and item == abi.units.ITM_UNITOP) {
+        var opParam: u16 = undefined;
+        if (arg != null and unitOpAssignDecode(arg, &opParam)) { // only a real assignment label: the state machine's SF placeholders fall through
+            _ = stringCopy(&functionName, arg);
+            showFunctionNameArg = arg;
+        } else {
+            _ = stringCopy(&functionName, &indexOfItems[@intCast(abi.units.ITM_UNITOP)].itemCatalogName);
+        }
+    } else if (option_unit_algebra and item >= abi.units.ASSIGN_UNITS) { // a UNITS cell being captured in ASN previews as its own label
+        unitOpAssignName(@intCast(item - abi.units.ASSIGN_UNITS), &functionName);
     } else if (item == -MNU_DYNAMIC) {
         if (arg != null) {
             _ = stringCopy(&functionName, arg);
@@ -3906,7 +3939,7 @@ fn __displaySolver(regist: calcRegister_t, prefix: [*c]u8, prefixWidth: *i16, no
         1 => {
             _ = strcpy(&noo, " =");
             if (frontier_register_value_conversions.getRegisterAsRealQuiet(REGISTER_T, &t)) {
-                if (realIsSpecial(&t) == 0 and realIsAnInteger(&t) != 0 and frontier_real_type.realToInt32C47(&t, null) == 200) {
+                if (realIsSpecial(&t) == 0 and abi.realIsAnInteger(&t) and frontier_real_type.realToInt32C47(&t, null) == 200) {
                     _ = strcat(&noo, " (conjugates)");
                 }
             }
@@ -3979,7 +4012,7 @@ fn _displaySigmaPlus(regist: calcRegister_t, prefix: [*c]u8, prefixWidth: *i16, 
 }
 
 // _displayRegType static tables.
-const dRT_typeName = [_][*:0]const u8{ "LongInteger", "Real", "Complex", "Time", "Date", "String", "RealMatrix", "ComplexMatrix", "ShortInteger", "Config" };
+const dRT_typeName = [_][*:0]const u8{ "LongInteger", "Real", "Complex", "Time", "Date", "String", "RealMatrix", "ComplexMatrix", "ShortInteger", "Config", "UnitReal" };
 const dRT_angleSuffix = [_][*:0]const u8{ ", MUL" ++ STD_pi, ", DMS", ", Degree", ", Grad", ", Radian" };
 const dRT_vecDim = [_][*:0]const u8{ "", "", "2D", "3D", "3D", "" };
 const dRT_coordMode = [_][*:0]const u8{ "RECT", "POLAR", "RECT", "RECT", "SPH", "CYL" };
@@ -3997,7 +4030,7 @@ pub export fn _displayRegType(regist: calcRegister_t, prefix: [*c]u8, prefixWidt
         const polRec: i32 = @rem(@divTrunc(subCode, 10), 10);
         const vecType: i32 = @rem(subCode, 10);
         var typeStr: [40]u8 = undefined;
-        _ = strcpy(&typeStr, if (typeIdx >= 0 and typeIdx <= 9) dRT_typeName[@intCast(typeIdx)] else "?");
+        _ = strcpy(&typeStr, if (typeIdx >= 0 and typeIdx < dRT_typeName.len) dRT_typeName[@intCast(typeIdx)] else "?");
         if (typeIdx == 8) {
             var baseSuffix: [24]u8 = undefined;
             abi.fmtBufZ(&baseSuffix, ", base {d}", .{@as(i32, angSub * 10 + polRec)});
@@ -4847,7 +4880,7 @@ fn refreshRegisterDataDispatch(regist_p: *calcRegister_t, origRegist: calcRegist
         }
     }
     // Main type dtReal34
-    else if (getRegisterDataType(regist) == dtReal34) {
+    else if (getRegisterDataType(regist) == dtReal34 or (option_unit_algebra and getRegisterDataType(regist) == abi.units.dtUnitReal34)) {
         refreshReal34(regist, origRegist, baseY, prefix, prefixWidth_p, lineWidth_p, w_p, prefixPre, prefixPost, indent);
     }
     // Main type dtComplex34
@@ -4945,6 +4978,54 @@ fn refreshRegisterDataDispatch(regist_p: *calcRegister_t, origRegist: calcRegist
         abi.fmtBufZ(tmpString[0..2560], "Displaying {s}: to be coded!", .{std.mem.span(frontier_debug.getRegisterDataTypeName(regist, true, false))});
         _ = showString(tmpString, &standardFont, @intCast(@as(i32, SCREEN_WIDTH) - frontier_char_string.stringWidth(tmpString, &standardFont, false, true)), @intCast(@as(i32, baseY) + 6), vmNormal, 0, 1);
     }
+}
+
+// A unit value in tmpString: its number, an underscore and its unit. The width of
+// the unit comes off the digits. Under the PFX format the number's SI letter moves
+// onto the unit: 123 000 mV shows 123. V, and 1._m is one metre where 1. m is one
+// milli.
+fn unitValueToStackLine(regist: calcRegister_t, maxWidth: i16) void {
+    const value = REGISTER_REAL34_DATA(regist);
+    const tag = getRegisterTag(regist);
+    const savedFormat = displayFormat;
+    defer displayFormat = savedFormat;
+    var shown = abi.registerUnitBlob(regist).*;
+    var suffix: [160:0]u8 = undefined; // eight long symbols with exponents and parentheses need over a hundred bytes
+    suffix[0] = '_';
+    unitToDisplayString(&shown, suffix[1..]);
+    var suffixWidth = frontier_char_string.stringWidth(&suffix, &numericFont, false, true);
+    var written = false;
+    if (displayFormat == DF_UN) {
+        if (getSystemFlag(FLAG_2TO10) != 0) { // a binary prefix names no unit
+            displayFormat = DF_ENG;
+        } else {
+            unitRealToDisplayString(value, tag, tmpString, &numericFont, maxWidth - suffixWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP != 0, FRONTSPACE != 0, FULLIRFRAC);
+            written = unitDisplayMovePrefix(tmpString, &shown);
+            if (written) {
+                unitToDisplayString(&shown, suffix[1..]);
+                suffixWidth = frontier_char_string.stringWidth(&suffix, &numericFont, false, true);
+            } else { // ft, psi or a power take no prefix: the exponent shows the ENG way
+                displayFormat = DF_ENG;
+            }
+        }
+    }
+    // An extreme expression must leave room for the digits, and what is left must not
+    // read as a shorter valid expression: mol^0.5 cut short is not mol^0. The numeric
+    // font has no ellipsis glyph.
+    const suffixLimit = (2 * SCREEN_WIDTH) / 3;
+    if (suffixWidth > suffixLimit) {
+        const markWidth = frontier_char_string.stringWidth("~", &numericFont, false, true);
+        while (suffixWidth + markWidth > suffixLimit and suffix[1] != 0) {
+            suffix[@intCast(frontier_char_string.stringLastGlyph(&suffix))] = 0;
+            suffixWidth = frontier_char_string.stringWidth(&suffix, &numericFont, false, true);
+        }
+        _ = strcat(&suffix, "~");
+        suffixWidth += markWidth;
+    }
+    if (!written) {
+        unitRealToDisplayString(value, tag, tmpString, &numericFont, maxWidth - suffixWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP != 0, FRONTSPACE != 0, FULLIRFRAC);
+    }
+    _ = strcat(tmpString, &suffix);
 }
 
 // dtReal34 prefix builder + render.
@@ -5479,9 +5560,20 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
         }
     }
 
-    frontier_display.real34ToDisplayString(REGISTER_REAL34_DATA(regist), getRegisterTag(regist), tmpString, &numericFont, @intCast(@as(i32, SCREEN_WIDTH) - prefixWidth_p.*), NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+    const maxWidth = SCREEN_WIDTH - prefixWidth_p.*;
+    var font = &numericFont;
+    if (option_unit_algebra and getRegisterDataType(regist) == abi.units.dtUnitReal34) {
+        unitValueToStackLine(regist, maxWidth);
+    } else if (option_unit_algebra) {
+        unitRealToDisplayString(REGISTER_REAL34_DATA(regist), getRegisterTag(regist), tmpString, &numericFont, maxWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP != 0, FRONTSPACE != 0, FULLIRFRAC);
+    } else {
+        frontier_display.real34ToDisplayString(REGISTER_REAL34_DATA(regist), getRegisterTag(regist), tmpString, &numericFont, maxWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+    }
+    if (getRegisterDataType(regist) == dtReal34 and getRegisterAngularMode(regist) == amDMS) {
+        font = frontier_display.dmsToScreenLine(REGISTER_REAL34_DATA(regist), getRegisterTag(regist), tmpString, maxWidth);
+    }
 
-    w_p.* = frontier_char_string.stringWidth(tmpString, &numericFont, false, true);
+    w_p.* = frontier_char_string.stringWidth(tmpString, font, false, true);
     lineWidth_p.* = @intCast(w_p.*);
     if (prefixWidth_p.* > 0) {
         if (temporaryInformation == TI_INTEGRAL and regist == REGISTER_X) {
@@ -5490,7 +5582,8 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
             _ = showString(prefix, &standardFont, @intCast(indent), @intCast(@as(i32, baseY) - checkHPoffset() + TEMPORARY_INFO_OFFSET), vmNormal, prefixPre, prefixPost);
         }
     }
-    _ = showString(tmpString, &numericFont, @intCast(if (temporaryInformation == TI_VIEW_REGISTER and origRegist == REGISTER_T) @as(i32, prefixWidth_p.*) else @as(i32, SCREEN_WIDTH) - w_p.*), @intCast(@as(i32, baseY) - checkHPoffset()), vmNormal, 0, 1);
+    const fontOffset: i32 = if (font == &standardFont) TEMPORARY_INFO_OFFSET else 0;
+    _ = showString(tmpString, font, @intCast(if (temporaryInformation == TI_VIEW_REGISTER and origRegist == REGISTER_T) @as(i32, prefixWidth_p.*) else @as(i32, SCREEN_WIDTH) - w_p.*), @intCast(@as(i32, baseY) - checkHPoffset() + fontOffset), vmNormal, 0, 1);
 }
 
 fn refreshComplex34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16, prefix: [*c]u8, prefixWidth_p: *i16, lineWidth_p: *i16, w_p: *i32, prefixPre: bool_t, prefixPost: bool_t, indent: i16) void {
@@ -5958,7 +6051,7 @@ pub export fn displayNim(nim: [*c]const u8, lastBase: [*c]const u8, wLastBaseNum
     var w: i16 = undefined;
     var wLastBaseNumeric = wLastBaseNumericOfBase;
     var wLastBaseStandard = wLastBaseStandardOfBase;
-    const showLastBase = lastIntegerBase != 0 or (aimBuffer[0] != 0 and aimBuffer[strlen(aimBuffer) - 1] == '/');
+    const showLastBase = lastIntegerBase != 0 or (aimBuffer[0] != 0 and aimBuffer[strlen(aimBuffer) - 1] == '/' and !frontier_bufferize.inNimUnitPart()); // a quotient typed into a unit part is not a fraction
     var xangularMode: angularMode_t = if (getRegisterDataType(REGISTER_X) == dtReal34) getRegisterAngularMode(REGISTER_X) else amNone;
     if (comptime option_drg_cfg) {
         if (nimPolarAngularMode != amNone and frontier_bufferize.nimComplexPart()) {

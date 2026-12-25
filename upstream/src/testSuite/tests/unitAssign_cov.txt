@@ -1,0 +1,55 @@
+;*******************************************************************************************************************************
+;** Coverage: a UNITS cell through the assignment machinery, end to end. ASN captures the km cell of U:LENG exactly as the    **
+;** keyboard decodes it (the row selects the operation), _assignItem stores it in MyMenu slot 0 as its own label, and the     **
+;** press resolves the label back to UNIT.OP with its parameter. The corpus judges X: the unshifted row multiplies, the f     **
+;** row converts to the unit, the g row divides by it. A stored name no unit bears refuses with the invalid-unit error, and  **
+;** the assignment survives a state file round trip.                                                                          **
+;*******************************************************************************************************************************
+In: FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=4 WS=64
+
+; the unshifted row: 1 times km is 1 km
+Func: fnUnitAssignCov
+In:  FARG=1 RX=Real:"1"
+Out: EC=0 RX=Real:"1:U{km}"
+
+; the f row: 1 m converts to 0.001 km
+Func: fnUnitAssignCov
+In:  FARG=2 RX=Real:"1:U{m}"
+Out: EC=0 RX=Real:"0.001:U{km}"
+
+; the g row: 1 m over km cancels the dimension and demotes, the residual scale stays
+Func: fnUnitAssignCov
+In:  FARG=3 RX=Real:"1:U{m}"
+Out: EC=0 RX=Real:"0.001"
+
+; a dangling stored name refuses with the invalid-unit error, X untouched
+Func: fnUnitAssignCov
+In:  FARG=4 RX=Real:"5"
+Out: EC=77 RX=Real:"5"
+
+; the assignment's <item> <name> line survives SAVE and LOAD: the reloaded slot still converts
+Func: fnUnitAssignRoundtripCov
+In:  RX=Real:"1:U{m}"
+Out: EC=0 RX=Real:"0.001:U{km}"
+
+; the capture's name resolver renders the cell's own label for every row; a junk encode answers the empty string
+Func: fnUnitAssignNameCov
+In:  FARG=1 RX=Real:"1"
+Out: EC=0 RX=Real:"1"
+
+Func: fnUnitAssignNameCov
+In:  FARG=2 RX=Real:"1"
+Out: EC=0 RX=Real:"1"
+
+Func: fnUnitAssignNameCov
+In:  FARG=3 RX=Real:"1"
+Out: EC=0 RX=Real:"1"
+
+Func: fnUnitAssignNameCov
+In:  FARG=4 RX=Real:"1"
+Out: EC=0 RX=Real:"1"
+
+; the prefix menu declines capture: a prefix is a modifier, not a unit
+Func: fnUnitAssignNameCov
+In:  FARG=5 RX=Real:"1"
+Out: EC=0 RX=Real:"1"

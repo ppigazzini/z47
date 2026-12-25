@@ -11,6 +11,7 @@
 
 #if defined(PC_BUILD)
   #include "../t47/dsl.h"
+  #include "../t47/remote.h"
   #include "gtkGui.h"
 
   #ifdef _WIN32
@@ -42,6 +43,8 @@
   char               *scriptFile = NULL;
   char               *menuDumpPath = NULL;
   char               *scriptCommand = NULL;
+  char               *hwtestPath = NULL;
+  bool_t              hwtestRun = false;
   bool_t              dumpDslCmds = false;
   bool_t              catSequence = false;
   const char         *catFcnsFileName = "cat-fcns.tsv";
@@ -291,6 +294,25 @@
           scriptCommand = argv[++arg];
         }
       }
+      if(strcmp(argv[arg], "--hwtest") == 0) {
+        printf("Activated: %s\n", argv[arg]);
+        hwtestRun = true;
+        headlessMode = true;
+        if(arg+1 < argc && argv[arg+1][0] != '-') {
+          hwtestPath = argv[++arg];
+          printf("File name: %s\n", hwtestPath);
+        }
+      }
+      if(strcmp(argv[arg], "--remote") == 0) {
+        printf("Activated: %s\n", argv[arg]);
+        if(arg+1 < argc) {
+          #if defined(HAVE_T47_DSL)
+            remotePort = argv[++arg];
+          #else // !HAVE_T47_DSL
+            arg++;
+          #endif // HAVE_T47_DSL
+        }
+      }
       if(strcmp(argv[arg], "--headless") == 0) {
           headlessMode = true;
           printf("Activated: --headless\n");
@@ -410,6 +432,7 @@
         printf("%s47 --script <file>       : execute DSL script from file or - for stdin\n", cc);
         printf("%s47 --exec <commands>     : execute DSL commands inline, ┬ e.g. ./t47 --exec 'nim 123; x!'\n", cc);
         printf("%s47 --e, %s47 -e <commands>: see --exec,                  ┴ e.g. ./t47 --exec 'nim 3; nim -4; xeq yˣ'\n", cc, cc);
+        printf("%s47 --hwtest [file]       : over --remote, run an old-style testSuite file, or src/hwSuite/tests/testSuiteList.txt when no file is given\n", cc);
         printf("%s47 --headless            : suppress GTK interface startup\n", cc);
         printf("%s47 --snapskiprefresh     : prevents refresh spoiling the graphic screens for DSL snap\n", cc);
         printf("%s47 --snapkeepshift       : SNAP keeps the f or g shift and its glyph in the capture\n", cc);
@@ -597,14 +620,19 @@
     // Run --exec command if given, before any script handling. Run scripts only after normal post-restore normalization.
     if(scriptCommand != NULL || headlessMode || scriptFile != NULL) {
       // In headless mode with no script specified, use stdin.
-      if(scriptCommand == NULL && scriptFile == NULL) {
+      if(!hwtestRun && scriptCommand == NULL && scriptFile == NULL) {
         scriptFile = "-";
       }
       #if defined(HAVE_T47_DSL)
         int ret;
         if(headlessMode) {
           initDSL();
-          ret = (scriptCommand != NULL ? executeCommand(scriptCommand) : executeScript(scriptFile));
+          if(hwtestRun) {
+            ret = executeHwtest(hwtestPath);
+          }
+          else {
+            ret = (scriptCommand != NULL ? executeCommand(scriptCommand) : executeScript(scriptFile));
+          }
           cleanupDSL();
         }
         else {

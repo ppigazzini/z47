@@ -31,6 +31,7 @@ const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 // VERBOSE_MINIMUM: defined for the simulator, undefined for the testSuite and t47.
 const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 const option_xfn_1000: bool = frontier_build_options.option_xfn_1000;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // Pure int16 tables: executable QSPI region on flash-limited old_hw DM42.
 const code_section = abi.codeSection(dmcp_build and old_hw);
@@ -139,7 +140,7 @@ const NOT_CONFIRMED: u16 = 9878;
 const NOPARAM: u16 = 9876;
 const INVALID_VARIABLE: i16 = 2199;
 const FIRST_LABEL: i16 = 2200;
-const LAST_ITEM: i32 = 3541;
+const LAST_ITEM: i32 = 3616;
 const CAT_STATUS: u16 = 240;
 const CAT_FNCT: u16 = 16;
 
@@ -248,6 +249,7 @@ extern fn calcModeNormalGui() void;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strlen(s: [*c]const u8) usize;
+extern fn unitOpAssignName(param: u16, out: [*]u8) void; // reached only under option_unit_algebra
 extern fn memset(s: ?*anyopaque, c: c_int, n: usize) ?*anyopaque;
 extern fn sprintf(buf: [*c]u8, fmt: [*:0]const u8, ...) c_int;
 extern fn printf(fmt: [*:0]const u8, ...) c_int;
@@ -975,6 +977,10 @@ pub export fn updateAssignTamBuffer() callconv(.c) void {
         }
     } else if (itemToBeAssigned == ASSIGN_CLEAR) {
         tbPtr = stringCopy(tbPtr, "NULL");
+    } else if (option_unit_algebra and itemToBeAssigned >= abi.units.ASSIGN_UNITS) {
+        var unitName: [16]u8 = undefined;
+        unitOpAssignName(@intCast(itemToBeAssigned - abi.units.ASSIGN_UNITS), &unitName);
+        tbPtr = stringCopy(tbPtr, &unitName);
     } else if (itemToBeAssigned >= ASSIGN_LABELS) {
         var lblPtr: [*c]u8 = labelList[@intCast(itemToBeAssigned - ASSIGN_LABELS)].labelPointer;
         const count: u32 = lblPtr[0];
@@ -1033,6 +1039,9 @@ pub export fn _assignItem(menuItem: *userMenuItem_t) callconv(.c) void {
     if (itemToBeAssigned == ASSIGN_CLEAR) {
         menuItem.item = ITM_NULL;
         menuItem.argumentName[0] = 0;
+    } else if (option_unit_algebra and itemToBeAssigned >= abi.units.ASSIGN_UNITS) { // a UNITS cell: the op and unit are encoded in the name, like a label's name does
+        menuItem.item = abi.units.ITM_UNITOP;
+        unitOpAssignName(@intCast(itemToBeAssigned - abi.units.ASSIGN_UNITS), &menuItem.argumentName);
     } else if (itemToBeAssigned >= ASSIGN_LABELS) {
         lblPtr = labelList[@intCast(itemToBeAssigned - ASSIGN_LABELS)].labelPointer;
         menuItem.item = ITM_XEQ;

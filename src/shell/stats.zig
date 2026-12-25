@@ -219,7 +219,7 @@ extern fn realCompareGreaterEqual(number1: *const real_t, number2: *const real_t
 extern fn realCompareLessThan(number1: *const real_t, number2: *const real_t) bool;
 extern fn realCompareLessEqual(number1: *const real_t, number2: *const real_t) bool;
 extern fn realCompareAbsGreaterThan(number1: *const real_t, number2: *const real_t) bool;
-extern fn realIsAnInteger(x: *const real_t) bool;
+const realIsAnInteger = abi.realIsAnInteger;
 extern fn realToInt32C47(source: *const real_t, err: ?*bool) i32;
 
 // decNumber / decQuad externs behind the real*/real34* macros.

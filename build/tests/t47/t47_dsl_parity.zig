@@ -3,7 +3,7 @@
 //! and what each run prints, how it ends and which files it leaves are compared.
 //!
 //! In `same` mode, the T47 DSL differential: the first simulator carries
-//! upstream's dsl.c and value.c compiled as C, the second z47's owners of them,
+//! upstream's src/t47 compiled as C, the second z47's owners of those files,
 //! and both are otherwise built from the same sources, so any difference can only
 //! come from the DSL.
 //!
@@ -26,8 +26,10 @@
 //! the sandbox. The files a case leaves there are compared, then removed.
 //!
 //! Arguments: same|t47|product <first-simulator> <second-simulator> <res> <sandbox-root>
-//! <commands> <script>... <commands> holds one --exec command per line. A line
-//! that starts with # is a comment. The files a command after "names-only "
+//! <commands> <script>... A <script> that ends in .txt is a test file in the old
+//! testSuite format, run with --hwtest, and any other runs with --script.
+//! <commands> holds one --exec command per line. A line that starts with # is a
+//! comment. The files a command after "names-only "
 //! leaves are compared by name and not by content: a full-screen snap paints the
 //! status bar's clock, which can move between the two runs. For the same reason,
 //! a status line's elapsed time is not compared, and the rest of it is.
@@ -48,10 +50,11 @@ const diff_context = 60;
 
 /// The commands initDSL creates. The corpus must reach every one of them.
 const dsl_commands = [_][]const u8{
-    "asn",       "catfn",  "flag", "hold",     "item",   "loadst",  "menu",
-    "nim",       "press",  "reg",  "readp",    "savest", "iofile",  "impreg",
-    "expreg",    "expnrg", "snap", "snapmenu", "snapx",  "prttext", "prtsnap",
-    "disprealx", "tsvfn",  "var",  "xeq",      "xportp",
+    "asn",       "catfn",  "flag",    "freezeclock", "hold",   "item",   "loadst",
+    "menu",      "menus",  "nim",     "pemstate",    "press",  "reg",    "readp",
+    "savest",    "serve",  "iofile",  "impreg",      "expreg", "expnrg", "snap",
+    "snapmenu",  "snapx",  "prttext", "prtsnap",     "tsvfn",  "var",    "xeq",
+    "disprealx", "xportp",
 };
 
 /// A command whose output holds characters no Windows ANSI code page does, so a
@@ -60,6 +63,9 @@ const dsl_commands = [_][]const u8{
 /// sees this.
 const command_line_probe = "puts {⎙x yˣ}";
 const command_line_probe_output = "⎙x yˣ";
+
+/// The end of a test file's name, which --hwtest runs.
+const test_file_suffix = ".txt";
 
 /// --dslcommands writes its table here, in the working directory.
 const command_table = "t47-op-commands.txt";
@@ -76,6 +82,9 @@ const verbose_minimum_lines = [_][]const u8{
     "----------- ############################ CREATING ",
     "Checking all btn widgets for consistency...",
     "Consistency check complete - none found.",
+    // reallyRunFunction decodes the item's names to ASCII under the switch, and
+    // stringToASCII reports a glyph it cannot name.
+    "Not decoded, replace with _: ",
 };
 
 /// The refresh trace (screen.c's refreshScreen) writes screenUpdatingMode into
@@ -482,7 +491,7 @@ pub fn main(init: std.process.Init) !void {
         _ = case_arena.reset(.retain_capacity);
         try differential.runCase(case_arena.allocator(), .{
             .label = Io.Dir.path.basename(script),
-            .args = &.{ "--script", script },
+            .args = &.{ if (std.mem.endsWith(u8, script, test_file_suffix)) "--hwtest" else "--script", script },
         });
     }
     var command_count: usize = 0;
@@ -514,7 +523,7 @@ pub fn main(init: std.process.Init) !void {
         std.process.exit(1);
     }
     std.debug.print(
-        "t47 dsl: {d} cases on both sides ({d} scripts, {d} commands, the command table and the command-line probe), {d} files compared, no differences\n",
+        "t47 dsl: {d} cases on both sides ({d} scripts and test files, {d} commands, the command table and the command-line probe), {d} files compared, no differences\n",
         .{ differential.cases, scripts.items.len, command_count, differential.files },
     );
     if (mode == .t47) {

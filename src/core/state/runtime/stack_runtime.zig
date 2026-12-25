@@ -72,6 +72,7 @@ pub const dtString: u32 = 5;
 pub const dtReal34Matrix: u32 = 6;
 pub const dtComplex34Matrix: u32 = 7;
 pub const dtShortInteger: u32 = 8;
+pub const dtUnitReal34 = abi.units.dtUnitReal34;
 pub const amNone: u32 = 5;
 pub const amPolar: u32 = 16;
 pub const FLAG_POLAR: i32 = 0x8006;

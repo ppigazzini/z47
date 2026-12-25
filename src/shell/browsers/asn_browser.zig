@@ -257,13 +257,13 @@ fn fnAsnDisplay(page: u8) void {
             Name[0] = 0;
         }
         if (Norm_Key_00_used) {
-            if ((Norm_Key_00.funcParam[0] != 0) and ((Norm_Key_00.func == -MNU_DYNAMIC) or (Norm_Key_00.func == ITM_XEQ) or (Norm_Key_00.func == ITM_RCL))) {
-                _ = strcpy(&Name, &Norm_Key_00.funcParam); // name of a user menu, program or variable assigned to the Norm key
+            if ((Norm_Key_00.funcParam[0] != 0) and ((Norm_Key_00.func == -MNU_DYNAMIC) or (Norm_Key_00.func == ITM_XEQ) or (Norm_Key_00.func == ITM_RCL) or (Norm_Key_00.func == abi.units.ITM_UNITOP))) {
+                _ = strcpy(&Name, &Norm_Key_00.funcParam); // name of a user menu, program, variable or unit cell assigned to the Norm key
             }
         } else {
             const funcParam: [*c]const u8 = getUserKeyLabelString(key * 6 + (@as(i16, page) - 1));
-            if ((funcParam[0] != 0) and ((strcmp(&Name, "DYNMNU") == 0) or (strcmp(&Name, "XEQ") == 0) or (strcmp(&Name, "RCL") == 0))) {
-                _ = strcpy(&Name, getUserKeyLabelString(key * 6 + (@as(i16, page) - 1))); // name of a user menu, program or variable assigned to a key
+            if ((funcParam[0] != 0) and ((strcmp(&Name, "DYNMNU") == 0) or (strcmp(&Name, "XEQ") == 0) or (strcmp(&Name, "RCL") == 0) or (strcmp(&Name, "UNIT.OP") == 0))) {
+                _ = strcpy(&Name, getUserKeyLabelString(key * 6 + (@as(i16, page) - 1))); // name of a user menu, program, variable or unit cell assigned to a key
             }
         }
 

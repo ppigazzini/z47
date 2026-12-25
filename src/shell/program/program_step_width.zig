@@ -63,6 +63,7 @@ const STRING_ANGLE_GRAD: u8 = 19;
 const STRING_ANGLE_DEGREE: u8 = 20;
 const STRING_ANGLE_DMS: u8 = 21;
 const STRING_ANGLE_MULTPI: u8 = 22;
+const STRING_UNIT_REAL34: u8 = 23;
 
 const REAL34_SIZE_IN_BYTES: u32 = 16;
 const REAL34_SIZE_IN_BLOCKS: u16 = 4;
@@ -154,6 +155,7 @@ pub fn literalTailBytes(literalType: u8) i16 {
         STRING_SHORT_INTEGER => return PARAM_TAIL_BASE_LENGTH_PREFIXED, // base byte, then a length-prefixed string
         STRING_LONG_INTEGER,
         STRING_REAL34,
+        STRING_UNIT_REAL34,
         STRING_LABEL_VARIABLE,
         STRING_COMPLEX34,
         STRING_DATE,

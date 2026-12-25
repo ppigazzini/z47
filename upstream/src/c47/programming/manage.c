@@ -280,7 +280,6 @@ void fnClPAll(uint16_t confirmation) {
     // Remove assignments of all global labels, before deleting all programs
     removeUserItemAssignments(ITM_XEQ, "");   // Remove all labels assignments
 
-    bool_t wasInRam = (programList[currentProgramNumber - 1].step > 0);
     resizeProgramMemory(1); // 1 block for an empty program
     *(beginOfProgramMemory + 0)   = (ITM_END >> 8) | 0x80;
     *(beginOfProgramMemory + 1)   =  ITM_END       & 0xff;
@@ -291,14 +290,12 @@ void fnClPAll(uint16_t confirmation) {
     temporaryInformation          = TI_NO_INFO;
     programRunStop                = PGM_STOPPED;
 
-    if(wasInRam) { // Not in flash
-      currentStep                   = beginOfProgramMemory;
-      firstDisplayedStep            = beginOfProgramMemory;
-      firstDisplayedLocalStepNumber = 0;
-      currentLocalStepNumber        = 1;
-      beginOfCurrentProgram         = beginOfProgramMemory;
-      endOfCurrentProgram           = firstFreeProgramByte;
-    }
+    currentStep                   = beginOfProgramMemory;
+    firstDisplayedStep            = beginOfProgramMemory;
+    firstDisplayedLocalStepNumber = 0;
+    currentLocalStepNumber        = 1;
+    beginOfCurrentProgram         = beginOfProgramMemory;
+    endOfCurrentProgram           = firstFreeProgramByte;
 
     scanLabelsAndPrograms();
     if(programRunStop != PGM_RUNNING) {
@@ -566,8 +563,8 @@ void fnPem(uint16_t unusedButMandatoryParameter) {
       pemCursorIsZerothStep = false;
     }
 
-    currentStepNumber        = currentLocalStepNumber        + abs(programList[currentProgramNumber - 1].step) - 1;
-    firstDisplayedStepNumber = firstDisplayedLocalStepNumber + abs(programList[currentProgramNumber - 1].step) - 1;
+    currentStepNumber        = currentLocalStepNumber        + programList[currentProgramNumber - 1].step - 1;
+    firstDisplayedStepNumber = firstDisplayedLocalStepNumber + programList[currentProgramNumber - 1].step - 1;
     step                     = firstDisplayedStep;
     programListEnd           = false;
     lastProgramListEnd       = false;
@@ -608,7 +605,7 @@ void fnPem(uint16_t unusedButMandatoryParameter) {
       sprintf(tmpString, "%04d:" STD_SPACE_4_PER_EM, firstDisplayedLocalStepNumber + line - lineOffset + lineOffsetTam);
       if(firstDisplayedStepNumber + line - lineOffset == currentStepNumber) {
         tamOverPemYPos = Y_POSITION_OF_REGISTER_T_LINE + 21 * line;
-        vm = ((pemCursorIsZerothStep && !tam.mode && aimBuffer[0] == 0) || (tam.mode && (programList[currentProgramNumber - 1].step > 0))) ? vmNormal : vmReverse;
+        vm = ((pemCursorIsZerothStep && !tam.mode && aimBuffer[0] == 0) || tam.mode) ? vmNormal : vmReverse;
         showString(tmpString, &standardFont, pemLeftOffset(tamOverPemYPos), tamOverPemYPos, vm, false, true);
         if (vm == vmReverse) {
           lcd_fill_rect(pemLeftOffset(tamOverPemYPos) - noShiftOffset, tamOverPemYPos, noShiftOffset, 20, 1);
@@ -674,7 +671,7 @@ void fnPem(uint16_t unusedButMandatoryParameter) {
       }
       decodeOneStep(step);
       if(firstDisplayedStepNumber + line - lineOffset == currentStepNumber && !tam.mode) {
-        if(getSystemFlag(FLAG_ALPHA)) {
+        if(getSystemFlag(FLAG_ALPHA) && !inNimUnitPart()) {
           char tmpChar = tmpString[4];
           tmpString[4] = 0;
           const bool_t isRem = (strcmp(tmpString, "REM ") == 0);
@@ -1196,6 +1193,14 @@ void pemAddNumber(int16_t item, bool doInsertInProgram) {
           *tmpPtr++ = STRING_COMPLEX34;
           break;
         }
+      #if defined(OPTION_UNIT_ALGEBRA)
+        case NP_INT_UNIT:
+        case NP_REAL_FLOAT_UNIT:
+        case NP_REAL_EXPONENT_UNIT: {
+          *tmpPtr++ = STRING_UNIT_REAL34;
+          break;
+        }
+      #endif // OPTION_UNIT_ALGEBRA
         default: {
           *tmpPtr++ = STRING_LONG_INTEGER;
           break;
@@ -1222,6 +1227,12 @@ void pemAddNumber(int16_t item, bool doInsertInProgram) {
 }
 
 void pemCloseNumberInput(void) {
+  #if defined(OPTION_UNIT_ALGEBRA)
+    if(inNimUnitPart() && !nimUnitPartValid()) {                                 // a unit that is not one keeps the entry open under its error, as in NIM: nothing is written
+      return;
+    }
+    nimUnitTrimExponent();
+  #endif // OPTION_UNIT_ALGEBRA
   nimCompleteNumber();
   if(editingLiteralType > 0) {     // For EDIT: close number input with the right data or angle type
     switch(editingLiteralType) {
@@ -1334,6 +1345,22 @@ void pemCloseNumberInput(void) {
         }
         break;
       }
+    #if defined(OPTION_UNIT_ALGEBRA)
+      case NP_INT_UNIT:
+      case NP_REAL_FLOAT_UNIT:
+      case NP_REAL_EXPONENT_UNIT: {
+        int16_t lastChar = stringLastGlyph(aimBuffer);
+        if(aimBuffer[lastChar] == '_') {  // no unit expression, the number is plain
+          aimBuffer[lastChar] = 0;
+          inputLength--;
+          *(tmpPtr++) = (nimNumberPart == NP_INT_UNIT ? STRING_LONG_INTEGER : STRING_REAL34);
+        }
+        else {
+          *(tmpPtr++) = STRING_UNIT_REAL34;
+        }
+        break;
+      }
+    #endif // OPTION_UNIT_ALGEBRA
       case NP_COMPLEX_INT_PART:
       case NP_COMPLEX_FLOAT_PART:
       case NP_COMPLEX_EXPONENT:
@@ -1397,6 +1424,11 @@ void pemCloseNumberInput(void) {
     deleteStepsFromTo(currentStep, findNextStep(currentStep));
   }
 
+#if defined(OPTION_UNIT_ALGEBRA)
+  if(inNimUnitPart()) {
+    nimUnitMenusPop();
+  }
+#endif // OPTION_UNIT_ALGEBRA
   aimBuffer[0] = '!';
   nimNumberPart = NP_EMPTY;
   lastIntegerBase = 0;
@@ -1525,6 +1557,24 @@ void insertStepInProgram(const int16_t newFunc) {
     firstDisplayedLocalStepNumber = 0;
   }
 
+  #if defined(OPTION_UNIT_ALGEBRA)
+    if(inNimUnitPart()) {                                                        // the unit of a number is being typed: a glyph goes into the unit part; anything else closes it
+      int16_t glyph = func;                                                      // with its unit as ENTER does, or keeps the entry open under its error when the unit is not one
+      if(nimUnitPartChar(func)) {                                                // numlock and the case toggle apply as they do to alpha entry
+        glyph = numlockReplacements(0, func, getSystemFlag(FLAG_NUMLOCK), shiftF, shiftG);
+        if(alphaCase == AC_LOWER && ITM_A <= glyph && glyph <= ITM_Z) {
+          glyph += ITM_a - ITM_A;
+        }
+      }
+      pemAddNumber(glyph, true);
+      showFunctionNameItem = 0;
+      showFunctionNameCounter = 0;
+      if(inNimUnitPart() || nimUnitPartChar(func) || func == ITM_ENTER) {
+        return;
+      }
+    }                                                                            // the number closed: the function's own step follows it, as after a plain number
+  #endif // OPTION_UNIT_ALGEBRA
+
   if(func == ITM_AIM || (!tam.mode && getSystemFlag(FLAG_ALPHA))) {
     if(aimBuffer[0] != 0 && !getSystemFlag(FLAG_ALPHA)) {
       pemCloseNumberInput();
@@ -1572,6 +1622,13 @@ void insertStepInProgram(const int16_t newFunc) {
   else if(nimNumberPart == NP_INT_BASE) {
     return;
   }
+  #if defined(OPTION_UNIT_ALGEBRA)
+    // f . opens the unit part of the number
+    else if(func == ITM_SHOW && aimBuffer[0] != 0 && !getSystemFlag(FLAG_ALPHA) && lastIntegerBase == 0 && (nimNumberPart == NP_INT_10 || nimNumberPart == NP_REAL_FLOAT_PART || nimNumberPart == NP_REAL_EXPONENT)) {   // f . opens the unit part of the number
+      pemAddNumber(func, true);
+      return;
+    }
+  #endif // OPTION_UNIT_ALGEBRA
   else if(func == ITM_CONSTpi && aimBuffer[0] != 0 && !getSystemFlag(FLAG_ALPHA) && nimPiAfterI()) {
     pemCloseNumberInput();
     aimBuffer[0] = 0;
@@ -1955,6 +2012,20 @@ void insertUserItemInProgram(int16_t func, char *funcParam) {
   }
 }
 
+void insertNumericParamItemInProgram(int16_t func, uint16_t param) {             // a parameterized item with its numeric value already decided (a UNITS
+  const bool_t  savedAlpha    = tam.alpha;                                       // cell, an assigned unit key): addStepInProgram owns the cursor, so the
+  const bool_t  savedIndirect = tam.indirect;                                    // step lands AFTER the current one with the pointer on it; the TAM slots
+  const int16_t savedValue    = tam.value;                                       // only take the parameter in and come back untouched
+  tam.alpha    = false;
+  tam.indirect = false;
+  tam.value    = (int16_t)param;
+  addStepInProgram(func);
+  tam.alpha    = savedAlpha;
+  tam.indirect = savedIndirect;
+  tam.value    = savedValue;
+}
+
+
 void addStepInProgram(int16_t func) {
                                 #if defined(DEBUG_PGM)
                                   print_caller(NULL);
@@ -2129,6 +2200,6 @@ uint16_t getNumberOfSteps(void) {
     return numberOfSteps;
   }
   else {
-    return abs(programList[currentProgramNumber].step - programList[currentProgramNumber - 1].step);
+    return programList[currentProgramNumber].step - programList[currentProgramNumber - 1].step;
   }
 }

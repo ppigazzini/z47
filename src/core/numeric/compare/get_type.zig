@@ -71,7 +71,8 @@ pub fn getType() void {
     const angular_mode: i32 = @intCast(runtime.getRegisterAngularMode(runtime.REGISTER_X));
 
     switch (data_type) {
-        runtime.dtLongInteger, runtime.dtTime, runtime.dtDate, runtime.dtString, runtime.dtReal34Matrix, runtime.dtConfig => {
+        // A unit value has no tag and no vector shape, so it answers the bare number.
+        runtime.dtLongInteger, runtime.dtTime, runtime.dtDate, runtime.dtString, runtime.dtReal34Matrix, runtime.dtConfig, runtime.dtUnitReal34 => {
             if (runtime.isRegisterMatrixVector(runtime.REGISTER_X)) {
                 const header = runtime.registerMatrixHeaderPtr(runtime.REGISTER_X);
                 pushRealOut(dtp * 1000 + 100 * angleCode(angular_mode) + 10 * realMatrixVectorPolarCode() + matrixVectorShape(header));

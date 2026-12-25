@@ -374,7 +374,7 @@ pub export fn fnRecallAdd(regist: u16) callconv(.c) void {
             regShortInt(REGISTER_X).* &= shortIntegerMask;
         }
 
-        addition[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)].?();
+        frontier_store.dispatchDyadic(&addition);
 
         copySourceRegisterToDestRegister(SAVED_REGISTER_Y, REGISTER_Y);
 
@@ -402,7 +402,7 @@ pub export fn fnRecallSub(regist: u16) callconv(.c) void {
             regShortInt(REGISTER_X).* &= shortIntegerMask;
         }
 
-        subtraction[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)].?();
+        frontier_store.dispatchDyadic(&subtraction);
 
         copySourceRegisterToDestRegister(SAVED_REGISTER_Y, REGISTER_Y);
 
@@ -430,7 +430,7 @@ pub export fn fnRecallMult(regist: u16) callconv(.c) void {
             regShortInt(REGISTER_X).* &= shortIntegerMask;
         }
 
-        multiplication[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)].?();
+        frontier_store.dispatchDyadic(&multiplication);
 
         copySourceRegisterToDestRegister(SAVED_REGISTER_Y, REGISTER_Y);
 
@@ -458,7 +458,7 @@ pub export fn fnRecallDiv(regist: u16) callconv(.c) void {
             regShortInt(REGISTER_X).* &= shortIntegerMask;
         }
 
-        division[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)].?();
+        frontier_store.dispatchDyadic(&division);
 
         copySourceRegisterToDestRegister(SAVED_REGISTER_Y, REGISTER_Y);
 
@@ -830,7 +830,7 @@ pub export fn fn42AlphaRecall(regist: u16) callconv(.c) void {
                 regShortInt(REGISTER_X).* &= shortIntegerMask;
             }
 
-            addition[getRegisterDataType(REGISTER_X)][getRegisterDataType(REGISTER_Y)].?();
+            frontier_store.dispatchDyadic(&addition);
 
             copySourceRegisterToDestRegister(REGISTER_X, @intCast(alphaRegister));
             frontier_string_funcs.truncateAlphaRegisterTo44Char();

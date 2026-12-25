@@ -207,7 +207,6 @@ extern fn decNumberAdd(res: *real_t, op1: *const real_t, op2: *const real_t, ctx
 extern fn decNumberSubtract(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberMultiply(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberDivide(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
-extern fn decNumberPower(res: *real_t, op1: *const real_t, op2: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberLn(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberLog10(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberSquareRoot(res: *real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
@@ -249,9 +248,7 @@ fn realMultiply(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *rea
 fn realDivide(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
     _ = decNumberDivide(res, op1, op2, ctxt);
 }
-fn realPower(op1: *const real_t, op2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberPower(res, op1, op2, ctxt);
-}
+const realPower = runtime.realPower;
 fn realFMA(factor1: *const real_t, factor2: *const real_t, term: *const real_t, res: *real_t, ctxt: *realContext_t) void {
     _ = decNumberFMA(res, factor1, factor2, term, ctxt);
 }

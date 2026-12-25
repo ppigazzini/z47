@@ -35,6 +35,8 @@ build/host/gtk_keys_runtime.zig
 build/host/gtk_tport_runtime.zig
 build/host/gtk_calc_thread.zig
 build/host/t47_dsl.zig
+build/host/t47_hwtest.zig
+build/host/t47_remote.zig
 build/host/t47_value.zig
 build/tests/testsuite_hal.zig
 build/tests/testsuite_main.zig
@@ -56,6 +58,8 @@ src/core/numeric/arithmetic/dispatch_cells_runtime.zig
 src/core/numeric/command_wrappers/helpers.zig
 src/core/numeric/matrix/lifecycle.zig
 src/core/numeric/matrix/insert.zig
+src/core/numeric/units/unit_algebra.zig
+src/core/numeric/units/unit_hooks.zig
 src/core/numeric/matrix/determinant.zig
 src/core/numeric/matrix/complex_core.zig
 src/core/numeric/matrix/eigen.zig
@@ -214,5 +218,6 @@ src/core/state/runtime/stack_runtime_store.zig
 src/core/state/register_metadata/register_metadata_variables.zig
 src/core/state/register_metadata/registers_compat_exports.zig
 src/core/state/stack/stack_result.zig
+src/core/state/stack/stack_register_commands.zig
 src/core/state/runtime/stack_runtime.zig
 src/core/state/runtime/stack_runtime_reg_param_product.zig

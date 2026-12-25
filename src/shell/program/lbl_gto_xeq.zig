@@ -20,6 +20,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 const ir_printing: bool = frontier_build_options.ir_printing;
 const frontier_print = @import("../print/print.zig");
 const frontier_decode = @import("decode.zig");
@@ -60,6 +61,8 @@ const complex34_t = abi.Complex34;
 const mp_limb_t = usize;
 const mpz_struct = abi.Mpz;
 extern fn __gmpz_init(p: *mpz_struct) void;
+extern fn strchr(s: [*c]const u8, c: c_int) [*c]u8;
+extern fn unitAttachTyped(typed: [*:0]const u8) void; // reached only under option_unit_algebra
 extern fn __gmpz_clear(p: *mpz_struct) void;
 extern fn __gmpz_set_str(p: *mpz_struct, str: [*c]const u8, base: c_int) c_int;
 const mpz_init = __gmpz_init;
@@ -122,7 +125,7 @@ const TAM_MAX_BITS: u4 = 14;
 const TAM_MAX_MASK: u16 = 0x3fff;
 
 const INVALID_VARIABLE: calcRegister_t = 2199;
-const INVALID_MENU: i16 = 3541; // items.h: LAST_ITEM
+const INVALID_MENU: i16 = 3616; // items.h: LAST_ITEM
 const TEMP_REGISTER_1: calcRegister_t = 135;
 const NOPARAM: u16 = 9876;
 const REGISTER_X: calcRegister_t = 100;
@@ -158,6 +161,7 @@ const STRING_COMPLEX34: u8 = 10;
 const STRING_TIME: u8 = 11;
 const STRING_DATE: u8 = 12;
 const STRING_ANGLE_RADIAN: u8 = 18;
+const STRING_UNIT_REAL34: u8 = 23;
 const STRING_ANGLE_GRAD: u8 = 19;
 const STRING_ANGLE_DEGREE: u8 = 20;
 const STRING_ANGLE_DMS: u8 = 21;
@@ -276,7 +280,7 @@ extern var lastFunc: i16;
 extern var numberOfLabels: u16;
 extern var labelList: [*c]align(4) labelList_t;
 extern var programList: [*c]align(4) programList_t;
-const LAST_ITEM: u32 = 3541;
+const LAST_ITEM: u32 = 3616;
 extern const indexOfItems: [LAST_ITEM + 1]item_t;
 const SOFTMENU_STACK_SIZE: usize = 8;
 // softmenu[] and softmenuStack[] are real C arrays: the linker symbol address is
@@ -574,7 +578,7 @@ pub export fn goToGlobalStep(step_arg: i32) callconv(.c) void {
     // currentLocalStepNumber is a uint16_t: C narrows both silently, so both
     // narrowings here keep the low bits instead of trapping.
     frontier_manage.defineCurrentProgramFromGlobalStepNumber(@truncate(step));
-    currentLocalStepNumber = @truncate(@as(u32, @bitCast(absI32(step) - absI32(programList[currentProgramNumber - 1].step) + 1)));
+    currentLocalStepNumber = @truncate(@as(u32, @bitCast(step - programList[currentProgramNumber - 1].step + 1)));
 
     var stepPointer: [*c]u8 = beginOfCurrentProgram;
     step = 1;
@@ -1106,6 +1110,25 @@ fn _putLiteral(literalAddress_arg: [*c]u8) void {
             setSystemFlag(FLAG_ASLIFT);
             _ = reallocateRegister(REGISTER_X, dtReal34, 0, @bitCast(amNone));
             stringToReal34(tmpStringLabelOrVariableName, reg34(REGISTER_X));
+        },
+
+        STRING_UNIT_REAL34 => {
+            // The number before the underscore lands in X as a plain real, and the unit
+            // typed after it is attached as UENTRY does; L is not touched. A build
+            // without the algebra lands the number alone, as with a unit value from a
+            // state file.
+            frontier_decode.getStringLabelOrVariableName(literalAddress);
+            const underscore = strchr(tmpStringLabelOrVariableName, '_');
+            if (underscore != null) {
+                underscore[0] = 0;
+            }
+            liftStack();
+            setSystemFlag(FLAG_ASLIFT);
+            _ = reallocateRegister(REGISTER_X, dtReal34, 0, @bitCast(amNone));
+            stringToReal34(tmpStringLabelOrVariableName, reg34(REGISTER_X));
+            if (option_unit_algebra and underscore != null) {
+                unitAttachTyped(underscore + 1);
+            }
         },
 
         STRING_ANGLE_RADIAN, STRING_ANGLE_GRAD, STRING_ANGLE_DEGREE, STRING_ANGLE_MULTPI => {

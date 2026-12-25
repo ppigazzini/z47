@@ -91,6 +91,12 @@ comptime {
         // owners are excluded there to avoid duplicate symbols.
         _ = @import("command_wrappers/helpers.zig");
         _ = @import("command_wrappers/error_reporters.zig");
+        // The unit algebra exports unitAlgebra.c's functions for the shell owners and
+        // the testSuite. The focused oracles build it off and link the C.
+        if (runtime.option_unit_algebra) {
+            _ = @import("units/unit_algebra.zig");
+            _ = @import("units/unit_dispatch.zig");
+        }
         // The matrix lifecycle owner replaces the allocate/free/identity/redim,
         // copy and transpose primitives of mathematics/matrix.c; the parity
         // harness has its own matrix surface in math_wrappers_fake_runtime.c.
@@ -363,7 +369,7 @@ fn realLog10Value(
     res: *runtime.real_t,
     real_context: *runtime.realContext_t,
 ) void {
-    transcendental_command_owned.lnRealValue(x, res, real_context);
+    runtime.WP34S_Ln(x, res, real_context);
     runtime.realDivide(res, runtime.z47_math_wrappers_const_ln10(), res, real_context);
 }
 

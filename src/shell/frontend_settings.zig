@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const frontier_config = @import("config.zig");
 const frontier_radio_button_catalog = @import("extensions/radio_button_catalog.zig");
+const frontier_screen_snap = @import("display/screen_snap.zig");
 const frontier_softmenus = @import("display/softmenus/softmenus.zig");
 const FLAG_FRACT: c_uint = 0x8007;
 const FLAG_PROPFR: c_uint = 0x8008;
@@ -129,7 +130,10 @@ fn applyWho() void {
 }
 
 fn applyVersion() void {
-    temporaryInformation = TI_VERSION;
+    frontier_screen_snap.versionToRegisterX();
+    if (programRunStop != PGM_RUNNING) {
+        temporaryInformation = TI_VERSION;
+    }
 }
 
 fn applyRounding(value: u16) void {

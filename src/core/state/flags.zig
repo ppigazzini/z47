@@ -62,6 +62,7 @@ const flip_flags = [_]u16{
     runtime.FLAG_ERPN,
     runtime.FLAG_TOPFX,
     runtime.FLAG_SERCON,
+    runtime.FLAG_T47,
     runtime.FLAG_M_ALL,
     runtime.FLAG_CARRY,
     runtime.FLAG_OVERFLOW,
@@ -96,6 +97,8 @@ const flip_flags = [_]u16{
     runtime.FLAG_NORM,
     runtime.FLAG_AUTOVALID,
     runtime.FLAG_GRFRHS,
+    runtime.FLAG_UCNST,
+    runtime.FLAG_UCOMB,
     0x8069, // FLAG_BOLD
     0x806a, // FLAG_SIGZEROS
 };
@@ -474,6 +477,13 @@ fn systemFlagAction(system_flag: u16, action: FlagAction) void {
                     runtime.displayCalcErrorMessage(ERROR_IO, runtime.ERR_REGISTER_LINE);
                     moreInfoOnError("In function systemFlagAction:", "the serial console port did not start.", null, null);
                 }
+            }
+        },
+        runtime.FLAG_T47 => {
+            if (getSystemFlag(@intCast(runtime.FLAG_T47)) and !getSystemFlag(@intCast(runtime.FLAG_SERCON))) {
+                clearSystemFlagBit(runtime.FLAG_T47); // the requests come on the serial console
+                runtime.displayCalcErrorMessage(ERROR_IO, runtime.ERR_REGISTER_LINE);
+                moreInfoOnError("In function systemFlagAction:", "T47 needs the serial console: set S.CON first.", null, null);
             }
         },
         else => {},

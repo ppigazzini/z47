@@ -8,6 +8,7 @@
 //     preprocessor __DATE__ and VERSION1. We reproduce them faithfully from
 //     build options that frontier.zig computes the SAME way generated.zig builds
 //     version.h (git describe + date), so no C preprocessor stamp is needed.
+//     versionToRegisterX leaves a third, shorter string in X.
 //
 //  2. fnSNAP backup helpers (z47_frontier_snap_*) — the message-buffer xcopy
 //     dance around frontier_screen.fnScreenDump() on host / standardScreenDump() on firmware,
@@ -30,6 +31,7 @@
 const std = @import("std");
 const frontier_build_options = @import("frontier_build_options");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types (typeDefinitions.h ABI)
@@ -62,7 +64,7 @@ const STR_LGINT_HEADER_SIZE: usize = 4;
 const ERROR_MESSAGE_LENGTH: i32 = 512;
 const AIM_BUFFER_LENGTH: u32 = 1024;
 const NIM_BUFFER_LENGTH: u32 = 200;
-const TAM_BUFFER_LENGTH: u32 = 56;
+const TAM_BUFFER_LENGTH: u32 = 80;
 
 const SCREEN_WIDTH: c_int = 400;
 const SCREEN_HEIGHT: c_int = 240;
@@ -178,6 +180,18 @@ fn versionDate(comptime d: []const u8) [12:0]u8 {
 }
 pub export const versionDateStr: [12:0]u8 = versionDate(frontier_build_options.compile_date);
 
+const version_str_x_bytes = frontier_build_options.version_str_x;
+const versionStrX = nullTerm(version_str_x_bytes);
+
+// Writes the model, release number and commit id as a string to register X, lifting
+// the stack.
+pub export fn versionToRegisterX() callconv(.c) void {
+    const size = version_str_x_bytes.len + 1;
+    liftStack();
+    _ = reallocateRegister(REGISTER_X, dtString, abi.block_math.toBlocks(u16, size), amNone);
+    @memcpy(regStringData(REGISTER_X)[0..size], versionStrX[0..size]);
+}
+
 // ---------------------------------------------------------------------------
 // Globals / runtime / libc externs
 // ---------------------------------------------------------------------------
@@ -203,6 +217,9 @@ extern var screenUpdatingMode: u8;
 extern fn getRegisterDataType(regist: calcRegister_t) u32;
 extern fn getRegisterDataPointer(regist: calcRegister_t) [*c]align(4) u8;
 extern fn getRegisterTag(regist: calcRegister_t) u32;
+extern fn liftStack() void;
+extern fn reallocateRegister(regist: calcRegister_t, dataType: u32, dataSizeWithoutDataLenBlocks: u16, tag: u32) bool;
+extern fn unitToAsciiString(blob: *const abi.units.UnitBlob, out: [*]u8) void; // reached only under option_unit_algebra
 
 extern fn __gmpz_clear(p: *mpz_struct) void;
 
@@ -483,8 +500,17 @@ pub export fn copyRegisterToClipboardString(regist: calcRegister_t, clipboardStr
             }
         },
 
-        else => {
-            abi.fmtCStr(buf, "In function copyRegisterXToClipboard, the data type {d} is unknown! Please try to reproduce and submit a bug.", .{getRegisterDataType(regist)});
+        else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) {
+            var reduced: real34_t = undefined;
+            real34Reduce(regReal34(regist), &reduced);
+            real34ToString(&reduced, buf);
+            if (strchr(buf, '.') == null and strchr(buf, 'E') == null) {
+                _ = strcat(buf, ".");
+            }
+            _ = strcat(buf, "_");
+            unitToAsciiString(abi.registerUnitBlob(regist), buf + strlen(buf)); // the plain-letter form travels best on a clipboard
+        } else {
+            abi.fmtCStr(buf, "In function copyRegisterXToClipboard, the data type {d} is unknown! Please try to reproduce and submit a bug.", .{dataType});
         },
     }
 

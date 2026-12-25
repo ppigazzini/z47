@@ -60,6 +60,7 @@
 #define frmCalcMouseButtonPressed oracle_frmCalcMouseButtonPressed
 #define frmCalcMouseButtonReleased oracle_frmCalcMouseButtonReleased
 #define leavePem oracle_leavePem
+#define nimUnitLengthWhenPressed oracle_nimUnitLengthWhenPressed
 #define nimWhenButtonPressed oracle_nimWhenButtonPressed
 #define processAimInput oracle_processAimInput
 #define processKeyAction oracle_processKeyAction

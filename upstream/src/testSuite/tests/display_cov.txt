@@ -33,3 +33,68 @@ Out: EC=0
 In:  FARG=8
 Out: EC=0
 Acc: 30
+
+; PFX with 1024ⁿ: formatting a real leaves the real unchanged, with IRFRAC, with a fixed exponent and without either, and ROUND takes the number shown.
+Func: fnBinaryPrefixCov
+
+In:  FARG=0
+Out: EC=0
+
+In:  FARG=1
+Out: EC=0
+
+In:  FARG=2
+Out: EC=0
+
+In:  FARG=3
+Out: EC=0
+
+In:  FARG=4
+Out: EC=0
+
+In:  FARG=5
+Out: EC=0
+
+In:  FARG=6
+Out: EC=0
+
+In:  FARG=7
+Out: EC=0
+
+In:  FARG=8
+Out: EC=0
+
+In:  FARG=9
+Out: EC=0
+
+; ROUND takes the value shown: a fraction or a multiple of a constant is the value itself
+Item: ITM_CLRMOD
+In:  FL_ASLIFT=0 RX=Real:"1"
+Out: EC=0
+
+Acc: 34
+Func: fnRound
+In:  DSP=FIX3 FL_IRFRAC=1 FL_CPXRES=0 RX=Real:"0.5"
+Out: EC=0 RX=Real:"0.5"
+In:  RX=Real:"-2048.5"
+Out: EC=0 RX=Real:"-2048.5"
+In:  RX=Real:"0.3333333333333333333333333333333333"
+Out: EC=0 RX=Real:"0.3333333333333333333333333333333333"
+In:  RX=Real:"1.414213562373095048801688724209698"
+Out: EC=0 RX=Real:"1.414213562373095048801688724209698"
+In:  RX=Real:"1.2345678901"
+Out: EC=0 RX=Real:"1.235"
+In:  RX=Cplx:"0.5 i 1.25"
+Out: EC=0 RX=Cplx:"0.5 i 1.25"
+In:  RX=Cplx:"-2048.25 i 1.2345678901"
+Out: EC=0 RX=Cplx:"-2048.25 i 1.235"
+In:  DSP=ALL3 FL_IRFRAC=0 RX=Real:"0.5"
+Out: EC=0 RX=Real:"0.5"
+
+; two parts with the largest binary prefix fit displayValueX: the group separator beside it in memory is still a separator afterwards
+In:  DSP=UN15 FL_0x803D=1 FL_0x8049=1 RX=Cplx:"-1.1e22 i -1.1e22"
+Out: EC=0
+Item: ITM_ADD
+In:  DSP=FIX1 FL_0x803D=0 FL_0x8049=0 GAP=3 RY=Stri:"" RX=Real:"1234567.5"
+Out: EC=0 RX=Stri:"1\xa0\x08234\xa0\x08567.5"
+Acc: 30

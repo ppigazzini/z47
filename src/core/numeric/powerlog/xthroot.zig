@@ -27,6 +27,7 @@ const const34_4 = consts.const34_4;
 // C carries no build-option guard on this file, so the body is unconditional.
 
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const std_plus_minus = "\x80\xb1"; // STD_PLUS_MINUS
 const std_infinity = "\xa2\x1e"; // STD_INFINITY
@@ -57,7 +58,6 @@ const realChangeSign = runtime.realChangeSign;
 const realPolarToRectangular = runtime.realPolarToRectangular;
 const realToIntegralValue = runtime.realToIntegralValue;
 const realToInt32C47 = runtime.realToInt32C47;
-const int32ToReal = runtime.int32ToReal;
 const realCompareEqual = runtime.realCompareEqual;
 const realCompareLessThan = runtime.realCompareLessThan;
 const realCompareGreaterThan = runtime.realCompareGreaterThan;
@@ -90,9 +90,6 @@ fn const_0() *const real_t {
 fn const_1() *const real_t {
     return runtime.z47_math_wrappers_const_1();
 }
-fn const_2() *const real_t {
-    return runtime.z47_math_wrappers_const_2();
-}
 fn const_plusInfinity() *const real_t {
     return runtime.z47_math_wrappers_const_plus_infinity();
 }
@@ -103,15 +100,11 @@ const const75_3piOn4 = consts.const75_3piOn4;
 const realSetPlusInfinity = runtime.realSetPlusInfinity;
 const realSetMinusInfinity = runtime.realSetMinusInfinity;
 extern fn decNumberCopy(res: *real_t, source: *const real_t) *real_t;
-extern fn decNumberRemainder(res: *real_t, lhs: *const real_t, rhs: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberCopyAbs(res: *real_t, source: *const real_t) *real_t;
 extern fn decNumberReduce(res: *real_t, source: *const real_t, ctxt: *realContext_t) *real_t;
 extern fn decNumberPlus(res: *real_t, source: *const real_t, ctxt: *realContext_t) *real_t;
 fn realCopy(source: *const real_t, destination: *real_t) void {
     _ = decNumberCopy(destination, source);
-}
-fn realDivideRemainder(operand1: *const real_t, operand2: *const real_t, res: *real_t, ctxt: *realContext_t) void {
-    _ = decNumberRemainder(res, operand1, operand2, ctxt);
 }
 fn realCopyAbs(source: *const real_t, destination: *real_t) void {
     _ = decNumberCopyAbs(destination, source);
@@ -563,24 +556,17 @@ fn xthRootComplex(y: *const cplx_t, x: *const cplx_t, realContext: *realContext_
 // (1 odd, 0 even), or -1 when X has to be examined as a real.
 // ===========================================================================
 fn xthRootRealWithParity(yy: *const real_t, xx: *const real_t, realContext: *realContext_t, integerParity: i32) linksection(runtime.code_section) void {
-    var r: real_t = undefined;
     var o: real_t = undefined;
     var order: real_t = undefined;
     var x: real_t = undefined;
     var y: real_t = undefined;
     var haveResult = false;
-    var orderIsInteger: bool = undefined;
 
     realCopy(xx, &x);
     realCopy(xx, &order);
     realCopy(yy, &y);
-    if (integerParity >= 0) {
-        orderIsInteger = true;
-        int32ToReal(integerParity, &r);
-    } else {
-        orderIsInteger = realIsAnInteger(&x);
-        realDivideRemainder(&x, const_2(), &r, realContext);
-    }
+    const orderParity: abi.RealParity = if (integerParity < 0) runtime.realGetParity(&x) else if (integerParity == 1) .odd else .even;
+    const orderIsInteger = orderParity != .none;
 
     if (getSystemFlag(FLAG_SPCRES)) {
         //0
@@ -613,14 +599,14 @@ fn xthRootRealWithParity(yy: *const real_t, xx: *const real_t, realContext: *rea
             // with CPXRES set this falls through to xthRootComplex instead: a
             // negative base with a non-integer root order has a perfectly good
             // complex root whenever |x| >= 1, e.g. (-8) with x = 1.5
-            ((realIsInfinite(&y) and realIsNegative(&y)) and (realIsZero(&r) and realCompareGreaterThan(&x, const_0())) and !getFlag(FLAG_CPXRES))) // (y=-inf) AND (x is even > 0) [zero r means x is a multiple of 2, so an even integer], which has a complex root when CPXRES is set
+            ((realIsInfinite(&y) and realIsNegative(&y)) and (orderParity == .even and realCompareGreaterThan(&x, const_0())) and !getFlag(FLAG_CPXRES))) // (y=-inf) AND (x is even > 0), which has a complex root when CPXRES is set
         {
             haveResult = true;
             realSetNaN(&o);
         }
 
         //-inf
-        if ((realIsInfinite(&y) and realIsNegative(&y)) and (realCompareAbsEqual(&r, const_1()) and realCompareGreaterThan(&x, const_0()))) { // (y=-inf) AND (x is odd > 0) [r still holds x mod 2; only an odd integer leaves +-1]
+        if ((realIsInfinite(&y) and realIsNegative(&y)) and (orderParity == .odd and realCompareGreaterThan(&x, const_0()))) { // (y=-inf) AND (x is odd > 0)
             haveResult = true;
             realSetMinusInfinity(&o);
         }
@@ -648,7 +634,7 @@ fn xthRootRealWithParity(yy: *const real_t, xx: *const real_t, realContext: *rea
             math_power.PowerReal(&y, &x, &o, powerContext);
         } else {
             // negative base and odd exp: the root is real.
-            if (orderIsInteger and realCompareAbsEqual(&r, const_1())) {
+            if (orderParity == .odd) {
                 realDivide(const_1(), &x, &x, powerContext);
 
                 realSetPositiveSign(&y);
@@ -909,6 +895,11 @@ fn doXthRootCplx() linksection(runtime.code_section) callconv(.c) void {
 // ===========================================================================
 pub export fn fnXthRoot(unusedButMandatoryParameter: u16) linksection(runtime.code_section) callconv(.c) void {
     _ = unusedButMandatoryParameter;
+    // m^6 to the 3rd root is m^2.
+    const peeled = unit_hooks.peelXthRoot();
+    if (comptime runtime.option_unit_algebra) {
+        if (peeled == .refused) return;
+    }
     var order: real_t = undefined;
     const preserveNegativeZero = getRegisterDataType(REGISTER_Y) == dtReal34 and
         runtime.real34IsZero(runtime.registerReal34Ptr(REGISTER_Y)) and
@@ -923,4 +914,5 @@ pub export fn fnXthRoot(unusedButMandatoryParameter: u16) linksection(runtime.co
     {
         real34SetNegativeSign(runtime.registerReal34Ptr(REGISTER_X));
     }
+    unit_hooks.rewrapPeeled(&peeled);
 }

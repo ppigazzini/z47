@@ -62,10 +62,12 @@ fn addRuntimeObject(
     // objects share owner files, so a fact carried by one copy of the module and
     // not the other makes one of the two read a default.
     stack_build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    stack_build_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     module.addOptions("stack_state_build_options", stack_build_options);
 
     const register_metadata_options = b.addOptions();
     register_metadata_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    register_metadata_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     module.addOptions("register_metadata_build_options", register_metadata_options);
 
     const descriptor_storage_options = b.addOptions();

@@ -74,6 +74,7 @@ const option_elec: bool = frontier_build_options.option_elec;
 // OPTION_DRG_CFG: the DRG menu chooses the units DRG steps through, NIMDRG lets
 // DRG choose the unit of the number being entered, and A.AUTO makes the unit ADM.
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 const DRG_NIM_BIT: u3 = 5;
 const DRG_AUTO_ADM_BIT: u3 = 6;
 const WRITE_BUFFER_LEN: i32 = 4096;
@@ -152,7 +153,7 @@ const cplx_t = abi.Complex;
 // ===========================================================================
 const AIM_BUFFER_LENGTH: usize = 1024;
 const NIM_BUFFER_LENGTH: usize = 200;
-const TAM_BUFFER_LENGTH: usize = 56;
+const TAM_BUFFER_LENGTH: usize = 80;
 const ERROR_MESSAGE_LENGTH: usize = 512;
 const TMP_STR_LENGTH: usize = 2560;
 const NIM_BUFFER_EXTENDED_LENGTH: usize = 1400;
@@ -275,6 +276,8 @@ const ITM_CHS: u16 = 97;
 const ITM_CC: u16 = 1730;
 const ITM_EXPONENT: u16 = 990;
 const ITM_NOP: u16 = 1542;
+const ITM_SHOW: i16 = 1742;
+const SCRUPD_SKIP_STACK_ONE_TIME: u8 = 32;
 const ITM_42STRING: u16 = 2775;
 const ITM_alpha: u16 = 628;
 const ITM_INDIRECTION: u16 = 539;
@@ -324,6 +327,7 @@ const STRING_SHORT_INTEGER: u8 = 7;
 const STRING_LONG_INTEGER: u8 = 8;
 const BINARY_REAL34: u8 = 3;
 const STRING_REAL34: u8 = 9;
+const STRING_UNIT_REAL34: u8 = 23;
 const BINARY_COMPLEX34: u8 = 4;
 const STRING_COMPLEX34: u8 = 10;
 const STRING_DATE: u8 = 12;
@@ -511,21 +515,21 @@ fn SEPARATOR_RIGHT() [*c]const u8 {
 const constR = abi.constants.cstRAligned;
 const constR34 = abi.constants.cst34;
 const const_0 = constR(1708);
-const const_1 = constR(12116);
-const const_1on2 = constR(5168);
-const const_1on4 = constR(5064);
-const const39_root3on2 = constR(5552);
-const const39_rt3 = constR(13084);
-const const_1e_16 = constR(4824);
-const const_1e_24 = constR(4812);
-const const_10p9__1 = constR(12976);
+const const_1 = constR(12512);
+const const_1on2 = constR(5564);
+const const_1on4 = constR(5460);
+const const39_root3on2 = constR(5948);
+const const39_rt3 = constR(13480);
+const const_1e_16 = constR(5220);
+const const_1e_24 = constR(5208);
+const const_10p9__1 = constR(13372);
 const const39_pi = constR(1848);
-const const34_10 = constR34(29008);
-const const34_60 = constR34(29120);
-const const34_100 = constR34(29136);
-const const34_3600 = constR34(29264);
-const const34_0 = constR34(28784);
-const const34_24 = constR34(29056);
+const const34_10 = constR34(33664);
+const const34_60 = constR34(33776);
+const const34_100 = constR34(33792);
+const const34_3600 = constR34(33920);
+const const34_0 = constR34(33440);
+const const34_24 = constR34(33712);
 
 // ===========================================================================
 // C-arrays bound by address (NOT pointer-typed externs).
@@ -581,6 +585,8 @@ extern var DRG_Cycling: u8;
 extern var DM_Cycling: u8;
 extern var temporaryInformation: u8;
 extern var currentAngularMode: angularMode_t;
+extern var updateDisplayValueX: bool_t;
+extern var screenUpdatingMode: u8;
 extern var grpGroupingLeft: u8;
 extern var grpGroupingRight: u8;
 extern var displayFormat: u8;
@@ -777,6 +783,12 @@ extern fn interruptKeyInBuffer() bool;
 // libc
 extern fn strlen(s: [*c]const u8) usize;
 extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
+extern fn strchr(s: [*c]u8, c: c_int) [*c]u8;
+
+// The unit engine; reached only under option_unit_algebra.
+extern fn unitToAsciiString(blob: *const abi.units.UnitBlob, out: [*]u8) void;
+extern fn unitAngleToTag(reg: calcRegister_t, am: angularMode_t, out: *real_t) bool;
+extern fn unitTypeBlocksOp(r1: calcRegister_t, r2: calcRegister_t) bool;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strncmp(a: [*c]const u8, b: [*c]const u8, n: usize) c_int;
 extern fn memset(s: ?*anyopaque, c: c_int, n: usize) ?*anyopaque;
@@ -1340,8 +1352,16 @@ fn _editReplay(tempBuffer: [*c]const u8, opParam: u8, base: u8) void {
 fn _editX() void {
     const text: [*c]u8 = errorMessage + 3000;
     const dataType = getRegisterDataType(REGISTER_X);
+    const isUnit = option_unit_algebra and dataType == abi.units.dtUnitReal34;
     var xangularMode: angularMode_t = amNone;
     var base: u8 = 0;
+    // The unit's spelling, taken before X is replaced by the number under edit.
+    var unitAscii: [abi.units.UNIT_ASCII_MAX + 1]u8 = undefined;
+    unitAscii[0] = 0;
+    if (option_unit_algebra and isUnit) {
+        unitToAsciiString(abi.registerUnitBlob(REGISTER_X), &unitAscii);
+        copySourceRegisterToDestRegister(REGISTER_X, TEMP_REGISTER_1);
+    }
 
     if (dataType == dtLongInteger) {
         var lgInt: longInteger_t = undefined;
@@ -1361,8 +1381,9 @@ fn _editX() void {
             frontier_conversion_angles.real34FromDegToDms(reg34(REGISTER_X), reg34(REGISTER_X));
         }
         var lessEqualGreater: i16 = 1;
-        // A D.MS angle keeps its degrees, minutes and seconds, as on the display.
-        if (getSystemFlag(FLAG_FRACT) != 0 and !(option_drg_cfg and xangularMode == amDMS)) {
+        // A D.MS angle keeps its degrees, minutes and seconds, as on the display; a
+        // unit value has no fraction form.
+        if (getSystemFlag(FLAG_FRACT) != 0 and !(option_drg_cfg and xangularMode == amDMS) and !isUnit) {
             _fractionToString(REGISTER_X, text, &lessEqualGreater);
         }
         if (lessEqualGreater != 0) { // not a fraction, or one only near the value
@@ -1384,7 +1405,11 @@ fn _editX() void {
     _editReplay(text, if (base == 0) 0 else BINARY_SHORT_INTEGER, base);
     Input_Default = inputDefault;
 
-    if (dataType == dtLongInteger and frontier_char_string.stringWidth(nimBufferDisplay + 2, &standardFont, true, true) >= (SCREEN_WIDTH * 2) - 8) { // 8 is the standard font cursor width
+    var editWidth = frontier_char_string.stringWidth(nimBufferDisplay + 2, &standardFont, true, true);
+    if (unitAscii[0] != 0) {
+        editWidth += frontier_char_string.stringWidth("_", &standardFont, true, true) + frontier_char_string.stringWidth(&unitAscii, &standardFont, true, true);
+    }
+    if ((dataType == dtLongInteger or isUnit) and editWidth >= (SCREEN_WIDTH * 2) - 8) { // 8 is the standard font cursor width
         copySourceRegisterToDestRegister(TEMP_REGISTER_1, REGISTER_X);
         calcMode = CM_NORMAL;
         aimBuffer[0] = 0;
@@ -1400,6 +1425,12 @@ fn _editX() void {
     xCursor = 1;
     cursorEnabled = 1;
     cursorFont = &numericFont;
+    if (unitAscii[0] != 0) { // reopen the unit part as f . opens it, the spelling typed back behind the underscore, into both buffers
+        frontier_bufferize.addItemToNimBuffer(ITM_SHOW);
+        _ = strcat(aimBuffer, &unitAscii);
+        _ = strcat(nimBufferDisplay, &unitAscii);
+        screenUpdatingMode &= ~SCRUPD_SKIP_STACK_ONE_TIME;
+    }
 }
 
 // ===========================================================================
@@ -1442,17 +1473,20 @@ fn editErr() void {
     moreInfoOnErr("In function fnEdit:", "Calculator mode or type not supported for EDIT command");
 }
 
+// Infinity and NaN have no digits to type.
+fn editReal() void {
+    if (abi.real34IsSpecial(reg34(REGISTER_X))) {
+        editErr();
+        return;
+    }
+    _editX();
+}
+
 // CM_NORMAL data-type dispatch arm of fnEdit.
 fn editNormalDispatch() void {
     switch (getRegisterDataType(REGISTER_X)) {
         dtLongInteger, dtShortInteger => _editX(),
-        dtReal34 => {
-            if (abi.real34IsSpecial(reg34(REGISTER_X))) { // infinity and NaN have no digits to type
-                editErr();
-                return;
-            }
-            _editX();
-        },
+        dtReal34 => editReal(),
         dtTime => {
             _hmsTimeToReal();
             setRegisterDataType(REGISTER_X, dtTime, amNone); // the time type survives the close of NIM
@@ -1478,7 +1512,8 @@ fn editNormalDispatch() void {
         dtReal34Matrix, dtComplex34Matrix => {
             matrix_editor_entry.fnEditMatrix(NOPARAM);
         },
-        else => editErr(),
+        // A unit value edits as its number, _editX spelling the unit back into the unit part.
+        else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) editReal() else editErr(),
     }
 }
 
@@ -1508,7 +1543,7 @@ fn editPem(index: *i16, varOrLblName: *[32]u8) void {
         if (opParam == STRING_LABEL_VARIABLE) {
             frontier_manage.pemAlphaEdit(NOPARAM);
         } else if ((opParam == BINARY_SHORT_INTEGER) or (opParam == STRING_SHORT_INTEGER) or (opParam == STRING_LONG_INTEGER) or
-            (opParam == BINARY_REAL34) or (opParam == STRING_REAL34) or
+            (opParam == BINARY_REAL34) or (opParam == STRING_REAL34) or (opParam == STRING_UNIT_REAL34) or
             (opParam == BINARY_COMPLEX34) or (opParam == STRING_COMPLEX34) or
             (opParam == STRING_DATE) or (opParam == STRING_TIME) or (opParam == STRING_ANGLE_DMS) or
             (opParam == STRING_ANGLE_RADIAN) or (opParam == STRING_ANGLE_GRAD) or
@@ -1524,10 +1559,18 @@ fn editPem(index: *i16, varOrLblName: *[32]u8) void {
 // A literal step reopens as its number typed into the program editor.
 fn editPemLiteral(opParam: u8, opParam2: u8) void {
     const tempBuffer: [*c]u8 = errorMessage + 3000;
+    var unitPart: [*c]u8 = null; // the unit typed behind the number's underscore, put back once the number is replayed
 
-    if ((opParam == STRING_REAL34) or (opParam == STRING_COMPLEX34)) {
+    if ((opParam == STRING_REAL34) or (opParam == STRING_COMPLEX34) or (opParam == STRING_UNIT_REAL34)) {
         frontier_decode.getStringLabelOrVariableName(&currentStep[2]);
         _ = strcpy(tempBuffer, tmpStringLabelOrVariableName);
+        if (opParam == STRING_UNIT_REAL34) {
+            unitPart = strchr(tempBuffer, '_');
+            if (unitPart != null) {
+                unitPart[0] = 0;
+                unitPart += 1;
+            }
+        }
     } else {
         const grpGroupingLeftOld = grpGroupingLeft;
         const grpGroupingRightOld = grpGroupingRight;
@@ -1549,6 +1592,10 @@ fn editPemLiteral(opParam: u8, opParam2: u8) void {
         else => {
             editingLiteralType = 0;
         },
+    }
+    if (option_unit_algebra and unitPart != null) { // f . reopens the unit part with its menu, the typed unit goes back in behind it
+        frontier_manage.pemAddNumber(ITM_SHOW, false);
+        _ = strcat(aimBuffer, unitPart);
     }
     frontier_manage.pemAddNumber(ITM_NOP, true); // to insert the resulting number in program
 }
@@ -2776,7 +2823,23 @@ pub export fn fnDisplayFormatCycle(unusedButMandatoryParameter: u16) callconv(.c
 }
 
 pub export fn fnAngularModeJM(AMODE: u16) callconv(.c) void {
+    // A pure angle unit value leaves the units as the tagged angle it is. Any other
+    // unit value takes no angle tag: refuse, or the fnToReal below would silently bare
+    // it.
+    const unitTag: angularMode_t = if (AMODE == TM_HMS) amDegree else AMODE;
+    var unitTagged: real_t = undefined;
+    const unitAngle = option_unit_algebra and unitAngleToTag(REGISTER_X, unitTag, &unitTagged);
+    if (option_unit_algebra and !unitAngle and unitTypeBlocksOp(REGISTER_X, REGISTER_X)) {
+        return;
+    }
     copySourceRegisterToDestRegister(REGISTER_X, TEMP_REGISTER_1);
+    if (unitAngle) {
+        frontier_register_value_conversions.convertRealToResultRegister(&unitTagged, REGISTER_X, unitTag); // LASTx keeps the unit value
+        if (AMODE != TM_HMS) {
+            copySourceRegisterToDestRegister(TEMP_REGISTER_1, REGISTER_L);
+            return;
+        }
+    }
     if (AMODE == TM_HMS) {
         if (getRegisterDataType(REGISTER_X) == dtTime) {
             copySourceRegisterToDestRegister(TEMP_REGISTER_1, REGISTER_L);
@@ -2916,6 +2979,20 @@ pub export fn fnDRG(unusedButMandatoryParameter: u16) callconv(.c) void {
 
     copySourceRegisterToDestRegister(REGISTER_X, TEMP_REGISTER_1);
     var dest: u16 = 9999;
+    if (option_unit_algebra) {
+        // A pure angle unit value leaves the units as an angle tagged in the current
+        // mode, the same first step a foreign tag takes. Any other unit value takes no
+        // angle tag, as under ->DEG.
+        var unitTagged: real_t = undefined;
+        if (unitAngleToTag(REGISTER_X, currentAngularMode, &unitTagged)) {
+            frontier_register_value_conversions.convertRealToResultRegister(&unitTagged, REGISTER_X, currentAngularMode);
+            copySourceRegisterToDestRegister(TEMP_REGISTER_1, REGISTER_L);
+            return;
+        }
+        if (unitTypeBlocksOp(REGISTER_X, REGISTER_X)) {
+            return;
+        }
+    }
 
     if (getRegisterDataType(REGISTER_X) == dtComplex34 or getRegisterDataType(REGISTER_X) == dtComplex34Matrix) {
         setComplexRegisterPolarMode(REGISTER_X, amPolar);
@@ -3491,11 +3568,14 @@ pub export fn changeToSub(denom: u64, str: [*c]u8) callconv(.c) void {
 }
 
 pub export fn changeToWholeString(intt: i32, str: [*c]u8, str1: [*c]const u8) callconv(.c) void {
+    const savedUpdateDisplayValueX = updateDisplayValueX;
+    updateDisplayValueX = 0; // the whole part of a mixed number is not the value shown
     str[0] = 0;
     var lgInt: longInteger_t = undefined;
     longIntegerInit(&lgInt);
     int32ToLongInteger(intt, &lgInt[0]);
     frontier_display.longIntegerToDisplayString(&lgInt[0], str, 30, SCREEN_WIDTH, 20, 1);
+    updateDisplayValueX = savedUpdateDisplayValueX;
     _ = strcat(str, str1);
     longIntegerFree(&lgInt);
 }

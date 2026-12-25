@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const abi = @import("abi");
+const build_options = @import("stack_state_build_options");
 const runtime = @import("../runtime/stack_runtime.zig");
 const register_range_ops = @import("register_range_ops.zig"); // std-only register-range geometry
+
+extern fn unitValuesConform(r1: runtime.calcRegister_t, r2: runtime.calcRegister_t) bool;
 
 // Port of registers.c sortReg: a recursive merge sort of the register descriptors
 // across the range, ordered by registerCmp (value comparison). Swapping the 32-bit
 // descriptors moves the register contents. The merge takes the left run on every
 // res <= 0, so registers that compare equal but are distinguishable -- a long
 // integer 1, a real34 1. and a short integer 1 in the same range -- keep their
-// input order. The scratch run is one block per register, taken from the register
-// pool: a range too large to buffer is refused, not sorted in place. A pair
-// registerCmp cannot compare (returns false) leaves the output slot holding
-// whatever the scratch block held. This is the full-build body behind
+// input order, and so does a pair registerCmp cannot compare. The scratch run is
+// one block per register, taken from the register pool: a range too large to
+// buffer is refused, not sorted in place. This is the full-build body behind
 // z47_registers_sort_reg (the parity harness supplies its own fake).
 pub fn sortRegisterRange(range_start: u16, range_end: u16) void {
     var res: i8 = 0;
@@ -46,21 +48,17 @@ pub fn sortRegisterRange(range_start: u16, range_end: u16) void {
 
         var i: u16 = 0;
         while (i <= range_span) : (i += 1) {
-            if (runtime.registerCmp(@intCast(pos1), @intCast(pos2), &res)) {
-                if (pos2 > range_end) {
-                    sorted[i] = runtime.globalDescriptor(@intCast(pos1));
-                    pos1 += 1;
-                } else if (pos1 > range_center) {
-                    sorted[i] = runtime.globalDescriptor(@intCast(pos2));
-                    pos2 += 1;
-                } else if (res > 0) {
-                    sorted[i] = runtime.globalDescriptor(@intCast(pos2));
-                    pos2 += 1;
-                } else {
-                    sorted[i] = runtime.globalDescriptor(@intCast(pos1));
-                    pos1 += 1;
-                }
-            }
+            // Once one half is used up the other follows, and nothing is compared
+            // with a register past the range.
+            const take_right = if (pos2 > range_end)
+                false
+            else if (pos1 > range_center)
+                true
+            else
+                runtime.registerCmp(@intCast(pos1), @intCast(pos2), &res) and res > 0;
+            const pos = if (take_right) &pos2 else &pos1;
+            sorted[i] = runtime.globalDescriptor(@intCast(pos.*));
+            pos.* += 1;
         }
 
         i = 0;
@@ -195,7 +193,23 @@ pub fn regSort() void {
                 }
             }
         },
-        else => {},
+        else => |first_type| {
+            if (comptime build_options.option_unit_algebra) {
+                // Unit values of one dimension have an order: 1 ft sorts before 1 m.
+                if (first_type == runtime.dtUnitReal34) {
+                    for (s + 1..s + n) |index| {
+                        if (!unitValuesConform(@intCast(s), @intCast(index))) {
+                            runtime.reportRegisterCommandError(runtime.ERROR_INVALID_DATA_TYPE_FOR_OP);
+                            return;
+                        }
+                    }
+                    runtime.sortRegisterRange(s, s + n - 1);
+                    return;
+                }
+            }
+            // Complex numbers, matrices and configurations have no order.
+            runtime.reportRegisterCommandError(runtime.ERROR_INVALID_DATA_TYPE_FOR_OP);
+        },
     }
 
     if (runtime.lastErrorCode == runtime.ERROR_NONE) {

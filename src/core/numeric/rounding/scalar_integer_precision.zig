@@ -2,6 +2,7 @@
 const std = @import("std");
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const no_register = @as(runtime.calcRegister_t, -1);
 
@@ -194,6 +195,8 @@ pub fn fnMant(unused_but_mandatory_parameter: u16) callconv(.c) void {
         return;
     }
 
+    // The mantissa keeps the unit expression; EXPT answers the plain exponent.
+    const saved_unit = if (comptime runtime.option_unit_algebra) unit_hooks.stripToReal(runtime.REGISTER_X) else null;
     switch (runtime.getRegisterDataType(runtime.REGISTER_X)) {
         runtime.dtLongInteger => mantLonI(),
         runtime.dtReal34 => mantReal(),
@@ -202,6 +205,7 @@ pub fn fnMant(unused_but_mandatory_parameter: u16) callconv(.c) void {
             reportTypeError("In function mantError:", "cannot calculate MANT for {s}");
         },
     }
+    unit_hooks.rewrap(runtime.REGISTER_X, saved_unit);
 
     runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, no_register, no_register);
 }
@@ -213,6 +217,8 @@ pub fn fnRoundi(unused_but_mandatory_parameter: u16) callconv(.c) void {
         return;
     }
 
+    // The value rounds, the unit expression stays.
+    const saved_unit = if (comptime runtime.option_unit_algebra) unit_hooks.stripToReal(runtime.REGISTER_X) else null;
     switch (runtime.getRegisterDataType(runtime.REGISTER_X)) {
         runtime.dtLongInteger, runtime.dtShortInteger => {},
         runtime.dtReal34 => roundiReal(),
@@ -222,6 +228,11 @@ pub fn fnRoundi(unused_but_mandatory_parameter: u16) callconv(.c) void {
             reportTypeError("In function roundiError:", "cannot calculate ROUNDI for {s}");
         },
     }
+    if (saved_unit != null and runtime.getRegisterDataType(runtime.REGISTER_X) == runtime.dtLongInteger) {
+        // The rounded integer keeps its unit as a real: 3.7 m rounds to 4 m.
+        runtime.convertLongIntegerRegisterToReal34Register(runtime.REGISTER_X, runtime.REGISTER_X);
+    }
+    unit_hooks.rewrap(runtime.REGISTER_X, saved_unit);
 
     runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, no_register, no_register);
 }

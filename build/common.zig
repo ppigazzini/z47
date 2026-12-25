@@ -306,7 +306,7 @@ fn parseHexPrefix(text: []const u8) ?usize {
 
 /// An imported file's text, read at configure time; a change to the file
 /// reconfigures the build.
-fn readUpstreamFile(b: *std.Build, relative: []const u8) []const u8 {
+pub fn readUpstreamFile(b: *std.Build, relative: []const u8) []const u8 {
     const path = upstreamPathString(b, relative);
     b.dependOnFileContents(upstreamPath(b, relative));
     const full_path = b.root.joinString(b.allocator, path) catch @panic("OOM");
@@ -470,6 +470,12 @@ pub fn extraInfoOnCalcError(board: Board, linkage: Linkage) bool {
 /// It bounds the item numbers a file or a config register supplies.
 pub fn extraFileChecks(board: Board) bool {
     return !board.isDmcp();
+}
+
+/// OPTION_UNIT_ALGEBRA as defines.h resolves it: every target but the DM42
+/// packages, which #undef it. A fake-harness lane has no unit engine to call.
+pub fn unitAlgebra(board: Board, linkage: Linkage) bool {
+    return !board.isOldHw() and linkage != .fake_harness;
 }
 
 /// SERIAL_CONSOLE_AVAILABLE as serialConsole.h resolves it: OPTION_SERCON, which

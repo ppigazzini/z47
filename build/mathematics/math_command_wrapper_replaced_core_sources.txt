@@ -132,3 +132,5 @@ mathematics/wp34s.c
 mathematics/xfn.c
 mathematics/xthRoot.c
 mathematics/zeta.c
+unitAlgebra.c
+unitTable.c

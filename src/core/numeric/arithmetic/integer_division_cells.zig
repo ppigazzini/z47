@@ -7,6 +7,7 @@ const std = @import("std");
 const abi = @import("abi");
 const build_options = @import("math_command_wrappers_build_options");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 const math_real_predicates = @import("../compare/real_predicates.zig");
 const support = @import("dispatch_cells_runtime.zig");
 
@@ -102,6 +103,7 @@ pub export fn fnIDiv(unused_but_mandatory_parameter: u16) linksection(runtime.co
         return;
     }
 
+    if (unit_hooks.blocksXY()) return;
     idiv_table[runtime.getRegisterDataType(REGISTER_X)][runtime.getRegisterDataType(REGISTER_Y)]();
 
     runtime.adjustResult(REGISTER_X, true, false, REGISTER_X, REGISTER_Y, no_register);
@@ -331,6 +333,7 @@ pub export fn fnIDivR(unused_but_mandatory_parameter: u16) linksection(runtime.c
         return;
     }
 
+    if (unit_hooks.blocksXY()) return;
     idivr_table[runtime.getRegisterDataType(REGISTER_X)][runtime.getRegisterDataType(REGISTER_Y)]();
 
     runtime.adjustResult(REGISTER_X, false, false, REGISTER_X, REGISTER_Y, no_register);
@@ -786,7 +789,10 @@ pub export fn fnRound(unused_but_mandatory_parameter: u16) linksection(runtime.c
         return;
     }
 
+    // The value rounds, the unit expression stays.
+    const saved_unit = if (comptime runtime.option_unit_algebra) unit_hooks.stripToReal(REGISTER_X) else null;
     round_table[runtime.getRegisterDataType(REGISTER_X)]();
+    unit_hooks.rewrap(REGISTER_X, saved_unit);
 
     runtime.adjustResult(REGISTER_X, false, false, REGISTER_X, no_register, no_register);
 }
@@ -1027,6 +1033,7 @@ pub export fn fnDecomp(unused_but_mandatory_parameter: u16) linksection(runtime.
         return;
     }
 
+    if (unit_hooks.blocksX()) return;
     decomp_table[runtime.getRegisterDataType(REGISTER_X)]();
 
     runtime.adjustResult(REGISTER_X, false, false, REGISTER_X, no_register, no_register);

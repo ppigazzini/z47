@@ -86,7 +86,7 @@ const FLAG_W: i16 = 224;
 const FLAG_K: i16 = 111;
 const FLAG_M: i16 = 211;
 
-const NUMBER_OF_SYSTEM_FLAGS: i16 = 64 + 54; // defines.h (118)
+const NUMBER_OF_SYSTEM_FLAGS: i16 = 64 + 59; // defines.h (123)
 const NUMBER_OF_LOCAL_FLAGS: i16 = 32;
 const FIRST_LOCAL_FLAG: i16 = 112;
 
@@ -159,7 +159,7 @@ extern var ctxtReal34: realContext_t;
 
 extern const registerFlagLetters: [27]u8;
 extern const KEY_X: [7]c_int;
-const LAST_ITEM: usize = 3541;
+const LAST_ITEM: usize = 3616;
 extern const indexOfItems: [LAST_ITEM + 1]item_t;
 extern const standardFont: font_t;
 

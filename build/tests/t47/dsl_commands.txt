@@ -54,6 +54,10 @@ var V1 3.25; var V1
 var V1 {2 + ix1}; var V1
 var NOSUCH
 var
+reg 05 {0.9144 U{m/s^2}}; reg 05
+reg 05 {-1.5e3 U{kg*m^2/s^2}}; reg 05
+reg 05 {2 U{nosuchunit}}
+reg 05 {2 U{m} x}; reg 05
 flag 5 1; flag 5
 flag 5 0; flag 5
 flag 5 2
@@ -67,6 +71,10 @@ flag
 press 1
 press [list 1 2 ENTER 3 +]
 press F1
+press F7
+press F12
+press F18
+press F19
 press @f
 press @g
 press {@k 05}
@@ -84,12 +92,31 @@ hold
 menu MyMenu
 menu MyAlpha
 menu NOSUCHMENU
+menu ANAMELONGERTHANANYMENUOFTHECALCULATOR
 menu
+menu MyAlpha; menu CONST; puts [menus]
+menus
 menu MyMenu; asn 2 1 SIN
 menu MyMenu; asn 2 1
 menu MyMenu; asn 2 7 SIN
 menu MyMenu; asn x 1 SIN
 asn
+
+# The program editor's cursor, and the clock a capture shows.
+pemstate
+readp res/PROGRAMS/OpAmp.p47; p/r; puts [pemstate]; press F12; puts [pemstate]
+freezeclock 2026-12-25; nim 2; snap frozen
+freezeclock 1899-12-31
+freezeclock 2026-13-01
+freezeclock 2026-12
+freezeclock x
+freezeclock
+
+# The far end of --remote, for a second with nothing at the port.
+serve 1
+serve 0
+serve x
+serve
 
 # Files, written relative to the sandbox.
 nim 5; sto 00; savest st.s47; nim 6; sto 00; loadst st.s47; rcl 00

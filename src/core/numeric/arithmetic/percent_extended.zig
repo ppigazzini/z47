@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const no_register = @as(runtime.calcRegister_t, -1);
 
@@ -361,7 +363,17 @@ pub fn percentT(unused_but_mandatory_parameter: u16) void {
 
     _ = unused_but_mandatory_parameter;
 
-    if (!exact_quotient and (!runtime.getRegisterAsReal(runtime.REGISTER_X, &x_value) or !runtime.getRegisterAsReal(runtime.REGISTER_Y, &y_value))) {
+    // Two unit values of one dimension: the percentage of the SI absolutes, a plain
+    // number (1 in^3 4.2 cm^3 %T is 25.6299725198, the HP-48 manual's example). Mixed
+    // dimensions, or a side with no unit, are a type error.
+    const unit_order = unit_hooks.compareSI(runtime.REGISTER_X, runtime.REGISTER_Y, &x_value, &y_value);
+    if (comptime runtime.option_unit_algebra) {
+        if (unit_order == abi.units.UNIT_CMP_REFUSED) {
+            unit_hooks.badTypeError(runtime.REGISTER_X);
+            return;
+        }
+    }
+    if (unit_order != abi.units.UNIT_CMP_OK and !exact_quotient and (!runtime.getRegisterAsReal(runtime.REGISTER_X, &x_value) or !runtime.getRegisterAsReal(runtime.REGISTER_Y, &y_value))) {
         return;
     }
 
@@ -422,7 +434,16 @@ pub fn deltaPercent(unused_but_mandatory_parameter: u16) void {
 
     _ = unused_but_mandatory_parameter;
 
-    if (!exact_quotient and (!runtime.getRegisterAsReal(runtime.REGISTER_X, &x_value) or !runtime.getRegisterAsReal(runtime.REGISTER_Y, &y_value))) {
+    // Two unit values of one dimension: the relative change of the SI absolutes, a
+    // plain number. Mixed dimensions, or a side with no unit, are a type error.
+    const unit_order = unit_hooks.compareSI(runtime.REGISTER_X, runtime.REGISTER_Y, &x_value, &y_value);
+    if (comptime runtime.option_unit_algebra) {
+        if (unit_order == abi.units.UNIT_CMP_REFUSED) {
+            unit_hooks.badTypeError(runtime.REGISTER_X);
+            return;
+        }
+    }
+    if (unit_order != abi.units.UNIT_CMP_OK and !exact_quotient and (!runtime.getRegisterAsReal(runtime.REGISTER_X, &x_value) or !runtime.getRegisterAsReal(runtime.REGISTER_Y, &y_value))) {
         return;
     }
 

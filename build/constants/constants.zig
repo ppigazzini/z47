@@ -58,6 +58,7 @@ fn addRuntimeObject(
     module.addImport("abi", abi_module);
     const build_options = b.addOptions();
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    build_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     build_options.addOption(bool, "use_fake_harness_surface", options.linkage == .fake_harness);
     module.addOptions("constants_build_options", build_options);
 

@@ -266,6 +266,8 @@ The live project-specific Zig options are:
 - `-Doptimize=<debug|safe|fast|small>`: the host optimize mode (the firmware is
   always built `small`)
 - `-Dpgm=<file.p47>`: the program the `pgm_run` lane loads and runs
+- `-Dhwtest-port=<device>`: the serial device of the calculator that `c47test` and
+  `r47test` drive
 - `-Dt47-dsl=<bool>`: whether the host simulators carry the T47 DSL, default
   `true` when `upstream/dep/jimtcl` is checked out, as upstream's `meson.build`
   decides it

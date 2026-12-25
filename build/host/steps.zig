@@ -122,7 +122,7 @@ fn addMathLnComplexOracle(
     // mathematics/ln.c is among them, so the C lnComplex this oracle exists to
     // differentiate against arrives via math_ln_complex_reference.c below, which
     // includes that file with only the owner-exported entry points renamed.
-    const ln_complex_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const ln_complex_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = ln_complex_core_sources, .flags = core_c_flags });
 
     const math_ln_complex_module = b.createModule(.{
@@ -139,14 +139,7 @@ fn addMathLnComplexOracle(
         .optimize = optimize,
     });
     math_ln_complex_module.addImport("abi", math_ln_complex_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, math_ln_complex_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, math_ln_complex_module, math_command_wrappers.focused_oracle_options);
     const math_ln_complex_object = b.addObject(.{
         .name = "math-ln-complex-oracle-owned",
         .root_module = math_ln_complex_module,
@@ -207,7 +200,7 @@ fn addMathEigenOracle(
     // those symbols. The fully-filtered context.core_sources would also drop
     // frontier/state-replaced C this math-only harness still needs as C, so use
     // the math replaced-manifest filter specifically.
-    const eigen_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const eigen_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = eigen_core_sources, .flags = core_c_flags });
 
     const eigen_module = b.createModule(.{
@@ -222,14 +215,7 @@ fn addMathEigenOracle(
         .optimize = optimize,
     });
     eigen_module.addImport("abi", eigen_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, eigen_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, eigen_module, math_command_wrappers.focused_oracle_options);
     const eigen_object = b.addObject(.{
         .name = "math-eigen-oracle-owned",
         .root_module = eigen_module,
@@ -279,7 +265,7 @@ fn addMathRealRectangularToPolarOracle(
     exe.root_module.addIncludePath(context.generated.softmenu_catalogs.dirname());
     exe.root_module.addIncludePath(context.generated.constant_pointers_h.dirname());
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "dep"), .files = build_common.decnumber_sources, .flags = core_c_flags });
-    const filtered_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const filtered_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = filtered_core_sources, .flags = core_c_flags });
 
     const helper_module = b.createModule(.{
@@ -294,14 +280,7 @@ fn addMathRealRectangularToPolarOracle(
         .optimize = optimize,
     });
     helper_module.addImport("abi", helper_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, helper_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, helper_module, math_command_wrappers.focused_oracle_options);
     const helper_object = b.addObject(.{
         .name = "math-real-rectangular-to-polar-oracle-owned",
         .root_module = helper_module,
@@ -352,7 +331,7 @@ fn addMathAtan2Oracle(
     exe.root_module.addIncludePath(context.generated.softmenu_catalogs.dirname());
     exe.root_module.addIncludePath(context.generated.constant_pointers_h.dirname());
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "dep"), .files = build_common.decnumber_sources, .flags = core_c_flags });
-    const filtered_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const filtered_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = filtered_core_sources, .flags = core_c_flags });
 
     const helper_module = b.createModule(.{
@@ -367,14 +346,7 @@ fn addMathAtan2Oracle(
         .optimize = optimize,
     });
     helper_module.addImport("abi", helper_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, helper_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, helper_module, math_command_wrappers.focused_oracle_options);
     const helper_object = b.addObject(.{
         .name = "math-atan2-oracle-owned",
         .root_module = helper_module,
@@ -425,7 +397,7 @@ fn addMathAtanOracle(
     exe.root_module.addIncludePath(context.generated.softmenu_catalogs.dirname());
     exe.root_module.addIncludePath(context.generated.constant_pointers_h.dirname());
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "dep"), .files = build_common.decnumber_sources, .flags = core_c_flags });
-    const filtered_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const filtered_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = filtered_core_sources, .flags = core_c_flags });
 
     const helper_module = b.createModule(.{
@@ -440,14 +412,7 @@ fn addMathAtanOracle(
         .optimize = optimize,
     });
     helper_module.addImport("abi", helper_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, helper_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, helper_module, math_command_wrappers.focused_oracle_options);
     const helper_object = b.addObject(.{
         .name = "math-atan-oracle-owned",
         .root_module = helper_module,
@@ -498,7 +463,7 @@ fn addMathRealTrigPrimitivesOracle(
     exe.root_module.addIncludePath(context.generated.softmenu_catalogs.dirname());
     exe.root_module.addIncludePath(context.generated.constant_pointers_h.dirname());
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "dep"), .files = build_common.decnumber_sources, .flags = core_c_flags });
-    const filtered_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const filtered_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = filtered_core_sources, .flags = core_c_flags });
 
     const helper_module = b.createModule(.{
@@ -513,14 +478,7 @@ fn addMathRealTrigPrimitivesOracle(
         .optimize = optimize,
     });
     helper_module.addImport("abi", helper_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, helper_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, helper_module, math_command_wrappers.focused_oracle_options);
     const helper_object = b.addObject(.{
         .name = "math-real-trig-primitives-oracle-owned",
         .root_module = helper_module,
@@ -571,7 +529,7 @@ fn addMathCircularTrigOracle(
     exe.root_module.addIncludePath(context.generated.softmenu_catalogs.dirname());
     exe.root_module.addIncludePath(context.generated.constant_pointers_h.dirname());
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "dep"), .files = build_common.decnumber_sources, .flags = core_c_flags });
-    const filtered_core_sources = math_command_wrappers.filterCoreSources(b, context.raw_core_sources) catch @panic("filterCoreSources failed");
+    const filtered_core_sources = math_command_wrappers.filterOracleCoreSources(b, context.raw_core_sources) catch @panic("filterOracleCoreSources failed");
     exe.root_module.addCSourceFiles(.{ .root = build_common.upstreamPath(b, "src/c47"), .files = filtered_core_sources, .flags = core_c_flags });
 
     const helper_module = b.createModule(.{
@@ -586,14 +544,7 @@ fn addMathCircularTrigOracle(
         .optimize = optimize,
     });
     helper_module.addImport("abi", helper_abi_module);
-    // Give the focused oracle the whole mathematics option set at its host
-    // defaults, so the owners it compiles are the ones the sim compiles.
-    // export_public_ln_complex stays false: every one of these lanes already has a
-    // C lnComplex and lnComplexDirect to link -- the ln-complex differential the
-    // real ln.c bodies under their own names, the others the weak stubs in
-    // math_wrappers_eigen_link_stubs.c -- so an exported owner copy would be a
-    // second definition of each symbol.
-    math_command_wrappers.addBuildOptions(b, helper_module, .{ .export_public_ln_complex = false });
+    math_command_wrappers.addBuildOptions(b, helper_module, math_command_wrappers.focused_oracle_options);
     const helper_object = b.addObject(.{
         .name = "math-circular-trig-oracle-owned",
         .root_module = helper_module,
@@ -694,6 +645,25 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const t47_install = b.addInstallArtifact(t47, .{});
     const t47_step = b.step("t47", "Build the R47 simulator as upstream's make t47 builds it, installed as t47");
     t47_step.dependOn(&t47_install.step);
+
+    // Upstream's `make c47test` and `make r47test`: the files that
+    // src/hwSuite/tests/testSuiteList.txt names, run against a calculator on a
+    // serial port. The simulator's model and the calculator's must be the same.
+    const hwtest_port = b.option([]const u8, "hwtest-port", "Serial device of the calculator c47test and r47test drive");
+    for ([_]struct { name: []const u8, description: []const u8, simulator: *std.Build.Step.Compile }{
+        .{ .name = "c47test", .description = "Run upstream's hwSuite against a C47 (-Dhwtest-port=<device>)", .simulator = sim },
+        .{ .name = "r47test", .description = "Run upstream's hwSuite against an R47 (-Dhwtest-port=<device>)", .simulator = t47 },
+    }) |hwtest| {
+        const step = b.step(hwtest.name, hwtest.description);
+        const port = hwtest_port orelse {
+            step.dependOn(&b.addFail(b.fmt("{s} needs -Dhwtest-port=<serial device>", .{hwtest.name})).step);
+            continue;
+        };
+        const run_hwtest = b.addRunArtifact(hwtest.simulator);
+        run_hwtest.has_side_effects = true;
+        run_hwtest.addArgs(&.{ "--remote", port, "--hwtest" });
+        step.dependOn(&run_hwtest.step);
+    }
 
     const simulator_smoke_cmd = build_common.addBashCommandFmt(b,
         \\bash build/host/simulator_smoke.sh zig-out/bin/c47 C47
@@ -1331,7 +1301,12 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         "USER_R47",
         null,
         .{
-            .implementation = .{ .c = &.{ "build/tests/t47/t47_dsl_reference.c", "build/tests/t47/t47_value_reference.c" } },
+            .implementation = .{ .c = &.{
+                "build/tests/t47/t47_dsl_reference.c",
+                "build/tests/t47/t47_value_reference.c",
+                "build/tests/t47/t47_remote_reference.c",
+                "build/tests/t47/t47_hwtest_reference.c",
+            } },
             .jim = jim.add(b, context.host_target, optimize, null),
         },
     );
@@ -1451,6 +1426,10 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
             run.addFileArg(b.path("build/tests/t47/registers.t47"));
             for ([_][]const u8{ "args", "example", "opamp-mymenu", "prttext", "values" }) |script| {
                 run.addFileArg(build_common.upstreamPath(b, b.fmt("res/SCRIPTS/{s}.t47", .{script})));
+            }
+            run.addFileArg(b.path("build/tests/t47/hwtest_cases.txt"));
+            for ([_][]const u8{ "hwSuite/tests/testtest.txt", "testSuite/tests/xfn.txt" }) |test_file| {
+                run.addFileArg(build_common.upstreamPath(b, b.fmt("src/{s}", .{test_file})));
             }
             lane.step.dependOn(&run.step);
         }
@@ -1782,7 +1761,8 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
 
     const update_catalogs = b.addUpdateSourceFiles();
     update_catalogs.addCopyFileToSource(context.generated.softmenu_catalogs, build_common.upstreamPathString(b, "src/generated/softmenuCatalogs.h"));
-    const catalogs_step = b.step("catalogs", "Refresh generated softmenu catalogs");
+    update_catalogs.addCopyFileToSource(context.version_headers_dir.path(b, "unitTableIndices.h"), build_common.upstreamPathString(b, "src/generated/unitTableIndices.h"));
+    const catalogs_step = b.step("catalogs", "Refresh generated softmenu catalogs and unit row names");
     catalogs_step.dependOn(&update_catalogs.step);
 
     const update_testpgms = b.addUpdateSourceFiles();
@@ -1850,7 +1830,7 @@ fn addCleanStep(b: *std.Build) void {
         \\rm -rf "$u"/c47-windows* "$u"/c47-macos* "$u"/c47-linux* "$u"/c47-dmcp* "$u"/r47-dmcp*
         \\rm -rf "$u"/build "$u"/build.sim "$u"/build.dmcp "$u"/build.dmcp.* "$u"/build.dmcp5 "$u"/build.rel "$u"/build.rel.debug
         \\rm -rf "$u"/res/testPgms/ALLPGMS
-        \\rm -f "$u"/src/generated/*.c "$u"/src/generated/constantPointers.h "$u"/src/generated/softmenuCatalogs.h
+        \\rm -f "$u"/src/generated/*.c "$u"/src/generated/constantPointers.h "$u"/src/generated/softmenuCatalogs.h "$u"/src/generated/unitTableIndices.h
         \\rm -f "$u"/src_files_stamp "$u"/testPgms_stamp
         \\rm -rf .zig-cache zig-out
     , .{upstream_root});

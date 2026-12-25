@@ -92,6 +92,7 @@ def snap(font_path, grid=None, out_path=None, verbose=True):
                 moved += 1
         if moved:
             g.recalcBounds(glyf)                                    # coordinates changed, so refresh the cached glyph bounding box before save
+            font["hmtx"][name] = (font["hmtx"][name][0], g.xMin)    # keep the left side bearing equal to the new xMin, otherwise FontCreator moves the glyph back when it opens the font
             moved_total += moved
             if verbose:
                 print(f"  {name}: snapped {moved} point(s)")

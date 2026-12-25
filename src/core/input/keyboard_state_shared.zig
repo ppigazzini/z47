@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const units = @import("abi").units;
+
 pub fn implementation(comptime runtime: type) type {
     return struct {
+        /// The pending parameter of a UNITS or SI prefix cell, (op << 8) | row or slot.
+        /// Only a cell resolved in this press may execute; a press intercepted by TAM or
+        /// alpha must not leave a live parameter behind.
+        var unitsMenuParam: ?u16 = null;
+
         fn isGraphMode() bool {
             return runtime.calcMode == runtime.CM_PLOT_STAT or runtime.calcMode == runtime.CM_GRAPH;
         }
@@ -40,6 +47,7 @@ pub fn implementation(comptime runtime: type) type {
         pub fn keyReplacements(item: i16, item1: *i16, numlock_enabled: runtime.bool_t, f_shift: runtime.bool_t, g_shift: runtime.bool_t) runtime.bool_t {
             if (!(runtime.calcMode == runtime.CM_AIM or
                 runtime.calcMode == runtime.CM_EIM or
+                runtime.inNimUnitPart() or
                 runtime.calcMode == runtime.CM_PEM or
                 (runtime.tam.mode != 0 and runtime.tam.alpha) or
                 (runtime.calcMode == runtime.CM_ASSIGN and runtime.itemToBeAssigned == 0)))
@@ -128,6 +136,11 @@ pub fn implementation(comptime runtime: type) type {
                     item = item_;
                 } else {
                     item = determineFunctionKeyItem_C47(data, runtime.shiftF, runtime.shiftG);
+                    if (runtime.option_unit_algebra and runtime.inNimUnitPart() and item >= 0) {
+                        unitPartSoftkey(item);
+                        runtime.refreshScreen(127);
+                        return;
+                    }
                     if (runtime.calcMode == runtime.CM_NIM and (item == runtime.ITM_HASH_JM or item == runtime.ITM_toINT)) {
                         runtime.addItemToNimBuffer(item);
                         item = runtime.ITM_NOP;
@@ -419,6 +432,11 @@ pub fn implementation(comptime runtime: type) type {
                                                         }
                                                     }
                                                 }
+                                            } else if (runtime.option_unit_algebra and item == units.ITM_UNITOP and runtime.dynamicMenuItem > -1) { // an assigned UNITS cell pressed from a user menu: capture the cell, not bare UNIT.OP
+                                                var opParam: u16 = undefined;
+                                                if (runtime.unitOpAssignDecode(runtime.dynmenuGetLabel(runtime.dynamicMenuItem), &opParam)) {
+                                                    item = @intCast(units.ASSIGN_UNITS + @as(i32, opParam));
+                                                }
                                             } else if (item == runtime.ITM_RCL and runtime.dynamicMenuItem > -1) {
                                                 const varCatalogItem = runtime.dynmenuGetLabel(runtime.dynamicMenuItem);
                                                 if (runtime.strcmp(varCatalogItem, "RCL") != 0) {
@@ -447,23 +465,27 @@ pub fn implementation(comptime runtime: type) type {
                                             runtime.assignGetName2();
                                         }
                                     } else {
-                                        runtime.runFunction(item);
+                                        const keyLive = !(runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) and item > 0;
 
-                                        // Double execution when a custom conversion: additional to the
-                                        // runFunction which operated the 'normal' conversion (keyboard.c:1384)
-                                        if (!(runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) and runtime.calcMode != runtime.CM_PEM and item > 0 and runtime.isItemConversion(item)) {
-                                            var itemNrPair: i16 = undefined;
-                                            runtime.executionConversionPartner(item, &itemNrPair, null);
-                                            if (itemNrPair != 0) { // non-zero = custom non-standard pair needing the round-trip via SI
-                                                if (!runtime.getSystemFlag(runtime.FLAG_HPCONV)) { // normal CONV_HP clear
-                                                    runtime.runConversionToSI(item);
-                                                    runtime.runConversionFromSI(itemNrPair);
-                                                } else { // flipped CONV_HP set
-                                                    runtime.runFunction(runtime.conversionPartner(item, null, null, null));
-                                                    runtime.runConversionToSI(itemNrPair);
-                                                    runtime.runConversionFromSI(runtime.conversionPartner(item, null, null, null));
+                                        if (!(runtime.option_unit_algebra and keyLive and runUnitsCell(item))) {
+                                            runtime.runFunction(item);
+
+                                            // Double execution when a custom conversion: additional to the
+                                            // runFunction which operated the 'normal' conversion
+                                            if (keyLive and runtime.calcMode != runtime.CM_PEM and runtime.isItemConversion(item)) {
+                                                var itemNrPair: i16 = undefined;
+                                                runtime.executionConversionPartner(item, &itemNrPair, null);
+                                                if (itemNrPair != 0) { // non-zero = custom non-standard pair needing the round-trip via SI
+                                                    if (!runtime.getSystemFlag(runtime.FLAG_HPCONV)) { // normal CONV_HP clear
+                                                        runtime.runConversionToSI(item);
+                                                        runtime.runConversionFromSI(itemNrPair);
+                                                    } else { // flipped CONV_HP set
+                                                        runtime.runFunction(runtime.conversionPartner(item, null, null, null));
+                                                        runtime.runConversionToSI(itemNrPair);
+                                                        runtime.runConversionFromSI(runtime.conversionPartner(item, null, null, null));
+                                                    }
+                                                    runtime.temporaryInformation = runtime.TI_CONV_MENU_STR;
                                                 }
-                                                runtime.temporaryInformation = runtime.TI_CONV_MENU_STR;
                                             }
                                         }
 
@@ -493,6 +515,46 @@ pub fn implementation(comptime runtime: type) type {
             }
             runtime.refreshScreen(114);
             runtime.screenUpdatingMode &= ~runtime.SCRUPD_ONE_TIME_FLAGS;
+        }
+
+        /// A softkey while the unit of a number is typed: a letter goes into the unit
+        /// part, anything else runs (the prefixes, the case and numlock toggles).
+        fn unitPartSoftkey(item: i16) void {
+            if (item >= runtime.ITM_A and item <= runtime.ITM_z_DOT) {
+                if (runtime.calcMode == runtime.CM_PEM) {
+                    runtime.addStepInProgram(item);
+                } else {
+                    runtime.addItemToNimBuffer(item);
+                }
+                runtime.lastKeyItemDetermined = runtime.ITM_NOP;
+                return;
+            }
+            // What changes the stack takes the number: its entry closes first, as on a hard key.
+            if (runtime.calcMode == runtime.CM_NIM and item != runtime.ITM_NOP and (runtime.indexOfItemsStatus(item) & US_STATUS) != US_UNCHANGED) {
+                if (runtime.nimUnitPartValid()) {
+                    runtime.closeNim();
+                }
+                if (runtime.calcMode == runtime.CM_NIM) { // the unit is refused and its entry stays open
+                    return;
+                }
+            }
+            runtime.runFunction(item);
+        }
+        const US_STATUS: u16 = 0x000c;
+        const US_UNCHANGED: u16 = 2 << 2;
+
+        /// A UNITS or SI prefix cell: the parameter is decided, no TAM. False for any
+        /// other item, which the caller runs.
+        fn runUnitsCell(item: i16) bool {
+            if (item != units.ITM_UNITOP and item != units.ITM_UNITPFX) return false;
+            const param = unitsMenuParam orelse return false;
+            unitsMenuParam = null;
+            if (runtime.calcMode != runtime.CM_PEM) {
+                runtime.reallyRunFunction(item, param);
+            } else if (!runtime.getSystemFlag(runtime.FLAG_ALPHA)) { // inserting into an alpha literal would swallow the step: the press is ignored
+                runtime.insertNumericParamItemInProgram(item, param); // the cursor lands on the inserted step, after the current one
+            }
+            return true;
         }
 
         // keyboard.c CatalogMenus[] (398-423): menus closed on a real CAT entry.
@@ -659,7 +721,7 @@ pub fn implementation(comptime runtime: type) type {
                 return runtime.ITM_NOP;
             }
 
-            if (runtime.tam.mode == 0 and (runtime.calcMode == runtime.CM_NIM or runtime.calcMode == runtime.CM_NORMAL) and (runtime.lastIntegerBase >= 2 and runtime.getSystemFlag(runtime.FLAG_TOPHEX)) and (key_no >= 0 and key_no <= 5)) {
+            if (runtime.tam.mode == 0 and (runtime.calcMode == runtime.CM_NIM or runtime.calcMode == runtime.CM_NORMAL) and (runtime.lastIntegerBase >= 2 and runtime.getSystemFlag(runtime.FLAG_TOPHEX) and !runtime.inNimUnitPart()) and (key_no >= 0 and key_no <= 5)) {
                 result = if (runtime.shiftF) key.fShifted else if (runtime.shiftG) key.gShifted else key.primaryAim;
                 switch (result) {
                     runtime.ITM_SHIFTf, runtime.ITM_SHIFTg, runtime.KEY_fg => result = runtime.ITM_NOP,
@@ -687,6 +749,8 @@ pub fn implementation(comptime runtime: type) type {
                 }
             } else if (runtime.tam.mode != 0) {
                 result = key.primaryTam;
+            } else if (runtime.inNimUnitPart()) {
+                result = if (runtime.shiftF) key.fShiftedAim else if (runtime.shiftG) key.gShiftedAim else key.primaryAim;
             } else if (runtime.calcMode == runtime.CM_NORMAL or runtime.calcMode == runtime.CM_NIM or runtime.calcMode == runtime.CM_MIM or runtime.calcMode == runtime.CM_FONT_BROWSER or runtime.calcMode == runtime.CM_FLAG_BROWSER or runtime.calcMode == runtime.CM_ASN_BROWSER or runtime.calcMode == runtime.CM_REGISTER_BROWSER or runtime.calcMode == runtime.CM_BUG_ON_SCREEN or runtime.calcMode == runtime.CM_CONFIRMATION or runtime.calcMode == runtime.CM_PEM or isGraphMode() or runtime.calcMode == runtime.CM_ASSIGN or runtime.calcMode == runtime.CM_TIMER or runtime.calcMode == runtime.CM_LISTXY) {
                 result = if (runtime.shiftF) key.fShifted else if (runtime.shiftG) key.gShifted else key.primary;
                 if (runtime.calcMode == runtime.CM_REGISTER_BROWSER) {
@@ -816,6 +880,7 @@ pub fn implementation(comptime runtime: type) type {
             // PC_BUILD jm_show_comment tracing dropped.
             var item: i16 = runtime.ITM_NOP;
             runtime.dynamicMenuItem = -1;
+            unitsMenuParam = null;
             const itemShift: i16 = if (shiftF) 6 else if (shiftG) 12 else 0;
             const fn_: i16 = @as(i16, data[0]) - '0' - 1;
             const menuId: i16 = runtime.softmenuStack[0].softmenuId;
@@ -823,6 +888,41 @@ pub fn implementation(comptime runtime: type) type {
 
             if (runtime.isBaseBlank(menuId)) {
                 return item;
+            }
+
+            if (runtime.option_unit_algebra) {
+                // A live press has the row in itemShift; the double-tap deferral has reset the
+                // shifts and folded the row into fn (execFnTimeout).
+                const op: u16 = @intCast(@divTrunc(itemShift, 6) + @divTrunc(fn_, 6));
+                const pos: usize = @intCast(@divTrunc(firstItem, 18) * 6 + @rem(fn_, 6));
+                const menuItem = -runtime.softmenu[@intCast(menuId)].menuItem;
+
+                // A unit group menu: the cell names the unit, the row the operation. The lookup
+                // is the membership test, so a group added to unitsMenus is decodable here.
+                if (runtime.unitsMenuOf(menuItem)) |menu| {
+                    if (op <= 2 and pos < menu.count) {
+                        const param = units.opParam(op, menu.units[pos]);
+                        // A UNITS cell is its unit and its row: ASN captures both in one
+                        // pseudo-item, stored as the label the cell renders and resolved back at
+                        // press time.
+                        if (runtime.calcMode == runtime.CM_ASSIGN) {
+                            return @intCast(units.ASSIGN_UNITS + @as(i32, param));
+                        }
+                        unitsMenuParam = param;
+                        item = units.ITM_UNITOP;
+                    }
+                    return item;
+                }
+
+                // The cell names the prefix, the row selects set it or convert to it. ASN takes
+                // no cell of this menu: the assignment would lose the row.
+                if (menuItem == units.MNU_U_PREFIX) {
+                    if (runtime.calcMode != runtime.CM_ASSIGN and op <= units.UNIT_PFX_CONVERT and pos < runtime.unitPrefixMenuCount()) {
+                        unitsMenuParam = units.opParam(op, runtime.unitPrefixSlotOfCell(@intCast(pos)));
+                        item = units.ITM_UNITPFX;
+                    }
+                    return item;
+                }
             }
 
             switch (-runtime.softmenu[@intCast(menuId)].menuItem) {
@@ -1016,25 +1116,20 @@ pub fn implementation(comptime runtime: type) type {
                 const local_step_number = runtime.currentLocalStepNumber;
                 const program_number = runtime.currentProgramNumber;
                 const fd_local_step_number = runtime.firstDisplayedLocalStepNumber;
-                const in_ram = runtime.programList[@as(usize, runtime.currentProgramNumber) - 1].step > 0;
-                if (in_ram) {
-                    const off: usize = runtime.freeProgramBytes & 0xfffc;
-                    runtime.currentStep += off;
-                    runtime.firstDisplayedStep += off;
-                    runtime.beginOfCurrentProgram += off;
-                    runtime.endOfCurrentProgram += off;
-                }
+                const off: usize = runtime.freeProgramBytes & 0xfffc;
+                runtime.currentStep += off;
+                runtime.firstDisplayedStep += off;
+                runtime.beginOfCurrentProgram += off;
+                runtime.endOfCurrentProgram += off;
                 runtime.freeProgramBytes &= 0x03;
                 runtime.resizeProgramMemory(runtime.toBlocks(new_program_size));
                 runtime.scanLabelsAndPrograms();
-                if (in_ram) {
-                    runtime.currentLocalStepNumber = local_step_number;
-                    runtime.currentProgramNumber = program_number;
-                    runtime.firstDisplayedLocalStepNumber = fd_local_step_number;
-                    runtime.defineCurrentStep();
-                    runtime.defineFirstDisplayedStep();
-                    runtime.defineCurrentProgramFromCurrentStep();
-                }
+                runtime.currentLocalStepNumber = local_step_number;
+                runtime.currentProgramNumber = program_number;
+                runtime.firstDisplayedLocalStepNumber = fd_local_step_number;
+                runtime.defineCurrentStep();
+                runtime.defineFirstDisplayedStep();
+                runtime.defineCurrentProgramFromCurrentStep();
             }
             return true;
         }
@@ -1283,7 +1378,7 @@ pub fn implementation(comptime runtime: type) type {
                                 if (runtime.tam.alpha and runtime.tam.mode != runtime.TM_NEWMENU) {
                                     runtime.assignLeaveAlpha();
                                     runtime.assignGetName2();
-                                } else if (runtime.tam.alpha) {
+                                } else {
                                     runtime.tamBuffer[0] = 0;
                                 }
                             }
@@ -1520,6 +1615,10 @@ pub fn implementation(comptime runtime: type) type {
                                             runtime.addItemToNimBuffer(runtime.ITM_toINT);
                                             runtime.refreshRegisterLine(runtime.REGISTER_X);
                                             runtime.keyActionProcessed = true;
+                                        } else if (runtime.inNimUnitPart()) { // the unit of a number is typed: alpha keys, shown on the press as in AIM
+                                            runtime.screenUpdatingMode &= ~(runtime.SCRUPD_MANUAL_STACK | runtime.SCRUPD_SKIP_STACK_ONE_TIME);
+                                            processAimInput(item); // sets keyActionProcessed
+                                            runtime.refreshRegisterLine(runtime.AIM_REGISTER_LINE);
                                         } else {
                                             runtime.addItemToNimBuffer(item);
                                         }
@@ -1834,6 +1933,10 @@ pub fn implementation(comptime runtime: type) type {
             }
             switch (effective_calc_mode) {
                 runtime.CM_NORMAL => {
+                    // The ENTER that closed a unit typed into a number only ends the entry, no
+                    // duplicate into Y (Plus42's rule): the operator keys are letters while the
+                    // unit is typed, so 3_m ENTER 5_ft + adds them.
+                    const unitEntry = runtime.nimUnitWhenButtonPressed and runtime.programRunStop != runtime.PGM_RUNNING;
                     if (!runtime.getSystemFlag(runtime.FLAG_ERPN) or
                         (!runtime.nimWhenButtonPressed and runtime.programRunStop != runtime.PGM_RUNNING) or
                         (runtime.getSystemFlag(runtime.FLAG_ERPN) and runtime.programRunStop == runtime.PGM_RUNNING))
@@ -1844,19 +1947,21 @@ pub fn implementation(comptime runtime: type) type {
                             keyEnterUndoDisabled();
                             return;
                         }
-                        runtime.liftStack();
-                        if (runtime.lastErrorCode == runtime.ERROR_RAM_FULL) {
-                            keyEnterRamFull();
-                            return;
-                        }
-                        runtime.copySourceRegisterToDestRegister(runtime.REGISTER_Y, runtime.REGISTER_X);
-                        if (runtime.lastErrorCode == runtime.ERROR_RAM_FULL) {
-                            keyEnterRamFull();
-                            return;
+                        if (!unitEntry) {
+                            runtime.liftStack();
+                            if (runtime.lastErrorCode == runtime.ERROR_RAM_FULL) {
+                                keyEnterRamFull();
+                                return;
+                            }
+                            runtime.copySourceRegisterToDestRegister(runtime.REGISTER_Y, runtime.REGISTER_X);
+                            if (runtime.lastErrorCode == runtime.ERROR_RAM_FULL) {
+                                keyEnterRamFull();
+                                return;
+                            }
                         }
                     }
 
-                    if (runtime.getSystemFlag(runtime.FLAG_ERPN)) {
+                    if (runtime.getSystemFlag(runtime.FLAG_ERPN) or unitEntry) { // the unit entry leaves the lift enabled, so the next number lifts as in eRPN
                         runtime.setSystemFlag(runtime.FLAG_ASLIFT);
                     } else {
                         runtime.clearSystemFlag(runtime.FLAG_ASLIFT);
@@ -2189,7 +2294,7 @@ pub fn implementation(comptime runtime: type) type {
                         runtime.lastErrorCode = 0;
                         break :pem;
                     }
-                    if (runtime.getSystemFlag(runtime.FLAG_ALPHA) and runtime.tam.mode == 0) {
+                    if ((runtime.getSystemFlag(runtime.FLAG_ALPHA) or runtime.inNimUnitPart()) and runtime.tam.mode == 0) {
                         if (runtime.isAlphaSubmenu(0)) {
                             runtime.popSoftmenu(); // Alpha sub-menu: just pop it
                             break :pem;
@@ -2207,6 +2312,9 @@ pub fn implementation(comptime runtime: type) type {
                             break :pem;
                         } else {
                             runtime.pemCloseNumberInput();
+                            if (runtime.inNimUnitPart()) { // a unit that is not one keeps the entry open under its error, as in NIM
+                                break :pem;
+                            }
                         }
                         runtime.aimBuffer[0] = 0;
                         runtime.fnBst(runtime.NOPARAM); // restore PGM pointer

@@ -15,6 +15,7 @@
 const std = @import("std");
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 // trimLeadingSpace (stringFuncs owner) strips the leading FRONTSPACE from a
 // formatted number before appending it to a string.
@@ -155,6 +156,9 @@ pub export fn addError() callconv(.c) void {
     runtime.moreInfoOnError("In function fnAdd:", message, second, null);
 }
 
+/// The sums of a string and a unit value, which the unit algebra calls.
+pub const unit_string_sums: abi.units.StringSums = .{ .addStriUnit = addStriUnit, .addRegYStri = addRegYStri };
+
 pub export fn fnAdd(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
 
@@ -162,6 +166,9 @@ pub export fn fnAdd(unused_but_mandatory_parameter: u16) callconv(.c) void {
         return;
     }
 
+    if (comptime runtime.option_unit_algebra) {
+        if (unit_hooks.dispatchDyadic(abi.units.UNIT_DYA_ADD, &unit_string_sums)) return;
+    }
     addition[runtime.getRegisterDataType(runtime.REGISTER_X)][runtime.getRegisterDataType(runtime.REGISTER_Y)]();
 
     runtime.adjustResult(runtime.REGISTER_X, true, true, runtime.REGISTER_X, runtime.REGISTER_Y, -1);
@@ -176,7 +183,11 @@ pub export fn addRegYStri() callconv(.c) void {
     _ = runtime.reallocateRegister(runtime.REGISTER_Y, runtime.dtString, toBlocks(@intCast(len)), runtime.amNone);
     _ = runtime.xcopy(registerStringData(runtime.REGISTER_Y), &tmp, @intCast(len));
 
-    addition[runtime.getRegisterDataType(runtime.REGISTER_X)][runtime.getRegisterDataType(runtime.REGISTER_Y)]();
+    // A unit value renders its text through the algebra, not the matrix.
+    const unit_sum = if (comptime runtime.option_unit_algebra) unit_hooks.dyadicCore(abi.units.UNIT_DYA_ADD, &unit_string_sums) else false;
+    if (!unit_sum) {
+        addition[runtime.getRegisterDataType(runtime.REGISTER_X)][runtime.getRegisterDataType(runtime.REGISTER_Y)]();
+    }
 
     runtime.copySourceRegisterToDestRegister(runtime.REGISTER_X, runtime.REGISTER_Y);
     runtime.copySourceRegisterToDestRegister(TEMP_REGISTER_1, runtime.REGISTER_X);
@@ -545,6 +556,25 @@ pub export fn addStriCplx() callconv(.c) void {
         @intCast(runtime.currentAngularMode),
         runtime.getSystemFlag(FLAG_POLAR),
         abi.register_tag.EXP_STEP_OFF,
+    );
+    trimLeadingSpace(runtime.tmpString);
+    addString(runtime.tmpString);
+}
+
+/// Y(string) + X(unit value) ==> X(string). The text is the one the stack shows: the
+/// digits as addStriReal renders them, an underscore, the unit expression. The unit
+/// algebra calls it; no cell of the matrix does.
+pub fn addStriUnit() void {
+    unit_hooks.valueToDisplayString(
+        abi.registerReal34(runtime.REGISTER_X),
+        abi.registerUnitBlob(runtime.REGISTER_X),
+        runtime.tmpString,
+        &runtime.standardFont,
+        SCREEN_WIDTH,
+        NUMBER_OF_DISPLAY_DIGITS,
+        !LIMITEXP,
+        FRONTSPACE,
+        FULLIRFRAC,
     );
     trimLeadingSpace(runtime.tmpString);
     addString(runtime.tmpString);

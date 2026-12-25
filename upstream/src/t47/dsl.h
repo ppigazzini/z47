@@ -12,6 +12,7 @@ void initDSL(void);
 int executeScript(const char *scriptFile);
 void cleanupDSL(void);
 int executeCommand(const char *command);
+int executeHwtest(const char *path);
 
 extern const char* dslOpsFileName;
 

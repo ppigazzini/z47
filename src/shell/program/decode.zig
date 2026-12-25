@@ -23,6 +23,7 @@ const builtin = @import("builtin");
 const frontier_build_options = @import("frontier_build_options");
 const frontier_print = @import("../print/print.zig");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 const ir_printing: bool = frontier_build_options.ir_printing;
 
 // TO_QSPI data tables go to the executable QSPI region on old_hw DM42.
@@ -120,6 +121,7 @@ const STRING_COMPLEX34: u8 = 10;
 const STRING_TIME: u8 = 11;
 const STRING_DATE: u8 = 12;
 const STRING_ANGLE_RADIAN: u8 = 18;
+const STRING_UNIT_REAL34: u8 = 23;
 const STRING_ANGLE_GRAD: u8 = 19;
 const STRING_ANGLE_DEGREE: u8 = 20;
 const STRING_ANGLE_DMS: u8 = 21;
@@ -130,6 +132,9 @@ const ITM_REG_M: u16 = 2336;
 const SFL_TDM24: u16 = 463;
 const SFL_MONIT: u16 = 2251;
 const ITM_PNORM: u16 = 2704;
+const units = abi.units;
+const ITM_UNITOP: u16 = units.ITM_UNITOP;
+const ITM_UNITPFX: u16 = units.ITM_UNITPFX;
 const ITM_INFINITY: u16 = 924; // pNorm_inf_RNORM
 const ITM_INTEGRAL: u16 = 1700;
 const ITM_INTEGRAL_YX: u16 = 1690;
@@ -167,7 +172,7 @@ const NOIRFRAC: c_int = 0; // irfracOption_t
 const multiply_param: u16 = 0; // typeDefinitions.h: multiply = 0
 const divide_param: u16 = 0x8000; // typeDefinitions.h: divide = 0x8000
 
-const LAST_ITEM: u32 = 3541;
+const LAST_ITEM: u32 = 3616;
 
 // STD_* glyph strings (fonts.h).
 const STD_RIGHT_ARROW = "\xa1\x92";
@@ -249,6 +254,12 @@ extern const standardFont: font_t;
 
 extern fn strlen(s: [*c]const u8) usize;
 extern fn strcat(dst: [*c]u8, src: [*c]const u8) [*c]u8;
+extern fn strchr(s: [*c]const u8, c: c_int) [*c]u8;
+// The unit engine; reached only under option_unit_algebra.
+extern fn numMasterUnits() u8;
+extern fn numUnitPrefixes() u8;
+extern fn unitSymbolOf(idx: u8) [*:0]const u8;
+extern fn unitPrefixLabelOfSlot(slot: u8) [*:0]const u8;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn sprintf(buf: [*c]u8, fmt: [*:0]const u8, ...) c_int;
 extern fn getSystemFlag(sf: c_int) bool;
@@ -508,6 +519,17 @@ fn decodeOp(paramAddress_arg: [*c]u8, opCode: u16, op: [*c]const u8, paramMode: 
                 } else {
                     if (opCode == ITM_PNORM and (@as(u32, opParam) * 256) + paramAddress[0] == ITM_INFINITY) {
                         abi.fmtBufZ(tmpString[0..2560], "{s} {s}", .{ std.mem.span(op), std.mem.span(@as([*c]const u8, STD_INFINITY)) });
+                    } else if (option_unit_algebra and opCode == ITM_UNITOP and opParam <= units.UNIT_OP_DIVIDE and paramAddress[0] < numMasterUnits()) {
+                        // the high byte is the operation, the low the unit
+                        const opMark: [*:0]const u8 = switch (opParam) {
+                            units.UNIT_OP_CONVERT => STD_RIGHT_ARROW,
+                            units.UNIT_OP_DIVIDE => "/",
+                            else => STD_CROSS,
+                        };
+                        abi.fmtBufZ(tmpString[0..2560], "{s} {s}{s}", .{ std.mem.span(op), opMark, unitSymbolOf(paramAddress[0]) });
+                    } else if (option_unit_algebra and opCode == ITM_UNITPFX and opParam <= units.UNIT_PFX_CONVERT and paramAddress[0] <= numUnitPrefixes()) {
+                        const opMark: [*:0]const u8 = if (opParam == units.UNIT_PFX_CONVERT) STD_RIGHT_ARROW else STD_CROSS;
+                        abi.fmtBufZ(tmpString[0..2560], "{s} {s}{s}", .{ std.mem.span(op), opMark, unitPrefixLabelOfSlot(paramAddress[0]) });
                     } else {
                         abi.fmtBufZ(tmpString[0..2560], "{s} {d}", .{ std.mem.span(op), (@as(u32, opParam) * 256) + @as(u32, paramAddress[0]) });
                     }
@@ -721,6 +743,19 @@ fn decodeLiteral(literalAddress_arg: [*c]u8) void {
         STRING_REAL34 => {
             getStringLabelOrVariableName(literalAddress);
             _decodeNumeral(tmpString, tmpStringLabelOrVariableName, false, null, null);
+        },
+
+        STRING_UNIT_REAL34 => { // the number, then the unit part as typed behind its underscore; listed on every build
+            getStringLabelOrVariableName(literalAddress);
+            const underscore = strchr(tmpStringLabelOrVariableName, '_');
+            if (underscore != null) {
+                underscore[0] = 0;
+            }
+            _decodeNumeral(tmpString, tmpStringLabelOrVariableName, false, null, null);
+            if (underscore != null) {
+                underscore[0] = '_';
+                _ = strcat(tmpString, underscore);
+            }
         },
 
         STRING_ANGLE_RADIAN, STRING_ANGLE_GRAD, STRING_ANGLE_DEGREE, STRING_ANGLE_MULTPI => {

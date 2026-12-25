@@ -16,6 +16,7 @@
 const std = @import("std");
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -125,6 +126,7 @@ extern const numericFont: font_t;
 // Function externs
 // ---------------------------------------------------------------------------
 extern fn strlen(s: [*c]const u8) usize;
+extern fn unitValueToDisplayString(real34: *const abi.Real34, blob: *const abi.units.UnitBlob, out: [*:0]u8, font: *const abi.Font, maxWidth: i16, digits: i16, limitExponent: bool, frontSpace: bool, limitIrfrac: c_int) void; // reached only under option_unit_algebra
 extern fn sprintf(buf: [*c]u8, fmt: [*:0]const u8, ...) c_int;
 extern fn indirectAddressing(regist: calcRegister_t, parameterType: u16, minValue: i16, maxValue: i16, tryAllocate: bool) i16;
 extern fn findNamedVariable(variableName: [*c]const u8) calcRegister_t;
@@ -359,7 +361,10 @@ fn _setCaption(keyNum: u16) void {
             dtConfig => {
                 _ = frontier_char_string.xcopy(tmpString, "Configu", 8);
             },
-            else => {
+            else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) {
+                // no space in front: a caption has 7 glyphs, 25.0_km
+                unitValueToDisplayString(regReal34(stringRegister), abi.registerUnitBlob(stringRegister), tmpString, &standardFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, !LIMITEXP, !FRONTSPACE, NOIRFRAC);
+            } else {
                 tmpString[0] = 0;
             },
         }

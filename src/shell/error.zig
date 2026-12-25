@@ -275,8 +275,8 @@ const errorMessageTexts = [NUMBER_OF_ERROR_CODES][]const u8{
     "Invalid counter register", // 73  ERROR_INVALID_COUNTER_REGISTER
     "Step of zero", // 74  ERROR_STEP_OF_ZERO
     "Data not initialized", // 75  ERROR_NOT_INITIALIZED
-    "", // 76
-    "", // 77
+    "Any value satisfies these inputs", // 76  ERROR_MULTIPLE_SOLUTIONS
+    "Invalid unit expression", // 77  ERROR_INVALID_UNIT
     "", // 78
     "", // 79
     "", // 80

@@ -34,7 +34,6 @@ const code_section = abi.codeSection(frontier_build_options.dmcp_build and front
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 const dmcp_build: bool = frontier_build_options.dmcp_build;
 const old_hw: bool = frontier_build_options.old_hw;
-const testsuite_build: bool = frontier_build_options.is_testsuite_build;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1551,12 +1550,24 @@ pub export fn fnGetWeekOfYearRule(unusedButMandatoryParameter: u16) linksection(
     temporaryInformation = TI_WOY_RULE;
 }
 
-// True only inside fnSNAP, so a stored capture hash does not move with the
-// calendar. Frozen on 2000-01-01 12:34 fixed, to avoid changes by host timezone.
+// True inside fnSNAP under the testSuite, so a stored capture hash does not move
+// with the calendar, and after freezeTestClock. Frozen on 2000-01-01 12:34 fixed, to
+// avoid changes by host timezone.
 pub export var testClockFrozen: bool = false;
-const testClock: Tm = .{ .sec = 0, .min = 34, .hour = 12, .mday = 1, .mon = 0, .year = 100, .wday = 6, .yday = 0, .isdst = 0 };
+var testClock: Tm = .{ .sec = 0, .min = 34, .hour = 12, .mday = 1, .mon = 0, .year = 100, .wday = 6, .yday = 0, .isdst = 0 };
 
-// The host clock, with the testSuite freeze applied.
+// Fixes the rendered date for t47's freezeclock, so that the snaps of a capture
+// script stop moving with the calendar; the time stays the fixed 12:34. Host only.
+fn freezeTestClock(year: u32, month: u32, day: u32) callconv(.c) void {
+    testClock.year = @bitCast(year -% 1900);
+    testClock.mon = @bitCast(month -% 1);
+    testClock.mday = @bitCast(day);
+    testClockFrozen = true;
+}
+comptime {
+    if (!dmcp_build) @export(&freezeTestClock, .{ .name = "freezeTestClock" });
+}
+
 // Today's local date as YYYY-MM-DD, read from the host clock. Host only: the
 // firmware has no localtime.
 pub fn isoDateToday(buf: *[11]u8) []const u8 {
@@ -1565,8 +1576,9 @@ pub fn isoDateToday(buf: *[11]u8) []const u8 {
     return buf[0..len];
 }
 
+// The host clock, with the freeze applied.
 fn localTimeInfo(epoch: *const i64) *const Tm {
-    if (testsuite_build and testClockFrozen) {
+    if (testClockFrozen) {
         return &testClock;
     }
     return localtime(epoch);

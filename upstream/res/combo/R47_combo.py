@@ -6,12 +6,17 @@ if(len(sys.argv) >= 1):
   Version = sys.argv[1]
 else:
   Version = "TEST"
+
+if(len(sys.argv) > 2):
+  Model = sys.argv[2]
+else:
+  Model = "R47"
   
 dmcp   = "DMCP5_flash_3.58"   # DMCP version - to be updated for a new DMPC version
 
 path1  = dmcp + ".bin"
-path2  = "R47.pg5"
-output = dmcp + "_R47-" + Version + ".bin"
+path2  = Model + ".pg5"
+output = dmcp + "_" + Model + "-" + Version + ".bin"
 FwName = Version
 
 addrData2 = 0xA0000

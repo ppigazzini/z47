@@ -29,6 +29,7 @@ const angularMode_t = c_int;
 
 const real34_t = abi.Real34;
 const abi = @import("abi"); // shared ABI bindings
+const frontier_bufferize = @import("../display/bufferize.zig");
 const frontier_char_string = @import("../display/text/char_string.zig");
 const frontier_debug = @import("../debug.zig");
 const frontier_decode = @import("decode.zig");
@@ -100,7 +101,7 @@ const vmNormal: c_int = 0;
 
 const STD_SPACE_EM = "\xa0\x03";
 
-const LAST_ITEM: u32 = 3541;
+const LAST_ITEM: u32 = 3616;
 
 // ---------------------------------------------------------------------------
 // Constant blob
@@ -375,6 +376,9 @@ pub export fn fnBst(unusedButMandatoryParameter: u16) callconv(.c) void {
                 return;
             } else {
                 frontier_manage.pemCloseNumberInput();
+                if (frontier_bufferize.inNimUnitPart()) { // the unit is refused and its entry is still open, as after EXIT
+                    return;
+                }
             }
             aimBuffer[0] = 0;
             currentLocalStepNumber -= 1;
@@ -451,6 +455,9 @@ pub export fn fnSst(unusedButMandatoryParameter: u16) callconv(.c) void {
                 return;
             } else {
                 frontier_manage.pemCloseNumberInput();
+                if (frontier_bufferize.inNimUnitPart()) { // the unit is refused and its entry is still open, as after EXIT
+                    return;
+                }
             }
             aimBuffer[0] = 0;
             currentLocalStepNumber -= 1;

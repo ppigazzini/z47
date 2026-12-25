@@ -114,6 +114,8 @@ const SIZE_PAIRS = .{
     .{ c.forLoop_t, abi.ForLoop, "ForLoop" },
     .{ c.rectToPolarCache_t, abi.RectToPolarCache, "RectToPolarCache" },
     .{ c.snap_t, abi.RegisterSnapshot, "RegisterSnapshot" },
+    .{ c.unitTerm_t, abi.units.UnitTerm, "UnitTerm" },
+    .{ c.unitBlob_t, abi.units.UnitBlob, "UnitBlob" },
 };
 
 // The abi extern structs no C type mirrors one-to-one, each with the reason.

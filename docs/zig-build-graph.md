@@ -60,6 +60,8 @@ build-registration slices shared by the host and firmware domains.
 | `../build/host/jim.zig` | Jim Tcl as a static library, from upstream's Meson source list and its per-OS `jimautoconf` header, and `addBinding`, the module that carries the translated `jim.h`; the executable that runs the code links the library |
 | `../build/host/jim_runtime.zig` | z47's binding over Jim's API, in `jim.h`'s spellings, for the T47 DSL |
 | `../build/host/t47_dsl.zig` | the Zig owner of upstream's `src/t47/dsl.c`: the T47 DSL's commands, its script and command runners, and the catalog registered as commands, built as an object by `addT47Object` |
+| `../build/host/t47_remote.zig` | the Zig owner of upstream's `src/t47/remote.c`: the serial link of `--remote`, imported by `t47_dsl.zig` |
+| `../build/host/t47_hwtest.zig` | the Zig owner of upstream's `src/t47/hwtest.c`: the test-file runner of `--hwtest`, imported by `t47_dsl.zig` |
 | `../build/host/t47_value.zig` | the Zig owner of upstream's `src/t47/value.c`: the T47 DSL's argument and value parsing and its register printing, built as an object by `addT47Object` |
 | `../build/host/gtk_*.zig` | Zig GTK 3 host layer that replaces the imported `../upstream/src/c47-gtk` C |
 | `../build/firmware.zig` | firmware orchestration, SDK integration, CRC helper, cross-GMP bootstrap, and the DM42 per-package `OPTION_*` table (`dm42Package`) |
@@ -135,8 +137,9 @@ come from `Config` values in `firmware.zig` and reach `b.step` through
 
 [build-and-source-layout.md](build-and-source-layout.md) lists the
 project-specific options and their defaults, and `zig build --help` is
-authoritative. `../build.zig` parses all of them except `-Dpgm`, which
-`../build/host/steps.zig` registers for `pgm_run`; `-Ddmcp-package` reaches only
+authoritative. `../build.zig` parses all of them except `-Dpgm` and
+`-Dhwtest-port`, which `../build/host/steps.zig` registers for `pgm_run` and for
+`c47test` and `r47test`; `-Ddmcp-package` reaches only
 `dmcp`, `dmcpr47` and the archives built from them, as
 [firmware-and-distribution.md](firmware-and-distribution.md#dmcp-package-control)
 describes.

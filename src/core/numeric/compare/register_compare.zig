@@ -16,6 +16,7 @@ const abi = @import("abi");
 const comparison_reals = @import("comparison_reals.zig");
 const math_real_predicates = @import("real_predicates.zig");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 const math_integer_division_cells = @import("../arithmetic/integer_division_cells.zig");
 const register_classify = @import("register_classify.zig"); // std-only register-band classification
 
@@ -160,6 +161,23 @@ pub export fn registerCmp(regist1: calcRegister_t, regist2: calcRegister_t, res:
     const type1 = runtime.getRegisterDataType(regist1);
     const type2 = runtime.getRegisterDataType(regist2);
 
+    if (comptime runtime.option_unit_algebra) {
+        // Unit values compare as SI absolutes when the dimensions agree, so MIN and
+        // MAX pick the winner and keep its own unit.
+        var si1: runtime.real_t = undefined;
+        var si2: runtime.real_t = undefined;
+        var difference: runtime.real_t = undefined;
+        switch (unit_hooks.compareOrder(regist1, regist2, &si1, &si2)) {
+            abi.units.UNIT_CMP_REFUSED => return false,
+            abi.units.UNIT_CMP_OK => {
+                _ = runtime.decNumberCompare(&difference, &si1, &si2, &runtime.ctxtReal39);
+                res.* = if (runtime.realIsZero(&difference)) 0 else if (realIsPositive(&difference)) 1 else -1;
+                return true;
+            },
+            else => {},
+        }
+    }
+
     if (type1 == runtime.dtString and type2 == runtime.dtString) {
         res.* = @truncate(compareString(registerStringData(regist1), registerStringData(regist2), CMP_EXTENSIVE));
     } else if ((type1 == runtime.dtShortInteger or type1 == runtime.dtLongInteger) and
@@ -212,7 +230,10 @@ fn registerMinMax(regist1: calcRegister_t, regist2: calcRegister_t, dest: calcRe
     var real1: runtime.real_t = undefined;
     var real2: runtime.real_t = undefined;
 
-    if (getRegisterAsComparisonReal(regist1, &real1) and getRegisterAsComparisonReal(regist2, &real2)) {
+    const unit_order = unit_hooks.compareOrder(regist1, regist2, &real1, &real2);
+    if (unit_order == abi.units.UNIT_CMP_OK or
+        (unit_order == abi.units.UNIT_CMP_NONE and getRegisterAsComparisonReal(regist1, &real1) and getRegisterAsComparisonReal(regist2, &real2)))
+    {
         const nan1 = runtime.realIsNaN(&real1);
         const nan2 = runtime.realIsNaN(&real2);
 
@@ -464,6 +485,21 @@ fn compareRegisters(regist: u16, mode: u8) void {
 
     var x: runtime.cplx_t = undefined;
     var r: runtime.cplx_t = undefined;
+
+    // Unit values compare as SI absolutes when the dimensions agree: 12 degC is above
+    // 52 degF, as on the HP-48. Mixed dimensions, or one side with no unit, are a type
+    // error, and that error alone: TI_FALSE would take the Z line and hide the message.
+    switch (unit_hooks.compareOrder(runtime.REGISTER_X, asRegister(regist), &x.Real, &r.Real)) {
+        abi.units.UNIT_CMP_OK => {
+            compareRealsToTemporaryInformation(&x.Real, &r.Real, mode);
+            return;
+        },
+        abi.units.UNIT_CMP_REFUSED => {
+            badTypeError(asRegister(regist));
+            return;
+        },
+        else => {},
+    }
 
     switch (type_pair) {
         // String vs String
@@ -1028,7 +1064,10 @@ fn incDecDispatch(regist: u16, flag: u8) void {
 
 fn retainedIncDec(regist: u16, flag: u8, comptime function_name: [:0]const u8) void {
     if (@as(u32, regist) < @as(u32, FIRST_LOCAL_REGISTER) + localRegisterCount()) {
+        // The value steps, the unit expression stays.
+        const saved_unit = unit_hooks.stripToReal(asRegister(regist));
         incDecDispatch(regist, flag);
+        unit_hooks.rewrap(asRegister(regist), saved_unit);
     } else {
         var message_buffer: [64]u8 = undefined;
         const message = bufPrintZ(&message_buffer, "local register .{f}", .{abi.cZeroPadded(@as(i32, regist) - FIRST_LOCAL_REGISTER, 2)});

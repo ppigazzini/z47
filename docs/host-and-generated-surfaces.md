@@ -98,6 +98,7 @@ parity reference; they are not compiled.
 | `simr47` | the R47 simulator |
 | `both` | both host simulators |
 | `t47` | the R47 simulator built as upstream's `make t47` builds it, with `-DT47`, installed as `t47`; the host packages do not carry it, as upstream's do not |
+| `c47test`, `r47test` | runs `../upstream/src/hwSuite/tests` against a C47 or an R47 on the serial port `-Dhwtest-port=<device>` names, from `sim` or `t47` |
 | `both_asan` | both host simulators built with UBSan instrumentation (build only, never run); the name says ASan and means UBSan -- see [debugging.md](debugging.md) |
 | `simulator_smoke` | both simulators plus the Xvfb-backed LCD, keyboard, and pointer smoke probe |
 
@@ -114,6 +115,8 @@ lists them:
 | `--exec <commands>`, `-e` | runs the commands given |
 | `--headless` | starts no GTK window |
 | `--dslcommands` | writes the table of the calculator's operations the DSL registers to `t47-op-commands.txt` |
+| `--remote <port>` | runs the script's or the commands' operations on the calculator at a serial port, whose system flags `S.CON` and `T47` are set; Linux and macOS |
+| `--hwtest [file]` | runs a test file in the old testSuite format, or the files the hwSuite list names, against the calculator `--remote` names or this simulator without it |
 
 A simulator without the DSL answers `--script`, `--exec` and a bare
 `--headless` as upstream's build without Jim does. Scripts read and write paths
@@ -122,6 +125,11 @@ working directory. `t47` is the R47 simulator without the `**[DL]**` traces and
 the screen-refresh, number-entry and menu traces the simulators print, which
 `-DT47` switches off; `t47_trace_spec` holds it to that, and
 `t47_product_parity` to upstream's own `t47`.
+
+No lane runs `--remote`: `t47_dsl_parity` runs `--hwtest` against the simulator
+itself, and `serve`, the DSL command for the far end of the link, with nothing at
+its port. What `--remote` exchanges with a calculator is checked only by running
+`c47test` or `r47test` by hand.
 
 ## Host Regression And Parity Lanes
 
@@ -183,7 +191,7 @@ from those copies.
 | --- | --- | --- |
 | `fonts` | `ttf2_raster_fonts.zig` | `upstream/src/generated/rasterFontsData.c` |
 | `constants` | `generate_constants.zig` | `upstream/src/generated/constantPointers.c`, `constantPointers.h`, `constantPointers2.c` |
-| `catalogs` | `generate_catalogs.zig` | `upstream/src/generated/softmenuCatalogs.h` |
+| `catalogs` | `generate_catalogs.zig`, and `../build/host/generated.zig` for the unit row names | `upstream/src/generated/softmenuCatalogs.h`, `unitTableIndices.h` |
 | `testPgms` (alias `testpgms`) | `generate_testpgms.zig` | `build/generated/testPgms.bin` |
 | `generated` | all of the above | every output above |
 

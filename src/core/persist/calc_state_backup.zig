@@ -40,7 +40,7 @@ const ITM_NULL: i16 = 0;
 const NOPARAM: u16 = 9876;
 const StrLgIntHeader = abi.StrLgIntHeader;
 const REAL34_SIZE_IN_BYTES: usize = 16;
-const BACKUP_VERSION: u32 = 1023; // C saveRestoreBackup.c:14 (retainedPageFirstItem[], the page each retained-page softmenu reopens on; lastCatalogPosition[] written as hexDump, every catalog; 1021 and 1022 are taken on FIN-12C, 1021 also on units/algebra)
+const BACKUP_VERSION: u32 = 1024; // dtUnitReal34 in registers; 1021 and 1022 are taken on FIN-12C, 1023 on master's retainedPageFirstItem[]
 const INVALID_VARIABLE: i16 = 2199;
 const CM_CONFIRMATION: u8 = 11;
 const CM_MIM: u8 = 12;
@@ -155,6 +155,7 @@ extern var denMax: [4]u8;
 extern var lastDenominator: [4]u8;
 extern var currentRegisterBrowserScreen: [2]u8;
 extern var currentFntScr: [1]u8;
+extern fn initFontBrowser() void;
 extern var currentFlgScr: [1]u8;
 extern var displayFormat: [1]u8;
 extern var displayFormatDigits: [1]u8;
@@ -1174,6 +1175,22 @@ fn programStep(idx: u16) i32 {
     return std.mem.bytesToValue(i32, base[0..4]);
 }
 
+/// The restored font browser counts belong to the fonts that wrote the file.
+/// initFontBrowser counts the current fonts and returns to screen 1; the saved
+/// screen is kept only where the four line counts are unchanged.
+fn reconcileFontBrowserCounts() void {
+    const line_counts = [_]*const [1]u8{ &numLinesNumericFont, &numLinesNumericFontBold, &numLinesStandardFont, &numLinesTinyFont };
+    const saved_screen = currentFntScr[0];
+    var saved: [line_counts.len]u8 = undefined;
+    for (&saved, line_counts) |*count, current| count.* = current[0];
+
+    initFontBrowser();
+    for (saved, line_counts) |count, current| {
+        if (count != current[0]) return;
+    }
+    currentFntScr[0] = saved_screen;
+}
+
 pub fn restoreCalc() void {
     if (comptime is_dmcp_build) return;
     doFnReset(CONFIRMED, loadAutoSav);
@@ -1390,6 +1407,7 @@ pub fn restoreCalc() void {
     rv(std.mem.asBytes(&numLinesStandardFont[0]), 1, "numLinesStandardFont", "uint8");
     rv(std.mem.asBytes(&numScreensTinyFont[0]), 1, "numScreensTinyFont", "uint8");
     rv(std.mem.asBytes(&numLinesTinyFont[0]), 1, "numLinesTinyFont", "uint8");
+    reconcileFontBrowserCounts();
     rv(std.mem.asBytes(&lastErrorCode[0]), 1, "lastErrorCode", "uint8");
     rv(std.mem.asBytes(&previousErrorCode[0]), 1, "previousErrorCode", "uint8");
     rv(std.mem.asBytes(&nimNumberPart[0]), 1, "nimNumberPart", "uint8");
@@ -1621,8 +1639,7 @@ pub fn restoreCalc() void {
     {
         const cpn = rdU16(&currentProgramNumber[0]);
         const cls = rdU16(&currentLocalStepNumber[0]);
-        const step = programStep(cpn - 1);
-        const gsn = @as(i32, cls) + (if (step < 0) -step else step) - 1;
+        const gsn = @as(i32, cls) + programStep(cpn - 1) - 1;
         defineCurrentProgramFromGlobalStepNumber(@intCast(gsn));
     }
     defineCurrentStep();

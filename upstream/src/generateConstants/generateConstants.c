@@ -300,8 +300,8 @@ void generateAllConstants(void) {
          generateConstant("ShorttonToKg",   8, EXACT,  "+907.18474"                                                   ); // kg     = short ton × 2000 × 0.45359237
          generateConstant("LongtonToKg",   11, EXACT,  "+1016.0469088"                                                ); // kg     =2240 × 0.4535923 39, EXACT,7
          generateConstant("KnotToMps",     39, APPROX, "+0.5144444444444444444444444444444444444444444444444444444"   ); // m/s    = knot × 1852 / 3600
-         generateConstant("MphToKnot",     39, APPROX, "+0.8689762419006479481641468682505399568034557235"            ); // knot   = mph × 1609.344 / 1852
-         generateConstant("MphToFps",      39, APPROX, "+1.4666666666666666666666666666666666666666666667"            ); // ft/s   = mph × 5280 / 3600 = 22 / 15
+         generateConstant("MphToKnot",     39, APPROX, "+8.689762419006479481641468682505399568034557235421166307e-01"); // knot   = mph × 1609.344 / 1852
+         generateConstant("MphToFps",      39, APPROX, "+1.466666666666666666666666666666666666666666666666666667e+00"); // ft/s   = mph × 5280 / 3600 = 22 / 15
          generateConstant("SlugToKg",      39, APPROX, "+1.459390293720636482939632545931758530183727034120734908e+01"); // kg     = slug × 0.45359237 × 9.80665 / 0.3048
          generateConstant("SlinchToKg",    39, APPROX, "+1.751268352464763779527559055118110236220472440944881890e+02"); // kg     = slinch × 12 × SlugToKg
 
@@ -328,6 +328,8 @@ void generateAllConstants(void) {
          generateConstant("PsiToPa",       39, APPROX, "+6894.757293168361336722673445346890693781387562775125550"    ); // pascal = psi × 0.45359237 × 9.80665 / 0.0254²
          generateConstant("BarToPa",        1, EXACT,  "+1e+05"                                                       ); // pascal = bar  × 100000
          generateConstant("AtmToPa",        6, EXACT,  "+101325"                                                      ); // pascal = atm × 101325
+         generateConstant("KpaToPa",        1, EXACT,  "+1e+03"                                                       ); // pascal = kPa × 1000
+         generateConstant("KwhToJ",         2, EXACT,  "+3.6e+06"                                                     ); // joule  = kWh × 3600000
 
          generateConstant("HpmToW",         8, EXACT,  "+735.49875"                                                   ); // watt   = HPM × 75 × 9.80665
          generateConstant("HpukToW",       17, EXACT,  "+745.69987158227022"                                          ); // watt   = HPUK × 550 × 0.3048 × 9.80665 × 0.45359237
@@ -345,7 +347,7 @@ void generateAllConstants(void) {
          generateConstant("fpfToKph",      39, APPROX, "+5.987142857142857142857142857142857142857142857142857143e-04"); // fff menu: furlong per fortnight to kilometer per hour = fpfToMps × 3.6      // repeating decimal
          generateConstant("brdsToIn",      39, APPROX, "+3.937007874015748031496062992125984251968503937007874016e-07"); // fff menu: beardsecond to inch = 1e-8 / 0.0254                               // repeating decimal
          generateConstant("firToLb",        2, EXACT,  "+90"                                                          ); // fff menu: Convert firkin to pound; firkin = 90 lb exactly
-         generateConstant("fpfToMph",      39, APPROX, "+3.72023809523809523809523809523809523810e-04"                ); // fff menu: Convert furlong per fortnight to mile per hour = (201.168/1209600)/0.44704
+         generateConstant("fpfToMph",      39, APPROX, "+3.720238095238095238095238095238095238095238095238095238e-04"); // fff menu: Convert furlong per fortnight to mile per hour = (201.168/1209600)/0.44704
 
          generateConstant("fpsToKph",       6, EXACT,  "+1.09728"                                                     ); // foot per second to kilometer per hour
          generateConstant("fpsToMps",       4, EXACT,  "+3.048e-01"                                                   ); // foot per second to meter per second
@@ -397,6 +399,25 @@ void generateAllConstants(void) {
 
          generateConstant("DegToMil",      39, APPROX, "+1.777777777777777777777777777777777777777777777777777778e+01"); // mil    = deg × 6400 / 360                                   // NATO/artillery mil, 6400 per revolution
          generateConstant("DegToMrad",     39, APPROX, "+1.745329251994329576923690768488612713442871888541725456e+01"); // mrad   = deg × pi / 180 × 1000                              // true milliradian, 2 pi per revolution
+
+         //// The unit table's HP-48 / Plus42 catalogue. Units whose scale is 1 or a power of ten have no
+         //// constant of their own: the master unit table's exp10 field stores the decade.
+         generateConstant("ChainToM",      39, APPROX, "+2.011684023368046736093472186944373888747777495554991110e+01"); // m      = chain × 66 × (1200/3937)                           // the SURVEY chain, 66 survey feet = 79200/3937 m, as the HP-48 defines it; the survey foot was deprecated 2023 but the chain is a survey unit  // repeating
+         generateConstant("RodToM",        39, APPROX, "+5.029210058420116840233680467360934721869443738887477775e+00"); // m      = rod × 16.5 × (1200/3937)                           // the SURVEY rod, chain/4 = 19800/3937 m, as the HP-48 defines it  // repeating
+         generateConstant("BushelToM3",    12, EXACT,  "+3.523907016688e-02"                                          ); // m^3    = bushel × 2150.42 × 0.0254^3                        // uses InchToM; terminates
+         generateConstant("PeckToM3",      12, EXACT,  "+8.80976754172e-03"                                           ); // m^3    = peck × BushelToM3 / 4
+         generateConstant("FbmToM3",       10, EXACT,  "+2.359737216e-03"                                             ); // m^3    = board foot × 144 × 0.0254^3                        // uses InchToM; terminates
+         generateConstant("GrainToG",       7, EXACT,  "+6.479891e-02"                                                ); // g      = grain × 64.79891e-6 × 1000                         // grain = 1/7000 lb, exact
+         generateConstant("LbtToG",        10, EXACT,  "+373.2417216"                                                 ); // g      = troy pound × 12 × TrozToG                          // uses TrozToG; terminates
+         generateConstant("AmuToKg",       12, APPROX, "+1.66053906892e-27"                                           ); // kg     = u × 1.66053906892e-27                              // CODATA 2022, measured
+         generateConstant("PdlToN",        12, EXACT,  "+1.38254954376e-01"                                           ); // newton = poundal × 0.45359237 × 0.3048                      // uses LbToKg, FtToM; terminates
+         generateConstant("ThermToJ",       6, EXACT,  "+1.05506e+08"                                                 ); // joule  = therm (EC) × 105506000                             // as the HP-48 defines it
+         generateConstant("Inh2oToPa",      8, EXACT,  "+249.08891"                                                   ); // pascal = inH2O × 1000 × 9.80665 × 0.0254                    // conventional inch of water, water taken as 1000 kg/m^3
+         generateConstant("10800onPi",     39, APPROX, "+3437.746770784939252607889288846310219944328347993859292950"  ); // rad    = arcmin / (10800/pi)                                // 180 × 60 / pi
+         generateConstant("648000onPi",    39, APPROX, "+206264.8062470963551564733573307786131966597008796315575770"  ); // rad    = arcsec / (648000/pi)                              // 180 × 3600 / pi
+         generateConstant("CiToBq",         2, EXACT,  "+3.7e+10"                                                     ); // Bq     = curie × 3.7e10                                     // defined
+         generateConstant("RToCkg",         3, EXACT,  "+2.58e-04"                                                    ); // C/kg   = roentgen × 2.58e-4                                 // defined
+         generateConstant("FlamToCdm2",    39, APPROX, "+3.426259099635390526916745961650218594234583620524289598"    ); // cd/m^2 = footlambert / (pi × Ft2ToM2)                       // uses Ft2ToM2
 
          generateConstant("_108",           3, EXACT,  "-108"                                                         );
          generateConstant("_4",             1, EXACT,  "-4"                                                           );
@@ -646,7 +667,7 @@ void generateAllConstants(void) {
          generateConstant("54",             1, EXACT,  "+54"                                                          );
          generateConstant("180onPi",       39, APPROX, "+57.29577951308232087679815481410517033240547246656432155"    );
          generateConstant("60",             1, EXACT,  "+60"                                                          );
-         generateConstant("200onPi",       39, APPROX, "+63.6619772367581343075535053490057448137838582961825795"     );
+         generateConstant("200onPi",       39, APPROX, "+6.366197723675813430755350534900574481378385829618257950e+01");
          generateConstant("205",            3, EXACT,  "+205"                                                         );
          generateConstant("360",            3, EXACT,  "+360"                                                         );
          generateConstant("400",            3, EXACT,  "+400"                                                         );
@@ -740,6 +761,111 @@ void generateAllConstants(void) {
          generateConstant("ln10",          75, APPROX, "+2.3025850929940456840179914546843642076011014886287729760333279009675726096774");
          generateConstant("3piOn4",        75, APPROX, "+2.3561944901923449288469825374596271631478770495313293657312084442308623047147");
          generateConstant("egamma",        75, APPROX, "+5.772156649015328606065120900824024310421593359399235988057672348848677267776646709369470633e-01");
+
+         // Factors of the reduction in WP34S_LnOrExp with their -ln, and the coefficients of its ln and e^x series
+         generateConstant("lnLogA_00",       75, APPROX, "-1.09861228866810969139524523692252570464749055782274945173469433363749429322e+00");
+         generateConstant("lnFacA_01",        3, EXACT,  "+2.72");
+         generateConstant("lnLogA_01",       75, APPROX, "-1.00063188030790594988248019433710439268800057276921985171330197392072184433e+00");
+         generateConstant("lnFacA_02",        3, EXACT,  "+2.46");
+         generateConstant("lnLogA_02",       75, APPROX, "-9.00161349944271436643257822049381445897198184324760387407981451455721312239e-01");
+         generateConstant("lnFacA_03",        3, EXACT,  "+2.23");
+         generateConstant("lnLogA_03",       75, APPROX, "-8.02001585472027390600122300354411611496425297213440871043716560662991058081e-01");
+         generateConstant("lnFacA_04",        3, EXACT,  "+2.01");
+         generateConstant("lnLogA_04",       75, APPROX, "-6.98134722070984383029334323917520040012220483787098836805822662477617579392e-01");
+         generateConstant("lnFacA_05",        3, EXACT,  "+1.82");
+         generateConstant("lnLogA_05",       75, APPROX, "-5.98836501088703982540089397097946487315649831444777606932459868159292932691e-01");
+         generateConstant("lnFacA_06",        3, EXACT,  "+1.65");
+         generateConstant("lnLogA_06",       75, APPROX, "-5.00775287912489242021965238745114228792595788771138396799254132307101685485e-01");
+         generateConstant("lnFacA_07",        3, EXACT,  "+1.49");
+         generateConstant("lnLogA_07",       75, APPROX, "-3.98776119957367772956445365735392072653881793935421195722884294571826614933e-01");
+         generateConstant("lnFacA_08",        3, EXACT,  "+1.35");
+         generateConstant("lnLogA_08",       75, APPROX, "-3.00104592450338080750512134625036338265870050479220125050075090451516648009e-01");
+         generateConstant("lnFacA_09",        3, EXACT,  "+1.22");
+         generateConstant("lnLogA_09",       75, APPROX, "-1.98850858745165190132638315515062899188978900183970364991407853977688209460e-01");
+         generateConstant("lnFacA_10",        3, EXACT,  "+1.11");
+         generateConstant("lnLogA_10",       75, APPROX, "-1.04360015324242767727357998585244453345365167732839663312951212895338820854e-01");
+         generateConstant("lnFacA_12",        3, EXACT,  "+0.905");
+         generateConstant("lnLogA_12",       75, APPROX, "+9.98203352822109306141279921938960560373706701153223926046077074182230040662e-02");
+         generateConstant("lnFacA_13",        3, EXACT,  "+0.819");
+         generateConstant("lnLogA_13",       75, APPROX, "+1.99671195129067628104643705199542879065970675898751719752159375026684712518e-01");
+         generateConstant("lnFacA_14",        3, EXACT,  "+0.741");
+         generateConstant("lnLogA_14",       75, APPROX, "+2.99754653686050164596214253677394776113166702004233541408283622192466166425e-01");
+         generateConstant("lnFacA_15",        2, EXACT,  "+0.67");
+         generateConstant("lnLogA_15",       75, APPROX, "+4.00477566597125308365910913005005664635270074035650614928871671159876713827e-01");
+         generateConstant("lnFacA_16",        3, EXACT,  "+0.607");
+         generateConstant("lnLogA_16",       75, APPROX, "+4.99226487922638789904002129206400856278186729452985305122394509732443576553e-01");
+         generateConstant("lnFacA_17",        3, EXACT,  "+0.549");
+         generateConstant("lnLogA_17",       75, APPROX, "+5.99656837472606420512094786782426467192641607159558961693211389208289435750e-01");
+         generateConstant("lnFacA_18",        3, EXACT,  "+0.497");
+         generateConstant("lnLogA_18",       75, APPROX, "+6.99165252885508325619167088096878796406643209593891631519167750937786459456e-01");
+         generateConstant("lnFacA_19",        3, EXACT,  "+0.449");
+         generateConstant("lnLogA_19",       75, APPROX, "+8.00732391239882758800452573226982621384730471347155188552666379844781253911e-01");
+         generateConstant("lnFacA_20",        3, EXACT,  "+0.407");
+         generateConstant("lnLogA_20",       75, APPROX, "+8.98942093539542063623935115056516159081520024781265589236503312579154458128e-01");
+         generateConstant("lnFacA_21",        3, EXACT,  "+0.368");
+         generateConstant("lnLogA_21",       75, APPROX, "+9.99672340813206123578293046410190232058923613604862169618628287446150095168e-01");
+         generateConstant("lnFacA_22",        3, EXACT,  "+0.333");
+         generateConstant("lnLogA_22",       75, APPROX, "+1.09961278900169322489538821917659404960824576307318386098568235443473949560e+00");
+         generateConstant("lnFacB_00",        4, EXACT,  "+1.053");
+         generateConstant("lnLogB_00",       75, APPROX, "-5.16432331518384495804940252023288005919257101648859952578391423107240111668e-02");
+         generateConstant("lnFacB_01",        4, EXACT,  "+1.042");
+         generateConstant("lnLogB_01",       75, APPROX, "-4.11419433311751754521534639229204087934015304354327476398585133404635591788e-02");
+         generateConstant("lnFacB_02",        4, EXACT,  "+1.031");
+         generateConstant("lnLogB_02",       75, APPROX, "-3.05292050348228732504307413911097860044256929192679181657606551271236052188e-02");
+         generateConstant("lnFacB_03",        3, EXACT,  "+1.02");
+         generateConstant("lnLogB_03",       75, APPROX, "-1.98026272961797130260290668851003931089907275112035410859562790780352716345e-02");
+         generateConstant("lnFacB_04",        3, EXACT,  "+1.01");
+         generateConstant("lnLogB_04",       75, APPROX, "-9.95033085316808284821535754426074168867960994005879786460955976686666424764e-03");
+         generateConstant("lnFacB_06",        4, EXACT,  "+0.9901");
+         generateConstant("lnLogB_06",       75, APPROX, "+9.94933085366808251488227421072740852201280041637427394397473913185512031943e-03");
+         generateConstant("lnFacB_07",        4, EXACT,  "+0.9804");
+         generateConstant("lnLogB_07",       75, APPROX, "+1.97946273281795423603863936648774168093996817911477104276117499138570256142e-02");
+         generateConstant("lnFacB_08",        4, EXACT,  "+0.9709");
+         generateConstant("lnLogB_08",       75, APPROX, "+2.95318026060378418654767859678809926251891187625042325402623603616278979725e-02");
+         generateConstant("lnFacB_09",        4, EXACT,  "+0.9615");
+         generateConstant("lnLogB_09",       75, APPROX, "+3.92607139533026302425547105871433003630802130288664549743431564228400305092e-02");
+         generateConstant("lnFacB_10",        4, EXACT,  "+0.9524");
+         generateConstant("lnLogB_10",       75, APPROX, "+4.87701643694293364387070975671644757540307503848603596762043359324556089412e-02");
+         generateConstant("lnFacC_00",        4, EXACT,  "+1.005");
+         generateConstant("lnLogC_00",       75, APPROX, "-4.98754151103907361210220245934347193672034942684358268514265298422395742230e-03");
+         generateConstant("lnFacC_01",        4, EXACT,  "+1.004");
+         generateConstant("lnLogC_01",       75, APPROX, "-3.99202126953745299907511787151375462704141841792951577706979351851082218554e-03");
+         generateConstant("lnFacC_02",        4, EXACT,  "+1.003");
+         generateConstant("lnLogC_02",       75, APPROX, "-2.99550897979847881161062753973153684824533602988038870929073203877486103430e-03");
+         generateConstant("lnFacC_03",        4, EXACT,  "+1.002");
+         generateConstant("lnLogC_03",       75, APPROX, "-1.99800266267305601825377107238901571700882890767737761507538702252768063578e-03");
+         generateConstant("lnFacC_04",        4, EXACT,  "+1.001");
+         generateConstant("lnLogC_04",       75, APPROX, "-9.99500333083533166809398920535011460755062393166551997019666828900324957659e-04");
+         generateConstant("lnFacC_06",        3, EXACT,  "+0.999");
+         generateConstant("lnLogC_06",       75, APPROX, "+1.00050033358353350014298225406834496075520525043440925098802079724520238587e-03");
+         generateConstant("lnFacC_07",        3, EXACT,  "+0.998");
+         generateConstant("lnLogC_07",       75, APPROX, "+2.00200267067307735165110461052303171934940852827793340247305086397196317753e-03");
+         generateConstant("lnFacC_08",        5, EXACT,  "+0.99701");
+         generateConstant("lnLogC_08",       75, APPROX, "+2.99447898032892844736857558336884889906054308860557889067999643001374848759e-03");
+         generateConstant("lnFacC_09",        5, EXACT,  "+0.99602");
+         generateConstant("lnLogC_09",       75, APPROX, "+3.98794127786063036004039330363877492253773138601895497855847582791681517559e-03");
+         generateConstant("lnFacC_10",        5, EXACT,  "+0.99502");
+         generateConstant("lnLogC_10",       75, APPROX, "+4.99244152304411282857965638262961016094279200888773032853114247019169244021e-03");
+         generateConstant("1on3",            75, APPROX, "+3.33333333333333333333333333333333333333333333333333333333333333333333333333e-01");
+         generateConstant("1on7",            75, APPROX, "+1.42857142857142857142857142857142857142857142857142857142857142857142857143e-01");
+         generateConstant("1on9",            75, APPROX, "+1.11111111111111111111111111111111111111111111111111111111111111111111111111e-01");
+         generateConstant("1on11",           75, APPROX, "+9.09090909090909090909090909090909090909090909090909090909090909090909090909e-02");
+         generateConstant("1on13",           75, APPROX, "+7.69230769230769230769230769230769230769230769230769230769230769230769230769e-02");
+         generateConstant("1on15",           75, APPROX, "+6.66666666666666666666666666666666666666666666666666666666666666666666666667e-02");
+         generateConstant("1on17",           75, APPROX, "+5.88235294117647058823529411764705882352941176470588235294117647058823529412e-02");
+         generateConstant("1on19",           75, APPROX, "+5.26315789473684210526315789473684210526315789473684210526315789473684210526e-02");
+         generateConstant("1on21",           75, APPROX, "+4.76190476190476190476190476190476190476190476190476190476190476190476190476e-02");
+         generateConstant("expTanh_1",       75, APPROX, "-8.33333333333333333333333333333333333333333333333333333333333333333333333333e-02");
+         generateConstant("expTanh_2",       75, APPROX, "+8.33333333333333333333333333333333333333333333333333333333333333333333333333e-03");
+         generateConstant("expTanh_3",       75, APPROX, "-8.43253968253968253968253968253968253968253968253968253968253968253968253968e-04");
+         generateConstant("expTanh_4",       75, APPROX, "+8.54276895943562610229276895943562610229276895943562610229276895943562610229e-05");
+         generateConstant("expTanh_5",       75, APPROX, "-8.65550344717011383678050344717011383678050344717011383678050344717011383678e-06");
+         generateConstant("expTanh_6",       75, APPROX, "+8.76984383928828373272817717262161706606151050595495039939484383928828373273e-07");
+         generateConstant("expTanh_7",       75, APPROX, "-8.88570792878001872710867419862128856837851546846255840964835673830382825092e-08");
+         generateConstant("expTanh_8",       75, APPROX, "+9.00310426247537203030511464996370069510436768451085288931538542494035802470e-09");
+         generateConstant("expTanh_9",       75, APPROX, "-9.12205178236207891409803233662081944734836950852661880412811844513830051385e-10");
+         generateConstant("ln10",            87, APPROX, "+2.30258509299404568401799145468436420760110148862877297603332790096757260967735248023600e+00");
+         generateConstant("1onLn10",         39, APPROX, "+4.34294481903251827651128918916605082294e-01");
 
          generateConstant("3piOn4",      1071, APPROX, "+2.3561944901923449288469825374596271631478770495313293657312084442308623047146567489710261190065878009" //   101
                                                           "8661106488496172998532038345716293667379401955609636083808771307702645389082916973346721171619778647" //   201

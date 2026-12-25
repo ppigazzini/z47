@@ -22,6 +22,7 @@ pub const dtReal34Matrix: u32 = 6;
 pub const dtComplex34Matrix: u32 = 7;
 pub const dtShortInteger: u32 = 8;
 pub const dtConfig: u32 = 9;
+pub const dtUnitReal34 = abi.units.dtUnitReal34;
 pub const TI_NO_INFO: u8 = 0;
 pub const TI_CLEAR_ALL_VARIABLES: u8 = 98;
 pub const TI_DEL_ALL_VARIABLES: u8 = 101;

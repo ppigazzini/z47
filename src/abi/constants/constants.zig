@@ -15,6 +15,7 @@ pub export fn fnConstant(constant: u16) callconv(.c) void {
     runtime.liftStack();
     clearSolverReadyToExecute();
     runtime.storeConstantInX(constant);
+    if (comptime runtime.option_unit_algebra) runtime.attachConstantUnitInX(constant);
     runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, no_register, no_register);
     runtime.setLastIntegerBaseToZero();
 }

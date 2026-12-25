@@ -28,7 +28,6 @@ const SCREEN_WIDTH: i16 = 400; // defines.h
 // ---------------------------------------------------------------------------
 extern fn decNumberFromInt32(result: *real_t, source: i32) *real_t;
 extern fn decNumberNextToward(result: *real_t, x: *const real_t, y: *const real_t, set: *realContext_t) *real_t;
-extern fn decNumberPower(result: *real_t, lhs: *const real_t, rhs: *const real_t, set: *realContext_t) *real_t;
 extern fn decNumberAdd(result: *real_t, lhs: *const real_t, rhs: *const real_t, set: *realContext_t) *real_t;
 // decQuadFromNumber is a macro over decimal128FromNumber (dep/decNumberICU/decQuad.h).
 extern fn decimal128FromNumber(result: *real34_t, source: *const real_t, set: *realContext_t) *real34_t;
@@ -67,28 +66,28 @@ const consts = abi.constants;
 const constantPointer = consts.cstR;
 
 // Byte offsets from the generated constantPointers.h.
-const offset_const_1 = 12116; // const_1
-const offset_const_2 = 12188; // const_2
-const offset_const_3 = 12272; // const_3
-const offset_const_5 = 12332; // const_5
-const offset_const_1on2 = 5168; // const_1on2
-const offset_const39_1on3 = 5088; // const39_1on3
-const offset_const39_1oneE = 4716; // const39_1oneE
-const offset_const_90 = 15388; // const_90
-const offset_const_100 = 15376; // const_100
-const offset_const_180 = 15304; // const_180
-const offset_const39_ln2 = 5216; // const39_ln2
-const offset_const39_ln10 = 12200; // const39_ln10
+const offset_const_1 = 12512; // const_1
+const offset_const_2 = 12584; // const_2
+const offset_const_3 = 12668; // const_3
+const offset_const_5 = 12728; // const_5
+const offset_const_1on2 = 5564; // const_1on2
+const offset_const39_1on3 = 5484; // const39_1on3
+const offset_const39_1oneE = 5112; // const39_1oneE
+const offset_const_90 = 15784; // const_90
+const offset_const_100 = 15772; // const_100
+const offset_const_180 = 15700; // const_180
+const offset_const39_ln2 = 5612; // const39_ln2
+const offset_const39_ln10 = 12596; // const39_ln10
 const offset_const39_PHI = 1596; // const39_PHI
 const offset_const39_pi = 1848; // const39_pi
-const offset_const39_piOn4 = 5516; // const39_piOn4
-const offset_const39_piOn2 = 12140; // const39_piOn2
-const offset_const39_3piOn4 = 12236; // const39_3piOn4
-const offset_const39_3piOn2 = 12296; // const39_3piOn2
-const offset_const75_pi = 15232; // const75_pi
-const offset_const75_piOn2 = 15316; // const75_piOn2
-const offset_const75_piOn4 = 15400; // const75_piOn4
-const offset_const_3600 = 12796; // const_3600
+const offset_const39_piOn4 = 5912; // const39_piOn4
+const offset_const39_piOn2 = 12536; // const39_piOn2
+const offset_const39_3piOn4 = 12632; // const39_3piOn4
+const offset_const39_3piOn2 = 12692; // const39_3piOn2
+const offset_const75_pi = 15628; // const75_pi
+const offset_const75_piOn2 = 15712; // const75_piOn2
+const offset_const75_piOn4 = 15796; // const75_piOn4
+const offset_const_3600 = 13192; // const_3600
 
 // Constants synthesized locally rather than read from the constants blob; here
 // they are comptime real_t values with fixed bit patterns.
@@ -276,10 +275,6 @@ pub export fn int32ToReal(source: i32, destination: *real_t) linksection(runtime
 
 pub export fn realNextToward(x: *const real_t, y: *const real_t, result: *real_t, real_context: *realContext_t) linksection(runtime.code_section) callconv(.c) void {
     _ = decNumberNextToward(result, x, y, real_context);
-}
-
-pub export fn realPower(base: *const real_t, exponent: *const real_t, result: *real_t, real_context: *realContext_t) linksection(runtime.code_section) callconv(.c) void {
-    _ = decNumberPower(result, base, exponent, real_context);
 }
 
 pub export fn realToReal34(source: *const real_t, destination: *real34_t) linksection(runtime.code_section) callconv(.c) void {

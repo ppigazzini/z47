@@ -181,6 +181,9 @@ Out: EC=4  FL_CPXRES=0 FL_ASLIFT=1 RY=Real:"0.0" RX=Real:"0.0"
 In:  WS=64 FL_CPXRES=0 FL_ASLIFT=1 RY=Real:"0.0" RX=Real:"10.0"
 Out: EC=5  FL_CPXRES=0 FL_ASLIFT=1 RY=Real:"0.0" RX=Real:"10.0"
 
+In:  WS=64 FL_CPXRES=0 FL_ASLIFT=1 FL_SPCRES=1 RY=Real:"inf" RX=Real:"0.5"
+Out: EC=0  FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0.5" RX=Real:"-inf"  ;ln(inf)/ln(0.5): a base below 1 gives -inf
+
 ;=======================================
 ; LogXY(Real, Complex) --> Complex
 ;=======================================

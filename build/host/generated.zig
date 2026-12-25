@@ -34,6 +34,29 @@ fn addTranslatorHostMacros(translator: *const Translator, common: host_types.Com
     }
 }
 
+/// unitTableIndices.h: `U_<name>` for every row of unitTable.c's masterUnits, which
+/// the C names the rows of its other tables by. Upstream writes it from a build
+/// script; each row carries the same number and name in its leading comment.
+fn unitTableIndices(b: *std.Build) ![]const u8 {
+    const source = build_common.readUpstreamFile(b, "src/c47/unitTable.c");
+    var header: std.ArrayList(u8) = .empty;
+    try header.appendSlice(b.allocator, "#if !defined(UNITTABLEINDICES_H)\n  #define UNITTABLEINDICES_H\n");
+    var rows: usize = 0;
+    var lines = std.mem.tokenizeAny(u8, source, "\r\n");
+    while (lines.next()) |line| {
+        const comment = std.mem.cutPrefix(u8, line, "  /* ") orelse continue;
+        var words = std.mem.tokenizeScalar(u8, comment, ' ');
+        const number = words.next() orelse continue;
+        const name = words.next() orelse continue;
+        if (try std.fmt.parseInt(usize, number, 10) != rows) return error.UnitRowOutOfOrder;
+        rows += 1;
+        try header.appendSlice(b.allocator, b.fmt("  #define U_{s} {s}\n", .{ name, number }));
+    }
+    if (rows == 0) return error.NoUnitRows;
+    try header.appendSlice(b.allocator, "#endif // !UNITTABLEINDICES_H\n");
+    return header.toOwnedSlice(b.allocator);
+}
+
 pub fn addVersionHeaders(b: *std.Build) !std.Build.LazyPath {
     const stamp = build_common.versionStamp(b);
     const ci_commit_tag = stamp.ci_commit_tag;
@@ -113,6 +136,7 @@ pub fn addVersionHeaders(b: *std.Build) !std.Build.LazyPath {
     const write_files = b.addWriteFiles();
     _ = write_files.add("vcs.h", vcs_content);
     _ = write_files.add("version.h", version_content);
+    _ = write_files.add("unitTableIndices.h", try unitTableIndices(b));
     return write_files.getDirectory();
 }
 

@@ -122,6 +122,9 @@ static void captureTemp(outcome_t *outcome) {
     case dtTime:
       length = REAL34_SIZE_IN_BYTES;
       break;
+    case dtUnitReal34:
+      length = TO_BYTES(UNIT_REAL34_SIZE_IN_BLOCKS);
+      break;
     case dtComplex34:
       length = COMPLEX34_SIZE_IN_BYTES;
       break;
@@ -513,6 +516,10 @@ static const char *const valueCorpus[] = {
   // reals
   "1.5", "-1.5", "1e10", "1E-10", "1e9999", "-1e9999", "1e-9999", "inf", "-inf", "Infinity", "NaN", "-NaN", "sNaN",
   ".5", "5.", "1,5", "0x10", "1_000", "+1", " 1", "1 ", "1.2.3", "1e", "e5",
+  // unit values
+  "0.9144 U{m/s^2}", "-1.5e3 U{kg*m^2/s^2}", "1 U{m}", "1 U{km}", "1 U{}", " U{m}", "x U{m}", "1 U{nosuchunit}", "1 U{m", "1 U{m} ",
+  "1 U{m}}", "1  U{m}", "1U{m}", "1 U{m} U{s}", "1 U{m^99}", "1 U{m^-2}", "1 U{1/s}", "1 U{(m)}", "Inf U{m}", "NaN U{m}",
+  "12345678901234567890123456789012345678901234567890 U{m}",
   // strings
   "", " ", "hello", "Hello World", "\xc3\xa9t\xc3\xa9", "\xce\x94v", "\xe2\x82\xac", "a#b", ":", "--", "ix",
 };
@@ -627,6 +634,16 @@ static void runValueDifferential(void) {
     text[2 * glyphs] = 0;
     compareValue(text);
   }
+  // The unit value's number and unit each fit in 127 bytes.
+  for(size_t length = 125; length <= 130; length++) {
+    memset(text, '6', length);
+    strcpy(text + length, " U{m}");
+    compareValue(text);
+    strcpy(text, "1 U{m");
+    memset(text + 5, 'm', length - 1);
+    strcpy(text + 4 + length, "}");
+    compareValue(text);
+  }
   for(size_t digits = 990; digits <= 1010; digits += 10) {
     text[0] = '9';
     memset(text + 1, '0', digits);
@@ -645,7 +662,7 @@ static void runValueDifferential(void) {
 
   static const struct { uint32_t type; const char *name; } required[] = {
     {dtLongInteger, "long integer"}, {dtReal34, "real"}, {dtComplex34, "complex"}, {dtTime, "time"},
-    {dtDate, "date"}, {dtString, "string"}, {dtShortInteger, "short integer"},
+    {dtDate, "date"}, {dtString, "string"}, {dtShortInteger, "short integer"}, {dtUnitReal34, "real with a unit"},
   };
   for(size_t r = 0; r < sizeof(required) / sizeof(required[0]); r++) {
     if(typesProduced[required[r].type] == 0) {

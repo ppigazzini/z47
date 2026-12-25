@@ -17,7 +17,7 @@ Re(log10(a+ib)) = log1p(a^2+b^2-1) / (2 log(10))
 ```
 
 at 75 digits near the unit circle. The angle and its division by `log(10)` remain at 39 digits. The shared `logxyReal`, `logxyCplx` and `logxyLonI` helpers are unchanged,
-so this result does not alter `log2`. The reusable `realLog10` and `WP34S_Log10` wrappers remain dependent on the context selected by each enclosing calculation.
+so this result does not alter `log2`. The reusable `realLog10` wrapper remains dependent on the context selected by each enclosing calculation.
 
 All fixed working contexts use round-to-nearest, ties-to-even. The user-selected mode is applied when the wide result is converted to decimal128. Differences caused
 only by a 39-digit half-even intermediate landing on a decimal128 directed-rounding boundary are outside this decision.

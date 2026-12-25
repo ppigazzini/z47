@@ -23,6 +23,7 @@ const const_100 = consts.const_100;
 // calls them). The commented-out alternate rsdReal in the C is dropped.
 
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 const math_real_predicates = @import("../compare/real_predicates.zig");
 const math_matrix_elementwise = @import("../matrix/elementwise.zig");
 const real_t = runtime.real_t;
@@ -214,7 +215,10 @@ pub export fn fnRsd(digits: u16) linksection(runtime.code_section) callconv(.c) 
         return;
     }
 
+    // The value rounds, the unit expression stays.
+    const saved_unit = if (comptime runtime.option_unit_algebra) unit_hooks.stripToReal(REGISTER_X) else null;
     Rsd[getRegisterDataType(REGISTER_X)].?(digits);
+    unit_hooks.rewrap(REGISTER_X, saved_unit);
 
     adjustResult(REGISTER_X, false, false, REGISTER_X, -1, -1);
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const no_register = @as(runtime.calcRegister_t, -1);
 
@@ -115,6 +116,8 @@ pub fn max(unused_but_mandatory_parameter: u16) void {
 pub fn ceil(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    // ceil(3.2 m) is 4 m: the value operates, the unit stays.
+    if (unit_hooks.monadicValueOp(&ceilReal)) return;
     runtime.processIntRealComplexMonadicFunction(
         &ceilReal,
         &ceilCplx,
@@ -126,6 +129,8 @@ pub fn ceil(unused_but_mandatory_parameter: u16) void {
 pub fn floor(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    // floor(3.7 m) is 3 m: the value operates, the unit stays.
+    if (unit_hooks.monadicValueOp(&floorReal)) return;
     runtime.processIntRealComplexMonadicFunction(
         &floorReal,
         &floorCplx,
@@ -137,6 +142,8 @@ pub fn floor(unused_but_mandatory_parameter: u16) void {
 pub fn ip(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    // IP(3.7 m) is 3 m: the value operates, the unit stays.
+    if (unit_hooks.monadicValueOp(&ipReal)) return;
     runtime.processIntRealComplexMonadicFunction(
         &ipReal,
         &ipCplx,
@@ -193,6 +200,8 @@ pub fn sint(unused_but_mandatory_parameter: u16) void {
 pub fn fp(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    // FP(3.7 m) is 0.7 m: the value operates, the unit stays.
+    if (unit_hooks.monadicValueOp(&fpRealForward)) return;
     runtime.processIntRealComplexMonadicFunction(
         &fpRealForward,
         null,

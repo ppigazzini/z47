@@ -6,6 +6,7 @@ const std = @import("std");
 const abi = @import("abi");
 const build_options = @import("math_command_wrappers_build_options");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 const support = @import("dispatch_cells_runtime.zig");
 
 const dm42_pkg_xip = build_options.dm42_pkg_xip;
@@ -70,7 +71,7 @@ fn divideLongIntegerMatrixElement(integer_register: runtime.calcRegister_t, inte
 }
 
 // regX = column, regY = row; layout copied verbatim from division.c.
-const division_table: [10][10]CellFn = .{
+pub const division_table: [10][10]CellFn = .{
     // regX |    regY ==>  1            2            3            4            5         6         7            8            9             10
     //      V              Long integer Real34       Complex34    Time         Date      String    Real34 mat   Complex34 m  Short integer Config data
     .{ &divLonILonI, &divRealLonI, &divCplxLonI, &divTimeLonI, &divError, &divError, &divRemaLonI, &divCxmaLonI, &divShoILonI, &divError }, //  1 Long integer
@@ -106,6 +107,7 @@ pub export fn fnDivide(unused_but_mandatory_parameter: u16) linksection(runtime.
 
     runtime.copySourceRegisterToDestRegister(REGISTER_X, REGISTER_L);
 
+    if (unit_hooks.dispatchDyadic(abi.units.UNIT_DYA_DIV, null)) return;
     division_table[runtime.getRegisterDataType(REGISTER_X)][runtime.getRegisterDataType(REGISTER_Y)]();
 
     runtime.adjustResult(REGISTER_X, true, true, REGISTER_X, REGISTER_Y, no_register);

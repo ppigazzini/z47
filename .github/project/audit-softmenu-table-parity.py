@@ -122,6 +122,10 @@ ZIG_WHOLE_GATED_RE = re.compile(
     r"const (menu_\w+) linksection\(code_\w+\) = if \((.+?)\) \[_\]i16\{(.*?)\} else \[_\]i16\{(.*?)\};",
     re.S,
 )
+# A uniform table: `const NAME: [N]i16 linksection(...) = @splat(ITEM);`.
+ZIG_SPLAT_RE = re.compile(
+    r"const (menu_\w+): \[(\d+)\]i16 linksection\(code_\w+\) = @splat\((-?\d+)\);"
+)
 ZIG_GATED_RE = re.compile(r"\(if \((.+?)\) (.+?) else (.+?)\)", re.S)
 ZIG_AS_RE = re.compile(r"@as\(i16, (-?\d+)\)")
 
@@ -230,6 +234,8 @@ def zig_menus(source: str, options: dict[str, bool]) -> dict[str, list[int] | No
             )
         except Exception:
             out[name] = None
+    for name, length, value in ZIG_SPLAT_RE.findall(source):
+        out[name] = [int(value)] * int(length)
     return out
 
 

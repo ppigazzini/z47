@@ -842,7 +842,7 @@ fn _doFnEvPFacts(param: u16) void {
                     }
                     real34ToReal(&elems[j], &baseZ.Real);
                     real34ToReal(&elems[cols + j], &expZ.Real);
-                    if (!(realIsNegative(&baseZ.Real) and !math_comparison_reals.realIsAnInteger(&expZ.Real)) and sumType == sumTypeReal) {
+                    if (!(realIsNegative(&baseZ.Real) and !runtime.realIsAnInteger(&expZ.Real)) and sumType == sumTypeReal) {
                         math_power.PowerReal(&baseZ.Real, &expZ.Real, &factorZ.Real, &runtime.ctxtReal39);
                         realMultiply(&prodZ.Real, &factorZ.Real, &prodZ.Real, &runtime.ctxtReal39);
                     } else if (getFlag(FLAG_CPXRES)) {
@@ -990,7 +990,7 @@ fn isRegisterMatrixFactors(reg: calcRegister_t, isNegative: *bool) bool {
         var i: u32 = 0;
         while (i < cols) : (i += 1) {
             real34ToReal(&elems[i + 0 * cols], &x);
-            if (!math_comparison_reals.realIsAnInteger(&x)) {
+            if (!runtime.realIsAnInteger(&x)) {
                 return false;
             }
             if (math_comparison_reals.realCompareLessEqual(&x, const_0())) {
@@ -1004,7 +1004,7 @@ fn isRegisterMatrixFactors(reg: calcRegister_t, isNegative: *bool) bool {
             }
 
             real34ToReal(&elems[i + 1 * cols], &x);
-            if (!math_comparison_reals.realIsAnInteger(&x)) {
+            if (!runtime.realIsAnInteger(&x)) {
                 return false;
             }
             if (math_comparison_reals.realCompareLessThan(&x, const_0())) {

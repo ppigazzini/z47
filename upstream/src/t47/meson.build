@@ -79,7 +79,7 @@ t47_inc = [
   include_directories(jim_srcdir),
 ]
 
-t47_dsl_src = files('dsl.c', 'value.c')
+t47_dsl_src = files('dsl.c', 'value.c', 'remote.c', 'hwtest.c')
 
 if not meson.is_cross_build()
   t47_dep = declare_dependency(

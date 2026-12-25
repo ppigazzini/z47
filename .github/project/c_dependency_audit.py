@@ -77,7 +77,8 @@ def candidate_literals_from_file(repo_root: Path, path: Path) -> set[str]:
                 in_replaced_core_sources = False
             continue
 
-        if "addCopyFileToSource(" in raw_line:
+        # Neither compiles the file it names: one copies it, the other reads its text.
+        if "addCopyFileToSource(" in raw_line or "readUpstreamFile(" in raw_line:
             continue
 
         for embed in MANIFEST_EMBED_RE.finditer(raw_line):

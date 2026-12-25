@@ -11,6 +11,7 @@
     "build/tests/math_wrappers/math_wrappers_ln_complex_diff.c",
     "build/tests/math_wrappers/math_wrappers_real_rectangular_to_polar_diff.c",
     "build/tests/math_wrappers/math_wrappers_real_trig_primitives_diff.c",
-    "build/tests/stack_state/stack_state_oracle.c"
+    "build/tests/stack_state/stack_state_oracle.c",
+    "build/tests/t47/t47_remote_reference.c"
   ]
 }

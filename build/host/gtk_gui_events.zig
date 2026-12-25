@@ -84,7 +84,9 @@ extern var forceFf: bool;
 extern var tam: tamState_t;
 extern var kbd_usr: [37]calcKey_t;
 extern fn getSystemFlag(flag: i32) bool;
+extern var doRefreshSoftMenu: bool;
 extern fn refreshStatusBar() void;
+extern fn refreshScreen(source: u16) void;
 extern fn showShiftState() void;
 extern fn gtk_widget_queue_draw(widget: ?*anyopaque) void;
 extern fn printf(format: [*:0]const u8, ...) c_int;
@@ -183,6 +185,11 @@ fn keyReleasedNow(widget: ?*anyopaque, event: *const GdkEventKey) c_int {
                     refreshStatusBar();
                     showShiftState();
                 }
+            } else {
+                // A previous key consumed the physical Shift modifier.
+                // Repaint the softmenu using the restored alphaCase.
+                doRefreshSoftMenu = true;
+                refreshScreen(117);
             }
             kp.SHIFT_State = 0;
         },

@@ -224,7 +224,7 @@ pub fn TanComplex(x: *const cplx_t, r: *cplx_t, real_context: *runtime.realConte
     runtime.realAdd(&twice_imag, &twice_imag, &twice_imag, real_context);
     twice_imag.bits |= 0x80;
 
-    _ = runtime.decNumberExp(&exp_term, &twice_imag, real_context);
+    runtime.realExp(&twice_imag, &exp_term, real_context);
     runtime.WP34S_ExpM1(&twice_imag, &one_minus_exp, real_context);
     runtime.realChangeSign(&one_minus_exp);
     runtime.realAdd(&exp_term, runtime.z47_math_wrappers_const_1(), &one_plus_exp, real_context);

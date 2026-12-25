@@ -3,7 +3,7 @@
 //! port of src/t47 reads like the C. The functions, types and status codes are
 //! jim.h's own, translated by build/tools/translate_c/jim_boundary.h. The
 //! functions below are jim.h's macros that are statements or field accesses in
-//! C, which translate-c cannot carry: the three the DSL uses and the three they
+//! C, which translate-c cannot carry: the ones the DSL uses and the ones they
 //! expand to. Each does what its jim.h definition does.
 const jim_h = @import("jim_h");
 
@@ -24,6 +24,7 @@ pub const Jim_CreateCommand = jim_h.Jim_CreateCommand;
 pub const Jim_Eval = jim_h.Jim_Eval;
 pub const Jim_EvalFile = jim_h.Jim_EvalFile;
 pub const Jim_NewStringObj = jim_h.Jim_NewStringObj;
+pub const Jim_NewIntObj = jim_h.Jim_NewIntObj;
 pub const Jim_FreeObj = jim_h.Jim_FreeObj;
 pub const Jim_String = jim_h.Jim_String;
 pub const Jim_GetString = jim_h.Jim_GetString;
@@ -58,6 +59,11 @@ pub fn Jim_SetResult(interp: *Jim_Interp, obj: *Jim_Obj) void {
 /// A new string object as the result; `len` -1 measures `s` up to its terminator.
 pub fn Jim_SetResultString(interp: *Jim_Interp, s: [*:0]const u8, len: c_int) void {
     Jim_SetResult(interp, Jim_NewStringObj(interp, s, len));
+}
+
+/// An integer object as the result.
+pub fn Jim_SetResultInt(interp: *Jim_Interp, value: jim_h.jim_wide) void {
+    Jim_SetResult(interp, Jim_NewIntObj(interp, value));
 }
 
 pub fn Jim_GetResult(interp: *Jim_Interp) *Jim_Obj {

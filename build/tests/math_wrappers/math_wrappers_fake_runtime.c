@@ -2937,6 +2937,15 @@ void WP34S_Ln(const real_t *x, real_t *res, realContext_t *realContext) {
   setFakeReal(res, fakeWrap(fakeRealValue(x), +66), 0);
 }
 
+void WP34S_LnOrExp(const real_t *x, real_t *res, realContext_t *realContext, bool_t isExp) {
+  snapshot.ln_or_exp_calls++;
+  snapshot.ln_or_exp_input_value = fakeRealValue(x);
+  snapshot.ln_or_exp_input_bits = x->bits;
+  snapshot.ln_or_exp_is_exp = isExp ? 1u : 0u;
+  (void)realContext;
+  setFakeReal(res, fakeWrap(fakeRealValue(x), isExp ? +70 : +66), 0);
+}
+
 void WP34S_Ln1P(const real_t *x, real_t *res, realContext_t *realContext) {
   (void)realContext;
   setFakeReal(res, fakeWrap(fakeRealValue(x), +67), 0);
@@ -3322,8 +3331,15 @@ bool_t realCompareLessEqual(const real_t *number1, const real_t *number2) {
   return fakeRealValue(number1) <= fakeRealValue(number2);
 }
 
-bool_t realIsAnInteger(const real_t *x) {
-  return !realIsSpecial(x);
+// This lane's reals are integers, so a finite one always has a parity.
+realParity_t realGetParity(const real_t *x) {
+  if(realIsInfinite(x)) {
+    return REAL_PARITY_INF;
+  }
+  if(realIsSpecial(x)) {
+    return REAL_PARITY_NONE;
+  }
+  return (fakeRealValue(x) & 1) != 0 ? REAL_PARITY_ODD : REAL_PARITY_EVEN;
 }
 
 bool_t realCompareAbsGreaterThan(const real_t *number1, const real_t *number2) {
@@ -3738,6 +3754,11 @@ void clearSystemFlag(unsigned int flag) {
   }
 }
 
+void badTypeError(calcRegister_t reg) {
+  (void)reg;
+  displayCalcErrorMessage(ERROR_INVALID_DATA_TYPE_FOR_OP, ERR_REGISTER_LINE);
+}
+
 void displayCalcErrorMessage(uint8_t error_code, calcRegister_t err_message_register_line) {
   snapshot.display_calc_error_calls++;
   snapshot.display_calc_error_last_code = error_code;
@@ -4004,10 +4025,6 @@ bool_t real34CompareEqual(const real34_t *lhs, const real34_t *rhs) {
 
 bool_t real34IsAnInteger(const real34_t *value) {
   return real34GetExponent(value) >= 0;
-}
-
-void WP34S_Logxy(const real_t *numer, const real_t *denom, real_t *res, realContext_t *realContext) {
-  decNumberDivide(res, numer, denom, realContext);
 }
 
 void convertShortIntegerRegisterToLongInteger(calcRegister_t reg, longInteger_t long_integer) {

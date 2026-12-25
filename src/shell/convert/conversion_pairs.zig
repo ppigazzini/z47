@@ -19,7 +19,7 @@
 
 const std = @import("std");
 
-pub const NUM_CONVERT_PAIRS = 336;
+pub const NUM_CONVERT_PAIRS = 340;
 
 pub const ConvPair = struct {
     item: i16,
@@ -328,16 +328,16 @@ const convert_pairs = [NUM_CONVERT_PAIRS]ConvPair{
     .{ .item = 2821, .partner = 2820, .unity = 0, .exponent = 0, .type = 18 },
     .{ .item = 2822, .partner = 2823, .unity = 2823, .exponent = 0, .type = 18 },
     .{ .item = 2823, .partner = 2822, .unity = 0, .exponent = 0, .type = 18 },
-    .{ .item = 2824, .partner = 2825, .unity = 0, .exponent = 0, .type = 0 },
-    .{ .item = 2825, .partner = 2824, .unity = 0, .exponent = 0, .type = 0 },
+    .{ .item = 2824, .partner = 2825, .unity = 0, .exponent = 0, .type = 20 },
+    .{ .item = 2825, .partner = 2824, .unity = 2824, .exponent = 0, .type = 20 },
     .{ .item = 2826, .partner = 2827, .unity = 0, .exponent = -6, .type = 3 },
     .{ .item = 2827, .partner = 2826, .unity = 2826, .exponent = -6, .type = 3 },
     .{ .item = 2828, .partner = 2829, .unity = 0, .exponent = -6, .type = 2 },
     .{ .item = 2829, .partner = 2828, .unity = 2828, .exponent = -6, .type = 2 },
-    .{ .item = 2830, .partner = 2831, .unity = 0, .exponent = 0, .type = 0 },
-    .{ .item = 2831, .partner = 2830, .unity = 0, .exponent = 0, .type = 0 },
-    .{ .item = 2832, .partner = 2833, .unity = 0, .exponent = 0, .type = 0 },
-    .{ .item = 2833, .partner = 2832, .unity = 0, .exponent = 0, .type = 0 },
+    .{ .item = 2830, .partner = 2831, .unity = 0, .exponent = 0, .type = 21 },
+    .{ .item = 2831, .partner = 2830, .unity = 2830, .exponent = 0, .type = 21 },
+    .{ .item = 2832, .partner = 2833, .unity = 0, .exponent = 0, .type = 22 },
+    .{ .item = 2833, .partner = 2832, .unity = 2832, .exponent = 0, .type = 22 },
     .{ .item = 2834, .partner = 2835, .unity = 0, .exponent = 0, .type = 19 },
     .{ .item = 2835, .partner = 2834, .unity = 2834, .exponent = 0, .type = 19 },
     .{ .item = 2836, .partner = 2837, .unity = 320, .exponent = 0, .type = 10 },
@@ -362,6 +362,10 @@ const convert_pairs = [NUM_CONVERT_PAIRS]ConvPair{
     .{ .item = 2873, .partner = 2872, .unity = 0, .exponent = 0, .type = 0 },
     .{ .item = 2874, .partner = 2875, .unity = 0, .exponent = -3, .type = 13 }, // DEGtoMRAD: mrad is 10^-3 rad, UT_ANGLE
     .{ .item = 2875, .partner = 2874, .unity = 2096, .exponent = 0, .type = 13 }, // MRADtoDEG: unity DEGtoRAD,  UT_ANGLE
+    .{ .item = 2876, .partner = 2877, .unity = 0, .exponent = 0, .type = 7 }, // KPAtoPA
+    .{ .item = 2877, .partner = 2876, .unity = 2876, .exponent = 0, .type = 7 }, // PAtoKPA
+    .{ .item = 2878, .partner = 2879, .unity = 0, .exponent = 0, .type = 8 }, // KWHtoJ
+    .{ .item = 2879, .partner = 2878, .unity = 2878, .exponent = 0, .type = 8 }, // JtoKWH
     .{ .item = 2880, .partner = 2881, .unity = 0, .exponent = 0, .type = 0 }, // MWtoDBM
     .{ .item = 2881, .partner = 2880, .unity = 0, .exponent = 0, .type = 0 }, // DBMtoMW
     .{ .item = 2885, .partner = 2886, .unity = 0, .exponent = 0, .type = 0 }, // WtoDBW

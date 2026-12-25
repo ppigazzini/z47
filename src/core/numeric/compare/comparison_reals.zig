@@ -6,13 +6,9 @@
 // math_command_wrappers.zig on !use_fake_wp34s_harness_surface) because the
 // parity fake runtime defines several of these symbols itself.
 //
-// The realIsAnInteger temporary is 159 digits wide when either 159-digit
-// option is compiled in (ALLOW_159) and 75 otherwise.  The same switch sets
-// the width the bug screen refuses above and the number it prints, so the
-// narrower builds -- every DMCP package, where defines.h #undef's both
-// options -- refuse a 76-digit operand instead of computing it.  The
-// realCompareAbs copy is sized by its operands instead, and keeps to the frame
-// up to that same width.
+// A realCompareAbs copy is sized by its operands. It keeps to the frame up to 159
+// digits when either 159-digit option is compiled in (ALLOW_159) and up to 75
+// otherwise, and goes on the heap above that.
 
 const std = @import("std");
 const abi = @import("abi");
@@ -24,12 +20,6 @@ extern var fractionDigits: u8;
 extern var errorMessage: [*c]u8;
 
 const displayBugScreen = abi.host.showBugScreen; // routed through the host-callback boundary
-extern fn realToIntegralValue(
-    source: *const runtime.real_t,
-    destination: *runtime.real_t,
-    mode: runtime.rounding_t,
-    real_context: *runtime.realContext_t,
-) void;
 extern fn decNumberCopy(result: *runtime.real_t, rhs: *const runtime.real_t) *runtime.real_t;
 extern fn decNumberCopySign(result: *runtime.real_t, lhs: *const runtime.real_t, rhs: *const runtime.real_t) *runtime.real_t;
 extern fn decQuadCompare(
@@ -52,16 +42,12 @@ const DECDPUN: i32 = 3;
 const allow_159 = runtime.option_cubic_159 or runtime.option_eigen_159;
 const max_compare_digits: i32 = if (allow_159) 159 else 75;
 
-/// The `REAL_T_PTR(name, k)` scratch of realIsAnInteger, k digits wide, which
-/// also holds a realCompareAbs copy of up to k digits.
+/// The frame's copy of a realCompareAbs operand of up to max_compare_digits.
 const CompareScratch = extern struct {
     storage: if (allow_159) Real159 else runtime.real_t,
 
     fn ptr(self: *CompareScratch) *runtime.real_t {
         return if (allow_159) self.storage.ptr() else &self.storage;
-    }
-    fn constPtr(self: *const CompareScratch) *const runtime.real_t {
-        return if (allow_159) self.storage.constPtr() else &self.storage;
     }
 };
 
@@ -386,24 +372,7 @@ pub export fn real34IsAnInteger(x: *const runtime.real34_t) callconv(.c) bool {
     return real34CompareEqual(&y, &zero34);
 }
 
-pub export fn realIsAnInteger(x: *const runtime.real_t) callconv(.c) bool {
-    var c: runtime.realContext_t = runtime.ctxtReal75;
-    var y: CompareScratch = undefined;
-
-    c.digits = maxI32(75, x.digits);
-    if (c.digits > max_compare_digits) {
-        bugScreen(std.fmt.comptimePrint("Exceed {d} digits :realIsAnInteger", .{max_compare_digits}));
-    }
-    if (runtime.realIsNaN(x)) {
-        return false;
-    }
-
-    if (runtime.realIsInfinite(x)) {
-        return true;
-    }
-
-    realToIntegralValue(x, y.ptr(), runtime.DEC_ROUND_DOWN, &c);
-    _ = runtime.decNumberSubtract(y.ptr(), x, y.constPtr(), &c);
-
-    return realCompareEqual(y.constPtr(), math_runtime_helpers.z47_math_wrappers_const_0());
+/// The parity of a real, `none` for NaN or a real that is not an integer.
+pub export fn realGetParity(x: *const runtime.real_t) callconv(.c) abi.RealParity {
+    return abi.realGetParity(x);
 }

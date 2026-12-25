@@ -20,6 +20,7 @@ const abi = @import("abi");
 const frontier_char_string = @import("../display/text/char_string.zig");
 const frontier_screen = @import("../display/screen.zig");
 const dmcp_build: bool = frontier_build_options.dmcp_build;
+const glyph_row_table: bool = frontier_build_options.glyph_row_table;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -44,7 +45,7 @@ const vmNormal: videoMode_t = 0;
 
 const NUMBER_OF_NUMERIC_FONT_LINES_PER_SCREEN: u16 = 5;
 const NUMBER_OF_STANDARD_FONT_LINES_PER_SCREEN: u16 = 8;
-const NUMBER_OF_GLYPH_ROWS: usize = 291; // defines.h; sizes the shared glyphRow[] global
+const NUMBER_OF_GLYPH_ROWS: usize = 328; // defines.h; sizes the shared glyphRow[] global
 const NUMERIC_FONT_HEIGHT: u16 = 36;
 const STANDARD_FONT_HEIGHT: u16 = 22;
 const SCREEN_WIDTH: i16 = 400;
@@ -94,6 +95,27 @@ fn minU16(a: u16, b: u16) u16 {
     return if (a < b) a else b;
 }
 
+// glyphRow[line]. The DM42 has no SRAM2 left for the 656 bytes of the table the C
+// keeps, so a build without it finds the row in the fonts again: they are
+// constant, and one pass over them gives the rows in the order initFontBrowser
+// counts them.
+fn glyphRowAt(line: u16) u16 {
+    if (comptime glyph_row_table) return glyphRow[line];
+
+    var linesBefore = line;
+    for ([_]*const font_t{ &numericFont, &numericFontBold, &standardFont, &tinyFont }) |font| {
+        var previous: ?u16 = null;
+        for (glyphsOf(font)[0..font.numberOfGlyphs]) |glyph| {
+            const row = glyph.charCode & 0xfff0;
+            if (row == previous) continue;
+            if (linesBefore == 0) return row;
+            linesBefore -= 1;
+            previous = row;
+        }
+    }
+    unreachable; // the browser asks for lines below the four counts only
+}
+
 // ===========================================================================
 // initFontBrowser
 // ===========================================================================
@@ -103,8 +125,9 @@ pub export fn initFontBrowser() callconv(.c) void {
     numLinesNumericFont = 0;
     g = 0;
     while (g < numericFont.numberOfGlyphs) {
-        glyphRow[numLinesNumericFont] = glyphsOf(&numericFont)[g].charCode & 0xfff0;
-        while (g < numericFont.numberOfGlyphs and ((glyphsOf(&numericFont)[g].charCode & 0xfff0) == glyphRow[numLinesNumericFont])) {
+        const row = glyphsOf(&numericFont)[g].charCode & 0xfff0;
+        if (comptime glyph_row_table) glyphRow[numLinesNumericFont] = row;
+        while (g < numericFont.numberOfGlyphs and ((glyphsOf(&numericFont)[g].charCode & 0xfff0) == row)) {
             g += 1;
         }
         numLinesNumericFont += 1;
@@ -118,8 +141,9 @@ pub export fn initFontBrowser() callconv(.c) void {
     numLinesNumericFontBold = 0;
     g = 0;
     while (g < numericFontBold.numberOfGlyphs) {
-        glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold] = glyphsOf(&numericFontBold)[g].charCode & 0xfff0;
-        while (g < numericFontBold.numberOfGlyphs and ((glyphsOf(&numericFontBold)[g].charCode & 0xfff0) == glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold])) {
+        const row = glyphsOf(&numericFontBold)[g].charCode & 0xfff0;
+        if (comptime glyph_row_table) glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold] = row;
+        while (g < numericFontBold.numberOfGlyphs and ((glyphsOf(&numericFontBold)[g].charCode & 0xfff0) == row)) {
             g += 1;
         }
         numLinesNumericFontBold += 1;
@@ -133,8 +157,9 @@ pub export fn initFontBrowser() callconv(.c) void {
     numLinesStandardFont = 0;
     g = 0;
     while (g < standardFont.numberOfGlyphs) {
-        glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont] = glyphsOf(&standardFont)[g].charCode & 0xfff0;
-        while (g < standardFont.numberOfGlyphs and ((glyphsOf(&standardFont)[g].charCode & 0xfff0) == glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont])) {
+        const row = glyphsOf(&standardFont)[g].charCode & 0xfff0;
+        if (comptime glyph_row_table) glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont] = row;
+        while (g < standardFont.numberOfGlyphs and ((glyphsOf(&standardFont)[g].charCode & 0xfff0) == row)) {
             g += 1;
         }
         numLinesStandardFont += 1;
@@ -148,8 +173,9 @@ pub export fn initFontBrowser() callconv(.c) void {
     numLinesTinyFont = 0;
     g = 0;
     while (g < tinyFont.numberOfGlyphs) {
-        glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont + numLinesTinyFont] = glyphsOf(&tinyFont)[g].charCode & 0xfff0;
-        while (g < tinyFont.numberOfGlyphs and ((glyphsOf(&tinyFont)[g].charCode & 0xfff0) == glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont + numLinesTinyFont])) {
+        const row = glyphsOf(&tinyFont)[g].charCode & 0xfff0;
+        if (comptime glyph_row_table) glyphRow[@as(usize, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont + numLinesTinyFont] = row;
+        while (g < tinyFont.numberOfGlyphs and ((glyphsOf(&tinyFont)[g].charCode & 0xfff0) == row)) {
             g += 1;
         }
         numLinesTinyFont += 1;
@@ -204,11 +230,12 @@ pub export fn fontBrowser(unusedButMandatoryParameter: u16) callconv(.c) void {
         first = (@as(u16, currentFntScr) - 1) * NUMBER_OF_NUMERIC_FONT_LINES_PER_SCREEN;
         y = first;
         while (y < minU16(@as(u16, currentFntScr) * NUMBER_OF_NUMERIC_FONT_LINES_PER_SCREEN, numLinesNumericFont)) : (y += 1) {
-            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (glyphRow[y] < 0x8000) glyphRow[y] else glyphRow[y] -% 0x8000)});
+            const row = glyphRowAt(y);
+            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (row < 0x8000) row else row -% 0x8000)});
             _ = frontier_screen.showString(tmpString, &standardFont, 5, NUMERIC_FONT_HEIGHT * (y - first) + 43, vmNormal, @intFromBool(false), @intFromBool(false));
             x = 0;
             while (x <= 15) : (x += 1) {
-                _ = frontier_screen.showGlyphCode(glyphRow[y] +% x, &numericFont, 46 + 20 * x, NUMERIC_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0, 0);
+                _ = frontier_screen.showGlyphCode(row +% x, &numericFont, 46 + 20 * x, NUMERIC_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0, 0);
             }
         }
         if (mem) {
@@ -236,11 +263,12 @@ pub export fn fontBrowser(unusedButMandatoryParameter: u16) callconv(.c) void {
         first = @as(u16, numLinesNumericFont) + (@as(u16, currentFntScr) - numScreensNumericFont - 1) * NUMBER_OF_NUMERIC_FONT_LINES_PER_SCREEN;
         y = first;
         while (y < minU16(@as(u16, numLinesNumericFont) + (@as(u16, currentFntScr) - numScreensNumericFont) * NUMBER_OF_NUMERIC_FONT_LINES_PER_SCREEN, @as(u16, numLinesNumericFont) + numLinesNumericFontBold)) : (y += 1) {
-            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (glyphRow[y] < 0x8000) glyphRow[y] else glyphRow[y] -% 0x8000)});
+            const row = glyphRowAt(y);
+            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (row < 0x8000) row else row -% 0x8000)});
             _ = frontier_screen.showString(tmpString, &standardFont, 5, NUMERIC_FONT_HEIGHT * (y - first) + 43, vmNormal, 0, 0);
             x = 0;
             while (x <= 15) : (x += 1) {
-                _ = frontier_screen.showGlyphCode(glyphRow[y] +% x, &numericFontBold, 46 + 20 * x, NUMERIC_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0, 0);
+                _ = frontier_screen.showGlyphCode(row +% x, &numericFontBold, 46 + 20 * x, NUMERIC_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0, 0);
             }
         }
 
@@ -265,11 +293,12 @@ pub export fn fontBrowser(unusedButMandatoryParameter: u16) callconv(.c) void {
         first = @as(u16, numLinesNumericFont) + numLinesNumericFontBold + (@as(u16, currentFntScr) - numScreensNumericFont - numScreensNumericFontBold - 1) * NUMBER_OF_STANDARD_FONT_LINES_PER_SCREEN;
         y = first;
         while (y < minU16(@as(u16, numLinesNumericFont) + numLinesNumericFontBold + (@as(u16, currentFntScr) - numScreensNumericFont - numScreensNumericFontBold) * NUMBER_OF_STANDARD_FONT_LINES_PER_SCREEN, @as(u16, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont)) : (y += 1) {
-            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (glyphRow[y] < 0x8000) glyphRow[y] else glyphRow[y] -% 0x8000)});
+            const row = glyphRowAt(y);
+            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (row < 0x8000) row else row -% 0x8000)});
             _ = frontier_screen.showString(tmpString, &standardFont, 5, STANDARD_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0);
             x = 0;
             while (x <= 15) : (x += 1) {
-                _ = frontier_screen.showGlyphCode(glyphRow[y] +% x, &standardFont, 50 + 20 * x, STANDARD_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0, 0);
+                _ = frontier_screen.showGlyphCode(row +% x, &standardFont, 50 + 20 * x, STANDARD_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0, 0);
             }
         }
 
@@ -295,11 +324,12 @@ pub export fn fontBrowser(unusedButMandatoryParameter: u16) callconv(.c) void {
         first = @as(u16, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont + (@as(u16, currentFntScr) - numScreensNumericFont - numScreensNumericFontBold - numScreensStandardFont - 1) * NUMBER_OF_STANDARD_FONT_LINES_PER_SCREEN;
         y = first;
         while (y < minU16(@as(u16, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont + (@as(u16, currentFntScr) - numScreensNumericFont - numScreensNumericFontBold - numScreensStandardFont) * NUMBER_OF_STANDARD_FONT_LINES_PER_SCREEN, @as(u16, numLinesNumericFont) + numLinesNumericFontBold + numLinesStandardFont + numLinesTinyFont)) : (y += 1) {
-            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (glyphRow[y] < 0x8000) glyphRow[y] else glyphRow[y] -% 0x8000)});
+            const row = glyphRowAt(y);
+            abi.fmtBufZ(tmpString[0..2560], "{X:0>4}", .{@as(u32, if (row < 0x8000) row else row -% 0x8000)});
             _ = frontier_screen.showString(tmpString, &standardFont, 5, STANDARD_FONT_HEIGHT * (y - first) + 40, vmNormal, 0, 0);
             x = 0;
             while (x <= 15) : (x += 1) {
-                _ = frontier_screen.showGlyphCode(glyphRow[y] +% x, &tinyFont, 52 + 20 * x, STANDARD_FONT_HEIGHT * (y - first) + 46, vmNormal, 0, 0, 0);
+                _ = frontier_screen.showGlyphCode(row +% x, &tinyFont, 52 + 20 * x, STANDARD_FONT_HEIGHT * (y - first) + 46, vmNormal, 0, 0, 0);
             }
         }
 

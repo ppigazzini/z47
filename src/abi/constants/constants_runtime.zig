@@ -2,6 +2,7 @@
 const std = @import("std");
 const build_options = @import("constants_build_options");
 const use_fake_harness_surface = build_options.use_fake_harness_surface;
+pub const option_unit_algebra = build_options.option_unit_algebra;
 
 fn bufPrintZ(buffer: []u8, comptime format: []const u8, args: anytype) ![:0]u8 {
     return std.mem.printSentinel(buffer, format, args, 0);
@@ -24,6 +25,39 @@ pub extern var currentSolverStatus: u16;
 pub extern var errorMessage: [*c]u8;
 pub extern var realtConstants: [NOUC]*const real_t;
 
+const FLAG_UCNST: i32 = 0x8079;
+
+/// The SI unit each constant takes under FLAG_UCNST, spelled as the state file
+/// spells a unit; "" for the mathematical constants, the ratios, the geodetic
+/// shape numbers, NaN and the infinities, which stay plain. The index is
+/// realtConstants'.
+const constant_units = [NOUC][:0]const u8{
+    "d", "m", "m", "m", // 0: a a0 aMoon aEarth
+    "m/s", "W*m^2", "m*K", "C", // 4: c c1 c2 e
+    "", "C/mol", "", "", // 8: eE F Falpha Fdelta
+    "m^3/kg/s^2", "S", "", "", // 12: G G0 GC ge
+    "m^3/s^2", "m/s^2", "J*s", "J*s", // 16: GM gEarth Planck PlanckOn2pi
+    "J/K", "Hz/V", "m", "kg", // 20: k KJ lPL me
+    "kg", "kg", "", "kg", // 24: MMoon mn mnOnmp mp
+    "kg", "", "kg", "J", // 28: mPL mpOnme mu muc2
+    "kg", "kg", "kg", "1/mol", // 32: mmu mSun mEarth NA
+    "", "Pa", "J/mol/K", "m", // 36: NaN p0 R re
+    "ohm", "m", "1/m", "m", // 40: RK RMoon RInfinity RSun
+    "m", "m", "m", "", // 44: REarth Sa Sb Se2
+    "", "", "K", "K", // 48: Sep2 Sfm1 T0 TP
+    "s", "m^3/mol", "ohm", "", // 52: tPL Vm Z0 alpha
+    "", "", "Hz/T", "Hz", // 56: K0 gammaEM gammap DELTAvcs
+    "F/m", "m", "m", "m", // 60: epsilon0 lambdaC lambdaCn lambdaCp
+    "H/m", "J/T", "J/T", "", // 64: mu0 muB mue mueOnmuB
+    "J/T", "J/T", "J/T", "J/T", // 68: mun mup muu mumu
+    "W/m^2/K^4", "", "Wb", "rad/s", // 72: sigmaB PHI PHI0 omega
+    "", "", "", "", // 76: minusInfinity plusInfinity 0 BB
+    "", "", "", "", // 80: DeltaS movSofa 2pi pi
+};
+
+extern fn getSystemFlag(flag: i32) bool;
+extern fn unitParseAscii(in: [*:0]const u8, blob: *abi.units.UnitBlob) bool;
+extern fn unitMaterialize(reg: calcRegister_t, v34: *const real34_t, blob: *const abi.units.UnitBlob) void;
 pub extern fn liftStack() void;
 pub extern fn adjustResult(
     res: calcRegister_t,
@@ -76,6 +110,14 @@ pub fn validateConstant(constant: u16) bool {
 pub fn storeConstantInX(constant: u16) void {
     _ = reallocateRegister(REGISTER_X, dtReal34, 0, @as(u32, @intCast(amNone)));
     realToReal34(realtConstants[constant], registerReal34Ptr(REGISTER_X));
+}
+
+/// The constant takes its SI unit: g is 9.80665 m/s^2, k is J/K.
+pub fn attachConstantUnitInX(constant: u16) void {
+    if (!getSystemFlag(FLAG_UCNST) or constant_units[constant].len == 0) return;
+    const value = registerReal34Ptr(REGISTER_X).*;
+    var blob: abi.units.UnitBlob = undefined;
+    if (unitParseAscii(constant_units[constant], &blob)) unitMaterialize(REGISTER_X, &value, &blob);
 }
 
 pub fn storePiInX() void {

@@ -195,10 +195,10 @@ extern fn decQuadZero(r: *real34_t) *real34_t;
 // on-screen keyboard) they are real functions. Call them only on the host;
 // no-op on firmware to match the C macro expansion.
 const VoidFn = *const fn () callconv(.c) void;
-fn calcModeNormalGui() void {
+pub fn calcModeNormalGui() void {
     if (comptime !dmcp_build) @extern(VoidFn, .{ .name = "calcModeNormalGui" })();
 }
-fn calcModeAimGui() void {
+pub fn calcModeAimGui() void {
     if (comptime !dmcp_build) @extern(VoidFn, .{ .name = "calcModeAimGui" })();
 }
 fn calcModeTamGui() void {
@@ -337,7 +337,7 @@ pub export fn enterAsmModeIfMenuIsACatalog(id: i16) callconv(.c) void {
     }
 
     if (catalog != 0) {
-        if (calcMode == CM_NIM) {
+        if (calcMode == CM_NIM and !frontier_bufferize.inNimUnitPart()) {
             frontier_bufferize.closeNim();
         }
         if (calcMode != CM_PEM or !getSystemFlag(FLAG_ALPHA)) {

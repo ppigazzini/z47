@@ -64,8 +64,11 @@ pub fn needsRefreshState(system_flag: u16) bool {
         0x8073, // FLAG_PL_2L
         0x8074, // FLAG_TOPFX
         0x8070, // FLAG_AUTOVALID
-        0x8075, // FLAG_GRFRHS
-        0x8076, // FLAG_SERCON
+        0x8076, // FLAG_GRFRHS
+        0x8077, // FLAG_SERCON
+        0x8078, // FLAG_T47
+        0x8079, // FLAG_UCNST
+        0x807a, // FLAG_UCOMB
         => true,
         else => false,
     };

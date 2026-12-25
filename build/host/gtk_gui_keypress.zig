@@ -332,6 +332,7 @@ extern fn refreshStatusBar() void;
 extern fn showShiftState() void;
 extern fn resetShiftState() void;
 extern fn refreshScreen(source: u16) void;
+extern fn inNimUnitPart() bool;
 extern fn lcd_refresh() void;
 extern fn addItemToBuffer(item: u16) void;
 extern fn fnT_ARROW(command: u16) void;
@@ -454,7 +455,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
             }
 
             const in_text_modes = calcMode == CM_AIM or calcMode == CM_EIM or tam.mode != 0 or
-                (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or tam.alpha;
+                (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or tam.alpha or inNimUnitPart();
             if (!in_text_modes) {
                 switch (eventKeyStripCapslock(event)) {
                     GDK_KEY_f => {
@@ -476,7 +477,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
             // digits of the number being typed, and no command shortcut runs.
             const hex_entry = (CTRL_State != 65536 or allow_altgr) and
                 (calcMode == CM_NIM or calcMode == CM_PEM) and
-                !getSystemFlag(FLAG_ALPHA) and calcMode == CM_NIM and lastIntegerBase > 0 and nimNumberPart != NP_INT_BASE;
+                !(getSystemFlag(FLAG_ALPHA) or inNimUnitPart()) and calcMode == CM_NIM and lastIntegerBase > 0 and nimNumberPart != NP_INT_BASE;
             if (hex_entry) {
                 const digit: ?u16 = if (event.keyval >= GDK_KEY_A and event.keyval <= GDK_KEY_F)
                     @intCast(ITM_A + event.keyval - GDK_KEY_A)
@@ -499,7 +500,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                     // matrix editor: the STO and RCL shortcuts are allowed
                     (calcMode == CM_MIM and (eventKeyStripCapslock(event) == GDK_KEY_m or eventKeyStripCapslock(event) == GDK_KEY_r)) or
                     calcMode == CM_ASSIGN) and
-                !getSystemFlag(FLAG_ALPHA))
+                !(getSystemFlag(FLAG_ALPHA) or inNimUnitPart()))
             {
                 event_key_command = eventKeyStripCapslock(event);
                 const ekc: c_int = @bitCast(event_key_command);
@@ -626,7 +627,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                 if (shortCutCommand(w, ekc, GDK_KEY_asciicircum, shortcutProfile == USER_R47, true, tam.mode != 0, "", "03", 0b01101, -1, ITM_YX)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_dollar, shortcutProfile == USER_R47, false, tam.mode != 0, "g", "02", 0b11101, -1, ITM_ms)) break :body;
                 if (shortCutCommand(w, ekc, GDK_KEY_ampersand, shortcutProfile == USER_R47, false, tam.mode != 0, "g", "04", 0b11101, -1, ITM_RI)) break :body;
-            } else if ((CTRL_State != 65536 or allow_altgr) and (calcMode == CM_NORMAL or calcMode == CM_PEM) and !getSystemFlag(FLAG_ALPHA)) {
+            } else if ((CTRL_State != 65536 or allow_altgr) and (calcMode == CM_NORMAL or calcMode == CM_PEM) and !(getSystemFlag(FLAG_ALPHA) or inNimUnitPart())) {
                 const ekv_raw: c_int = @bitCast(event.keyval);
                 const ekv: c_int = @bitCast(event_keyval);
                 if (tam.mode == TM_STORCL) {
@@ -812,7 +813,8 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
                     (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or
                     (calcMode == CM_ASSIGN and getSystemFlag(FLAG_ALPHA)) or
                     (calcMode == CM_NORMAL and (tam.mode == TM_REGISTER or tam.mode == TM_FLAGW or tam.mode == TM_FLAGR)) or
-                    shortcut_owned.isLabelText()))
+                    shortcut_owned.isLabelText() or
+                    inNimUnitPart()))
             {
                 const alphaCase_MEM = alphaCase;
                 var ll: i32 = @bitCast(event.keyval);
@@ -898,7 +900,7 @@ pub fn keyPressedCImpl(w: ?*anyopaque, key_event: ?*GdkEventKey, data: ?*anyopaq
 
         // JM ALPHA SECTION FOR ALPHAMODE
         if (calcMode == CM_AIM or calcMode == CM_EIM or tam.mode != 0 or
-            (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or tam.alpha)
+            (calcMode == CM_PEM and getSystemFlag(FLAG_ALPHA)) or tam.alpha or inNimUnitPart())
         {
             _ = printf(">>>>> ALPHA SECTION Keyboard Key Code = %d\n", @as(c_int, @bitCast(event_keyval)));
             switch (event_keyval) {

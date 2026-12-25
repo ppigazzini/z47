@@ -202,7 +202,6 @@ extern fn clearSystemFlag(flag: c_uint) void;
 
 // real linkable helpers.
 
-extern fn realIsAnInteger(x: *const real_t) bool;
 extern fn realCompareGreaterEqual(a: *const real_t, b: *const real_t) bool;
 extern fn realCompareGreaterThan(a: *const real_t, b: *const real_t) bool;
 extern fn real34CompareGreaterEqual(a: *const real34_t, b: *const real34_t) bool;

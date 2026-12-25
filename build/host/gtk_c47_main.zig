@@ -37,6 +37,10 @@ const catMenusFileName: [*:0]const u8 = "cat-menus.tsv";
 // commands. A build without the DSL refuses them.
 var scriptFile: ?[*:0]const u8 = null;
 var scriptCommand: ?[*:0]const u8 = null;
+// --hwtest: the old-style testSuite file the DSL runs, or null for the default
+// list of them.
+var hwtestRun: bool = false;
+var hwtestPath: ?[*:0]const u8 = null;
 // --dslcommands: the DSL writes its command table and the run ends.
 pub export var dumpDslCmds: bool = false;
 // HAVE_T47_DSL: the build carries the T47 DSL.
@@ -46,6 +50,8 @@ extern fn initDSL() void;
 extern fn executeScript(scriptFile: [*:0]const u8) c_int;
 extern fn cleanupDSL() void;
 extern fn executeCommand(command: [*:0]const u8) c_int;
+extern fn executeHwtest(path: ?[*:0]const u8) c_int;
+extern var remotePort: ?[*:0]const u8; // remote.h: the port of --remote
 extern const dslOpsFileName: [*:0]const u8;
 // c47.c owns both; --testPgms and the export lane stage the sample programs,
 // --testData fills R10..R38.
@@ -307,6 +313,7 @@ fn printHelp(activated: [*:0]const u8) void {
     _ = printf("%s47 --script <file>       : execute DSL script from file or - for stdin\n", cc);
     _ = printf("%s47 --exec <commands>     : execute DSL commands inline, ┬ e.g. ./t47 --exec 'nim 123; x!'\n", cc);
     _ = printf("%s47 --e, %s47 -e <commands>: see --exec,                  ┴ e.g. ./t47 --exec 'nim 3; nim -4; xeq yˣ'\n", cc, cc);
+    _ = printf("%s47 --hwtest [file]       : over --remote, run an old-style testSuite file, or src/hwSuite/tests/testSuiteList.txt when no file is given\n", cc);
     _ = printf("%s47 --headless            : suppress GTK interface startup\n", cc);
     _ = printf("%s47 --snapskiprefresh     : prevents refresh spoiling the graphic screens for DSL snap\n", cc);
     _ = printf("%s47 --snapkeepshift       : SNAP keeps the f or g shift and its glyph in the capture\n", cc);
@@ -529,6 +536,25 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
                 scriptCommand = argv[arg];
             }
         }
+        if (argEql(argv[arg], "--hwtest")) {
+            _ = printf("Activated: %s\n", argv[arg]);
+            hwtestRun = true;
+            headlessMode = true;
+            if (arg + 1 < @as(usize, @intCast(argc)) and argv[arg + 1][0] != '-') {
+                arg += 1;
+                hwtestPath = argv[arg];
+                _ = printf("File name: %s\n", argv[arg]);
+            }
+        }
+        if (argEql(argv[arg], "--remote")) {
+            _ = printf("Activated: %s\n", argv[arg]);
+            if (arg + 1 < @as(usize, @intCast(argc))) {
+                arg += 1;
+                if (comptime have_t47_dsl) {
+                    remotePort = argv[arg];
+                }
+            }
+        }
         if (argEql(argv[arg], "--headless")) {
             headlessMode = true;
             _ = printf("Activated: --headless\n");
@@ -697,7 +723,7 @@ pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
     // A script run, or a headless run with nothing above to do, which reads its
     // script from stdin. A build without the DSL says so and fails.
     if (scriptCommand != null or headlessMode or scriptFile != null) {
-        if (scriptCommand == null and scriptFile == null) {
+        if (!hwtestRun and scriptCommand == null and scriptFile == null) {
             scriptFile = "-";
         }
         var ret: c_int = 1;
@@ -737,10 +763,11 @@ fn quitGtk(unused: ?*anyopaque) callconv(.c) c_int {
     return G_SOURCE_REMOVE;
 }
 
-// The DSL session: the inline commands if there are any, else the script.
+// The DSL session: the test files of --hwtest, which only a headless run has, the
+// inline commands if there are any, else the script.
 fn runScript() c_int {
     initDSL();
-    const ret = if (scriptCommand) |command| executeCommand(command) else executeScript(scriptFile.?);
+    const ret = if (hwtestRun) executeHwtest(hwtestPath) else if (scriptCommand) |command| executeCommand(command) else executeScript(scriptFile.?);
     cleanupDSL();
     return ret;
 }

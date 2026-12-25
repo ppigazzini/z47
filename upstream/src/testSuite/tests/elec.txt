@@ -492,3 +492,100 @@ Func: fnTripleIfromVZ
 ;=======================================
 In:  FL_ASLIFT=1 R90=Cplx:"9.876543210987654321098765432109877 i -1.234567890123456789012345678901234" R91=Real:"1" R92=Real:"1" R96=Cplx:"1.234567890123456789012345678901234 i 9.876543210987654321098765432109876" R97=Real:"1" R98=Real:"1"
 Out: EC=0 R93=Cplx:"1.246153835007479286640426085275563e-35 i -1.000000000000000000000000000000000" R94=Real:"1" R95=Real:"1" RX=Cplx:"1.246153835007479286640426085275563e-35 i -1.000000000000000000000000000000000"
+
+
+Func: fnDeltaToStar
+;=======================================
+; a string in X, Y or Z is a type error: the stack and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+
+
+Func: fnStarToDelta
+;=======================================
+; a string in X, Y or Z is a type error: the stack and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+
+
+Func: fnSymToAbc
+;=======================================
+; a string in X, Y or Z is a type error: the stack and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+
+
+Func: fnAbcToSym
+;=======================================
+; a string in X, Y or Z is a type error: the stack and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Stri:"abc" RY=Cplx:"1 i 2" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Stri:"abc" RZ=Real:"3"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+Out: EC=24 FL_CPXRES=0 RX=Cplx:"1 i 2" RY=Real:"2" RZ=Stri:"abc"
+
+
+Func: fnTripleZfromVI
+;=======================================
+; a string in either register triple is a type error: the stack, the registers and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Stri:"abc" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+Out: EC=24 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Stri:"abc" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Stri:"abc" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+Out: EC=24 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Stri:"abc" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+
+
+Func: fnTripleVfromIZ
+;=======================================
+; a string in either register triple is a type error: the stack, the registers and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Stri:"abc" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+Out: EC=24 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Stri:"abc" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Stri:"abc"
+Out: EC=24 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Stri:"abc"
+
+
+Func: fnTripleIfromVZ
+;=======================================
+; a string in either register triple is a type error: the stack, the registers and CPXRES are unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Stri:"abc" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+Out: EC=24 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Stri:"abc" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Real:"97" R98=Real:"98"
+
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Stri:"abc" R98=Real:"98"
+Out: EC=24 FL_CPXRES=0 RX=Real:"7" RY=Real:"8" R90=Real:"90" R91=Real:"91" R92=Cplx:"1 i 2" R93=Real:"93" R94=Cplx:"1 i 2" R95=Real:"95" R96=Cplx:"1 i 2" R97=Stri:"abc" R98=Real:"98"
+
+
+Func: fnCopyXtoAbc
+;=======================================
+; a string in X is a type error: the stack is unchanged
+;=======================================
+In:  FL_ASLIFT=1 FL_CPXRES=0 RX=Stri:"abc" RY=Real:"2" RZ=Real:"3"
+Out: EC=24 FL_CPXRES=0 RX=Stri:"abc" RY=Real:"2" RZ=Real:"3"

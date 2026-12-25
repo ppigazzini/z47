@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const real_t = runtime.real_t;
 const cplx_t = runtime.cplx_t;
@@ -221,9 +222,12 @@ fn curtCplx() callconv(.c) void {
 }
 
 pub fn squareRoot(unused_but_mandatory_parameter: u16) void {
-    const register_type = runtime.getRegisterDataType(runtime.REGISTER_X);
-
     _ = unused_but_mandatory_parameter;
+
+    if (comptime runtime.option_unit_algebra) {
+        if (unit_hooks.dispatchSqrt()) return;
+    }
+    const register_type = runtime.getRegisterDataType(runtime.REGISTER_X);
 
     if (register_type == runtime.dtReal34Matrix or register_type == runtime.dtComplex34Matrix) {
         // squareRoot.c takes the matrix branch to fnMatrixSquareRoot only under
@@ -243,6 +247,7 @@ pub fn squareRoot(unused_but_mandatory_parameter: u16) void {
 pub fn cubeRoot(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    if (unit_hooks.monadicPowerOp(1, 3, &curtReal)) return;
     runtime.processIntRealComplexMonadicFunction(&curtReal, &curtCplx, &curtShoI, &curtLonI);
 }
 

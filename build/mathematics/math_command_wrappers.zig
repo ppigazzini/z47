@@ -100,6 +100,10 @@ pub const RuntimeObjectOptions = struct {
     // and algdepPolynomialString() is "" without it. #undef'd in the block common
     // to DM42 packages 1-4 (3896 bytes of flash); DMCP5 and host keep it.
     option_algdep: bool = true,
+    // OPTION_UNIT_ALGEBRA gates unitAlgebra.c and unitTable.c whole, and every
+    // place an operation gives way to them. The board settles it, and an oracle
+    // whose C half brings the engine turns it off.
+    option_unit_algebra: bool = true,
     // OPTION_CUBIC_159 and OPTION_EIGEN_159 raise the internal working precision
     // of SLVC and of the eigen solver to 159 digits, which is what makes 34-digit
     // input accurate; slvc.c, slvq.c, matrix.c, squareRoot.c, cubeRoot.c,
@@ -121,6 +125,19 @@ pub const RuntimeObjectOptions = struct {
     // lnComplexDirect, so a second one would clash.
     export_public_ln_complex: bool = true,
 };
+
+/// The mathematics option set of a focused oracle: the host defaults, so the
+/// owners it compiles are the ones the sim compiles, but for two names its C half
+/// brings itself. lnComplex and lnComplexDirect are the real ln.c bodies in the
+/// ln-complex differential and the weak stubs of math_wrappers_eigen_link_stubs.c
+/// in the others, and unitAlgebra.c and unitTable.c stay C beside the C menus and
+/// decoder that read the unit table in its C layout; see filterOracleCoreSources.
+pub const focused_oracle_options: RuntimeObjectOptions = .{
+    .export_public_ln_complex = false,
+    .option_unit_algebra = false,
+};
+
+const unit_engine_sources = [_][]const u8{ "unitAlgebra.c", "unitTable.c" };
 
 fn addRuntimeObject(
     b: *std.Build,
@@ -194,6 +211,7 @@ pub fn addBuildOptions(
     build_options.addOption(bool, "option_drg_cfg", options.option_drg_cfg);
     build_options.addOption(bool, "option_slvp_poly", options.option_slvp_poly);
     build_options.addOption(bool, "option_algdep", options.option_algdep);
+    build_options.addOption(bool, "option_unit_algebra", options.option_unit_algebra and build_common.unitAlgebra(options.board, options.linkage));
     build_options.addOption(bool, "option_cubic_159", options.option_cubic_159);
     build_options.addOption(bool, "option_eigen_159", options.option_eigen_159);
     build_options.addOption(bool, "option_elliptic", options.option_elliptic);
@@ -258,6 +276,12 @@ pub fn filterCoreSources(b: *std.Build, core_sources: [][]const u8) ![][]const u
     }
 
     return try filtered.toOwnedSlice(b.allocator);
+}
+
+/// filterCoreSources for a focused oracle, which links the C unit engine; see
+/// focused_oracle_options.
+pub fn filterOracleCoreSources(b: *std.Build, core_sources: [][]const u8) ![][]const u8 {
+    return std.mem.concat(b.allocator, []const u8, &.{ try filterCoreSources(b, core_sources), &unit_engine_sources });
 }
 
 pub fn addToModule(

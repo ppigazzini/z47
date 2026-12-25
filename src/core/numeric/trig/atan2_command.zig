@@ -4,6 +4,7 @@ const atan2_owned = @import("atan2.zig");
 const abi = @import("abi");
 const build_options = @import("math_command_wrappers_build_options");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const std_cross = "\x80\xd7"; // STD_CROSS
 
@@ -164,6 +165,7 @@ pub fn atan2(unused_but_mandatory_parameter: u16) void {
         return;
     }
 
+    if (unit_hooks.blocksXY()) return;
     if ((data_type_x == runtime.dtReal34 or data_type_x == runtime.dtLongInteger) and (data_type_y == runtime.dtReal34 or data_type_y == runtime.dtLongInteger)) {
         atan2RealReal();
     } else if (data_type_x == runtime.dtReal34Matrix and data_type_y == runtime.dtReal34Matrix) {

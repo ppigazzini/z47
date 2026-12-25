@@ -3,6 +3,7 @@ const std = @import("std");
 const abi = @import("abi");
 const rectangular_to_polar_owned = @import("transform/rectangular_to_polar.zig");
 const runtime = @import("command_wrappers/runtime.zig");
+const unit_hooks = @import("units/unit_hooks.zig");
 
 fn realMatrixElementCount(matrix: *const runtime.real34Matrix_t) usize {
     return @as(usize, matrix.header.matrixRows) * @as(usize, matrix.header.matrixColumns);
@@ -239,6 +240,7 @@ pub fn arg() void {
         return;
     }
 
+    if (unit_hooks.blocksX()) return;
     switch (runtime.getRegisterDataType(runtime.REGISTER_X)) {
         runtime.dtLongInteger, runtime.dtReal34, runtime.dtShortInteger => argReal(),
         runtime.dtComplex34 => argComplex(),
@@ -306,6 +308,7 @@ fn magnitudeComplex() callconv(.c) void {
 }
 
 pub fn magnitude() void {
+    if (unit_hooks.monadicPowerOp(1, 1, &magnitudeReal)) return;
     if (runtime.getRegisterDataType(runtime.REGISTER_X) == runtime.dtComplex34Matrix) {
         if (!runtime.saveLastX()) {
             return;

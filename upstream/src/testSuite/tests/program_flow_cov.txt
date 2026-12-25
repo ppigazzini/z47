@@ -53,3 +53,18 @@ Out: EC=0 RX=LonI:"42"
 Func: fnProgramFlowCov
 In:  FARG=7
 Out: EC=0 RX=Real:"0"
+
+; a unit literal: the number typed with its unit in program entry lands as the NIM entry lands it
+Func: fnProgramFlowCov
+In:  FARG=8
+Out: EC=0 RX=Real:"50:U{m}"
+
+; the exponent form of a unit literal
+Func: fnProgramFlowCov
+In:  FARG=9
+Out: EC=0 RX=Real:"0.0015:U{km}"
+
+; a unit that is not one: the number lands plain under error 77
+Func: fnProgramFlowCov
+In:  FARG=10
+Out: EC=77 RX=Real:"1.5"

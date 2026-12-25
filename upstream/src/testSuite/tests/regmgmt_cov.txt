@@ -12,6 +12,18 @@ Func: fnRegSort
 In:  R00=Real:"3" R01=Real:"1" R02=Real:"2" RX=Real:"0.03"
 Out: EC=0 R00=Real:"1" R01=Real:"2" R02=Real:"3"
 
+; the register after the range takes no part, whatever its type; a NaN stays after the numbers it follows; types without an order are refused
+In:  R00=Real:"3.5" R01=Real:"1.5" R02=Real:"2.5" R03=Stri:"ABC" RX=Real:"0.03"
+Out: EC=0 R00=Real:"1.5" R01=Real:"2.5" R02=Real:"3.5" R03=Stri:"ABC"
+In:  R00=Real:"3.5" R01=Real:"1.5" R02=Real:"2.5" R03=Real:"1" R04=Stri:"ABC" RX=Real:"0.04"
+Out: EC=0 R00=Real:"1" R01=Real:"1.5" R02=Real:"2.5" R03=Real:"3.5" R04=Stri:"ABC"
+In:  R00=Stri:"C" R01=Stri:"B" R02=Stri:"A" R03=Real:"1" RX=Real:"0.03"
+Out: EC=0 R00=Stri:"A" R01=Stri:"B" R02=Stri:"C" R03=Real:"1"
+In:  R00=Real:"3" R01=Real:"NaN" R02=Real:"1" R03=Real:"0" RX=Real:"0.03"
+Out: EC=0 R00=Real:"1" R01=Real:"3" R02=Real:"NaN" R03=Real:"0"
+In:  R00=Cplx:"3 i 1" R01=Cplx:"1 i 1" R02=Cplx:"2 i 1" R03=Real:"0" RX=Real:"0.03"
+Out: EC=24 R00=Cplx:"3 i 1" R01=Cplx:"1 i 1" R02=Cplx:"2 i 1" R03=Real:"0"
+
 ; clear R00..R02 (X = 0.03: start 0, count 3)
 Func: fnRegClr
 In:  R00=Real:"5" R01=Real:"6" R02=Real:"7" RX=Real:"0.03"

@@ -1,0 +1,4 @@
+; hwSuite test list: one old-style testSuite file per line, path relative to src/hwSuite.
+; Lines from ; to end are comments. The runner runs each file in order against the calculator.
+./tests/testtest.txt
+../testSuite/tests/xfn.txt

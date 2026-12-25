@@ -185,6 +185,12 @@ pub fn infoLabelNotFound(fnName: [*:0]const u8, labelOrVariable: u16) void {
     moreInfoOnError(fnName, message, null, null);
 }
 
+pub fn infoVariableNotReadable(fnName: [*:0]const u8, name: [*:0]const u8, dataType: u32) void {
+    var buffer: [80]u8 = undefined;
+    const message = bufPrintZ(&buffer, "variable {s} contains DataType {d},", .{ name, dataType }) catch "a variable contains a type";
+    moreInfoOnError(fnName, message, "which the equation evaluator does not take.", "");
+}
+
 /// The four-argument form: the trailing "" is an empty string, not NULL, so
 /// moreInfoOnError takes its four-part branch.
 pub fn infoNotARealNumber(fnName: [*:0]const u8, dataType: u32) void {

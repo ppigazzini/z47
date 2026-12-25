@@ -157,8 +157,8 @@ fn setComplexRegisterPolarMode(reg: calcRegister_t, pm: u32) void {
 }
 
 // Register reads and writes carry one cplx_t.
-fn getRegCplx(reg: calcRegister_t, c: *cplx_t) void {
-    _ = frontier_register_value_conversions.getRegisterAsComplex(reg, c);
+fn getRegCplx(reg: calcRegister_t, c: *cplx_t) Error!void {
+    if (!frontier_register_value_conversions.getRegisterAsComplex(reg, c)) return error.InvalidDataType;
 }
 fn putRegCplx(c: *const cplx_t, reg: calcRegister_t) void {
     frontier_register_value_conversions.convertComplexToResultRegister(c, reg);
@@ -187,7 +187,7 @@ fn elecInputIsComplex(regs: []const calcRegister_t) bool {
 // displayCalcErrorMessage inline; the exported wrapper maps it back at the ABI
 // boundary. The SPCRES NaN-substitution path is a success (it recovers), so it
 // stays in the core.
-const Error = error{ArgExceedsDomain};
+const Error = error{ ArgExceedsDomain, InvalidDataType };
 
 fn reportError(e: Error) void {
     switch (e) {
@@ -197,6 +197,7 @@ fn reportError(e: Error) void {
                 moreInfoOnError("In elec transform:", "complex result and CPXRES is not set", null, null);
             }
         },
+        error.InvalidDataType => {}, // getRegisterAsComplex raised it
     }
 }
 
@@ -224,10 +225,10 @@ fn checkResults(results: []const *cplx_t) Error!void {
     return error.ArgExceedsDomain;
 }
 
-fn elecGetXYZ(x: *cplx_t, y: *cplx_t, z: *cplx_t) void {
-    getRegCplx(REGISTER_X, x);
-    getRegCplx(REGISTER_Y, y);
-    getRegCplx(REGISTER_Z, z);
+fn elecGetXYZ(x: *cplx_t, y: *cplx_t, z: *cplx_t) Error!void {
+    try getRegCplx(REGISTER_X, x);
+    try getRegCplx(REGISTER_Y, y);
+    try getRegCplx(REGISTER_Z, z);
 }
 
 fn elecPutResults(l: *const cplx_t, x: *const cplx_t, y: *const cplx_t, z: *const cplx_t) void {
@@ -324,10 +325,10 @@ fn flipPolar(regist: calcRegister_t) void {
     }
 }
 
-fn elecGetTriple(base: calcRegister_t, r1: *cplx_t, r2: *cplx_t, r3: *cplx_t) void {
-    getRegCplx(base, r1);
-    getRegCplx(base + 1, r2);
-    getRegCplx(base + 2, r3);
+fn elecGetTriple(base: calcRegister_t, r1: *cplx_t, r2: *cplx_t, r3: *cplx_t) Error!void {
+    try getRegCplx(base, r1);
+    try getRegCplx(base + 1, r2);
+    try getRegCplx(base + 2, r3);
 }
 
 fn elecStoreTriple(base: calcRegister_t, r1: *const cplx_t, r2: *const cplx_t, r3: *const cplx_t) void {
@@ -364,10 +365,10 @@ fn fnDeltaToStarCore() Error!void { // Delta to Star; ZYX to ZYX. Cancellation-s
     var rz: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ REGISTER_X, REGISTER_Y, REGISTER_Z };
     const results = [_]*cplx_t{ &rx, &ry, &rz };
+    try elecGetXYZ(&x, &y, &z);
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetXYZ(&x, &y, &z);
     elecAddThreeComplex(&x, &y, &z, &s, &ctxtReal75); // s = x + y + z
     mulComplexComplex(&z, &x, &zx, &ctxtReal75); // pairwise products
     mulComplexComplex(&x, &y, &xy, &ctxtReal75);
@@ -400,10 +401,10 @@ fn fnStarToDeltaCore() Error!void { // Star to Delta; ZYX to ZYX. Cancellation-s
     var rz: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ REGISTER_X, REGISTER_Y, REGISTER_Z };
     const results = [_]*cplx_t{ &rx, &ry, &rz };
+    try elecGetXYZ(&x, &y, &z);
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetXYZ(&x, &y, &z);
     mulComplexComplex(&x, &y, &xy, &ctxtReal75); // p = x*y + y*z + z*x
     mulComplexComplex(&y, &z, &yz, &ctxtReal75);
     mulComplexComplex(&z, &x, &zx, &ctxtReal75);
@@ -435,10 +436,10 @@ fn fnSymToAbcCore() Error!void { // Symmetrical components -> ABC; cancellation-
     var t: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ REGISTER_X, REGISTER_Y, REGISTER_Z };
     const results = [_]*cplx_t{ &vc, &vb, &va };
+    try elecGetXYZ(&a2, &a1, &a0); // X = A2 (negative), Y = A1 (positive), Z = A0 (zero) sequence
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetXYZ(&a2, &a1, &a0); // X = A2 (negative), Y = A1 (positive), Z = A0 (zero) sequence
     elecSetAOperators(&aOp, &aaOp, &ctxtReal75);
     elecAddThreeComplex(&a0, &a1, &a2, &va, &ctxtReal75); // Va = A0 + A1 + A2
     mulComplexComplex(&aaOp, &a1, &vb, &ctxtReal75); // Vb = A0 + a^2*A1 + a*A2
@@ -471,10 +472,10 @@ fn fnAbcToSymCore() Error!void { // ABC -> symmetrical components; cancellation-
     var t: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ REGISTER_X, REGISTER_Y, REGISTER_Z };
     const results = [_]*cplx_t{ &s2, &s1, &s0 };
+    try elecGetXYZ(&vc, &vb, &va); // X = Vc, Y = Vb, Z = Va
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetXYZ(&vc, &vb, &va); // X = Vc, Y = Vb, Z = Va
     elecSetAOperators(&aOp, &aaOp, &ctxtReal75);
     elecAddThreeComplex(&va, &vb, &vc, &s0, &ctxtReal75); // A0 = (Va + Vb + Vc) / 3
     realDivide(&s0.Real, consts.const3(), &s0.Real, &ctxtReal75);
@@ -513,11 +514,11 @@ fn fnTripleZfromVICore() Error!void { // V/I : three-phase Z = V / I ; complex m
     var z3: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ TripleRegV1_90, TripleRegV2_91, TripleRegV3_92, TripleRegI1_93, TripleRegI2_94, TripleRegI3_95 };
     const results = [_]*cplx_t{ &z1, &z2, &z3 };
+    try elecGetTriple(TripleRegV1_90, &v1, &v2, &v3);
+    try elecGetTriple(TripleRegI1_93, &ii1, &ii2, &ii3);
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetTriple(TripleRegV1_90, &v1, &v2, &v3);
-    elecGetTriple(TripleRegI1_93, &ii1, &ii2, &ii3);
     divComplexComplex(&v1, &ii1, &z1, &ctxtReal75); // Z1 = V1 / I1
     divComplexComplex(&v2, &ii2, &z2, &ctxtReal75);
     divComplexComplex(&v3, &ii3, &z3, &ctxtReal75);
@@ -543,11 +544,11 @@ fn fnTripleVfromIZCore() Error!void { // IZ : three-phase V = I * Z ; complex mu
     var v3: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ TripleRegI1_93, TripleRegI2_94, TripleRegI3_95, TripleRegZ1_96, TripleRegZ2_97, TripleRegZ3_98 };
     const results = [_]*cplx_t{ &v1, &v2, &v3 };
+    try elecGetTriple(TripleRegI1_93, &ii1, &ii2, &ii3);
+    try elecGetTriple(TripleRegZ1_96, &z1, &z2, &z3);
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetTriple(TripleRegI1_93, &ii1, &ii2, &ii3);
-    elecGetTriple(TripleRegZ1_96, &z1, &z2, &z3);
     mulComplexComplex(&ii1, &z1, &v1, &ctxtReal39); // V1 = I1 * Z1
     mulComplexComplex(&ii2, &z2, &v2, &ctxtReal39);
     mulComplexComplex(&ii3, &z3, &v3, &ctxtReal39);
@@ -573,11 +574,11 @@ fn fnTripleIfromVZCore() Error!void { // V/Z : three-phase I = V / Z ; complex m
     var ii3: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{ TripleRegV1_90, TripleRegV2_91, TripleRegV3_92, TripleRegZ1_96, TripleRegZ2_97, TripleRegZ3_98 };
     const results = [_]*cplx_t{ &ii1, &ii2, &ii3 };
+    try elecGetTriple(TripleRegV1_90, &v1, &v2, &v3);
+    try elecGetTriple(TripleRegZ1_96, &z1, &z2, &z3);
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    elecGetTriple(TripleRegV1_90, &v1, &v2, &v3);
-    elecGetTriple(TripleRegZ1_96, &z1, &z2, &z3);
     divComplexComplex(&v1, &z1, &ii1, &ctxtReal75); // I1 = V1 / Z1
     divComplexComplex(&v2, &z2, &ii2, &ctxtReal75);
     divComplexComplex(&v3, &z3, &ii3, &ctxtReal75);
@@ -611,10 +612,10 @@ fn fnCopyXtoAbcCore() Error!void { // Copy/create X -> ABC balanced set. 1-in/3-
     var aaOp: cplx_t = undefined;
     const inRegs = [_]calcRegister_t{REGISTER_X};
     const results = [_]*cplx_t{ &rx, &ry, &x };
+    try getRegCplx(REGISTER_X, &x); // x = source phasor
     if (elecInputIsComplex(&inRegs)) {
         setSystemFlag(FLAG_CPXRES);
     }
-    getRegCplx(REGISTER_X, &x); // x = source phasor
     elecSetAOperators(&aOp, &aaOp, &ctxtReal39); // a = 1 angle 120deg ; a^2 = 1 angle 240deg
     mulComplexComplex(&aOp, &x, &ry, &ctxtReal39); // a*x   -> Y
     mulComplexComplex(&aaOp, &x, &rx, &ctxtReal39); // a^2*x -> X

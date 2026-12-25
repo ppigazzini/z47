@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const real_t = runtime.real_t;
 const cplx_t = runtime.cplx_t;
@@ -200,11 +201,13 @@ fn cubeCplx() callconv(.c) void {
 pub fn square(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    if (unit_hooks.monadicPowerOp(2, 1, &squareReal)) return;
     runtime.processIntRealComplexMonadicFunction(&squareReal, &squareCplx, &squareShoI, &squareLonI);
 }
 
 pub fn cube(unused_but_mandatory_parameter: u16) void {
     _ = unused_but_mandatory_parameter;
 
+    if (unit_hooks.monadicPowerOp(3, 1, &cubeReal)) return;
     runtime.processIntRealComplexMonadicFunction(&cubeReal, &cubeCplx, &cubeShoI, &cubeLonI);
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 fn invertReal() callconv(.c) void {
     var x: runtime.real_t = undefined;
@@ -55,6 +56,7 @@ fn invertCplx() callconv(.c) void {
 }
 
 pub fn invert(unused_but_mandatory_parameter: u16) callconv(.c) void {
+    if (unit_hooks.monadicPowerOp(-1, 1, &invertReal)) return;
     const register_data_type = runtime.getRegisterDataType(runtime.REGISTER_X);
 
     if (register_data_type == runtime.dtReal34Matrix or register_data_type == runtime.dtComplex34Matrix) {

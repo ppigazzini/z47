@@ -10,8 +10,32 @@
 static bool_t _ioWriteEnabled = false;
 static bool_t _ioReadEnabled  = false;
 
+#if defined(SERIAL_CONSOLE_AVAILABLE) && defined(OPTION_T47REMOTE)
+  char _ioFileNameOverride[SERCON_T47_FILE_MAX] = {0}; // The file name t47 --remote gives the next file function, in place of the file chooser
+#endif // SERIAL_CONSOLE_AVAILABLE && OPTION_T47REMOTE
+
 static int _file_selection_helper(const char *title, const char *base_dir, const char *ext, file_sel_fn_t sel_fn, int isSave, char *filename) {
   check_create_dir(base_dir);
+  #if defined(SERIAL_CONSOLE_AVAILABLE) && defined(OPTION_T47REMOTE)
+    if(_ioFileNameOverride[0] != 0) {          // A name with no folder goes to the folder of the chooser, a '/' is a '\' of the flash disk
+      if(strchr(_ioFileNameOverride, '/') == NULL && strchr(_ioFileNameOverride, '\\') == NULL) {
+        sprintf(filename, "%s\\%s", base_dir, _ioFileNameOverride);
+      }
+      else {
+        strcpy(filename, _ioFileNameOverride);
+        for(char *c = filename; *c != 0; c++) {
+          if(*c == '/') {
+            *c = '\\';
+          }
+        }
+      }
+      _ioFileNameOverride[0] = 0;
+      if(sel_fn == save_statefile) {
+        set_reset_state_file(filename);        // As save_statefile() does for a file chosen
+      }
+      return FILE_OK;
+    }
+  #endif // SERIAL_CONSOLE_AVAILABLE && OPTION_T47REMOTE
   int ret = file_selection_screen(title, base_dir, ext, sel_fn, isSave, isSave, filename);
   clearScreenStatusBar(204);
   screenUpdatingMode = SCRUPD_AUTO;

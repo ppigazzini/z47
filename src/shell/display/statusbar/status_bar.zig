@@ -37,6 +37,7 @@ const angularMode_t = c_int;
 const videoMode_t = c_int;
 const font_t = abi.Font;
 const abi = @import("abi"); // shared ABI bindings
+const frontier_bufferize = @import("../bufferize.zig");
 const frontier_date_time = @import("../../convert/date_time.zig");
 const frontier_plotstat = @import("../../plot/plotstat.zig");
 const frontier_screen = @import("../screen.zig");
@@ -961,7 +962,7 @@ const STD_BOX = "\xa5\xa2";
 // showHideAlphaMode
 // ===========================================================================
 pub export fn showHideAlphaMode() callconv(.c) void {
-    const textModeIconDisplay: bool_t = plainTextMode() or calcMode == CM_EIM or (catalog != 0 and catalog != CATALOG_MVAR) or (tam.mode != 0 and tam.alpha);
+    const textModeIconDisplay: bool_t = plainTextMode() or calcMode == CM_EIM or frontier_bufferize.inNimUnitPart() or (catalog != 0 and catalog != CATALOG_MVAR) or (tam.mode != 0 and tam.alpha);
     const toSwitchOff: bool_t = !textModeIconDisplay and alphaOutput[0] != 0;
 
     if (!true or graphMode()) { // SBARUPD_AlphaMode == 1

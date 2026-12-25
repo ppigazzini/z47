@@ -153,6 +153,8 @@ const ITM_SETUK: u16 = 1598;
 const ITM_SETUSA: u16 = 1599;
 
 const FLAG_ASLIFT: c_uint = 0xc023;
+const FLAG_SERCON: c_uint = 0x8077;
+const FLAG_T47: c_uint = 0x8078;
 const FLAG_TDM24: c_uint = 32768;
 const FLAG_DMY: c_uint = 49154;
 const FLAG_MDY: c_uint = 49155;
@@ -289,7 +291,7 @@ const WRITE_BUFFER_LEN: usize = 4096;
 const ERROR_MESSAGE_LENGTH: usize = 512;
 const AIM_BUFFER_LENGTH: usize = 1024;
 const NIM_BUFFER_LENGTH: usize = 200;
-const TAM_BUFFER_LENGTH: usize = 56;
+const TAM_BUFFER_LENGTH: usize = 80;
 
 const dtReal34: u32 = 1;
 const dtReal34Matrix: u32 = 6;
@@ -312,7 +314,6 @@ const RBX_M1234: u8 = 226;
 const RBX_F124: u8 = 222;
 
 const ITM_SQUARE: i16 = 58;
-const ITM_VERS: i16 = 1631;
 const REGISTER_K: u16 = 111;
 const ITM_DREAL: i16 = 1899;
 const ITM_op_j_pol: i16 = 1795;
@@ -360,6 +361,8 @@ const TO_USER: u16 = 29;
 const FROM_USER: u16 = 30;
 
 const PGM_RUNNING: u8 = 1;
+const NP_EMPTY: u8 = 0;
+const TI_VERSION: u8 = 10;
 const PGM_STOPPED: u8 = 0;
 const PGM_WAITING: u8 = 2;
 
@@ -462,6 +465,9 @@ const Settings = [_]i32{
     3,    0,      32836,  -10001, -10001, -10001, -10001, -10001, -10001,
     3,    1,      32838,  -10001, -10001, -10001, -10001, -10001, -10001,
     3,    0,      32841,  -10001, -10001, -10001, -10001, -10001, -10001,
+    // FLAG_UCNST (32889) cleared and FLAG_UCOMB (32890) set on Reset.
+    3,    0,      32889,  -10001, -10001, -10001, -10001, -10001, -10001,
+    3,    1,      32890,  -10001, -10001, -10001, -10001, -10001, -10001,
     3,    0,      32842,  -10001, -10001, -10001, -10001, -10001, -10001,
     3,    1,      -10001, -10001, 32842,  32842,  -10001, -10001, -10001,
     // FLAG_AUTOVALID (32880) set on Reset, JM, RJ and C47: VALID runs by itself on
@@ -813,6 +819,7 @@ extern var iterations: bool_t;
 extern var explicitTaylorIterVisibilitySelection: bool_t;
 extern var updateOldConstants: bool_t;
 extern var programRunStop: u8;
+extern var nimNumberPart: u8;
 extern var currentAsnScr: u8;
 extern var currentFlgScr: u8;
 extern var lastFlgScr: u8;
@@ -1096,7 +1103,7 @@ pub fn z47_frontier_keys_from_user_case() void {
         Norm_Key_00.funcParam[0] = 0;
         Norm_Key_00.used = Norm_Key_00.func != kbdStd()[k].primary;
         const funcParam = getUserKeyLabelString(@intCast(@as(i32, @intCast(k)) * 6));
-        if ((funcParam[0] != 0) and ((Norm_Key_00.func == -MNU_DYNAMIC) or (Norm_Key_00.func == ITM_XEQ) or (Norm_Key_00.func == ITM_RCL))) {
+        if ((funcParam[0] != 0) and ((Norm_Key_00.func == -MNU_DYNAMIC) or (Norm_Key_00.func == ITM_XEQ) or (Norm_Key_00.func == ITM_RCL) or (Norm_Key_00.func == abi.units.ITM_UNITOP))) {
             _ = strcpy(&Norm_Key_00.funcParam, getUserKeyLabelString(@intCast(@as(i32, @intCast(k)) * 6)));
         }
         frontier_radio_button_catalog.fnRefreshState();
@@ -1927,7 +1934,7 @@ fn strBuf(comptime s: []const u8) [30]u8 {
     return b;
 }
 
-const LAST_ITEM: u16 = 3541;
+const LAST_ITEM: u16 = 3616;
 
 pub export fn getConfirmationTiId() callconv(.c) u16 {
     var id: u16 = 0;
@@ -2356,6 +2363,8 @@ pub export fn doFnReset(confirmation: u16, autoSav: bool_t) callconv(.c) void {
         setConfirmationMode(&fnReset);
     } else {
         var memPtr: ?[*]align(4) u8 = undefined;
+        // With both set, a PC drives the calculator: the reset keeps the link.
+        const keepRemote = getSystemFlag(FLAG_SERCON) and getSystemFlag(FLAG_T47);
 
         if (ram == null) {
             ram = mallocArray(u32, RAM_SIZE_IN_BLOCKS);
@@ -2577,6 +2586,7 @@ pub export fn doFnReset(confirmation: u16, autoSav: bool_t) callconv(.c) void {
         menuPageNumber = 1;
 
         aimBuffer[0] = 0;
+        nimNumberPart = NP_EMPTY;
         lastErrorCode = 0;
         previousErrorCode = 0;
 
@@ -2716,7 +2726,7 @@ pub export fn doFnReset(confirmation: u16, autoSav: bool_t) callconv(.c) void {
             printerState_delay(getLineDelay());
         }
 
-        frontier_items.runFunction(ITM_VERS);
+        temporaryInformation = TI_VERSION;
 
         // Initialize default alpha register (C: alphaRegister = REGISTER_K; varMenu42 = false;)
         alphaRegister = REGISTER_K;
@@ -2735,6 +2745,10 @@ pub export fn doFnReset(confirmation: u16, autoSav: bool_t) callconv(.c) void {
 
         fnClearFlag(FLAG_USER_u16);
         frontier_radio_button_catalog.fnRefreshState();
+        if (keepRemote) {
+            setSystemFlag(FLAG_SERCON);
+            setSystemFlag(FLAG_T47);
+        }
         serialConsoleApply();
     }
 }

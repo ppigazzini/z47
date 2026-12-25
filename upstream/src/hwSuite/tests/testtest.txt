@@ -1,0 +1,133 @@
+;*************************************************************
+;**  ALL KEYBOARD FUNCTIONS
+;**  Every assertable math function on the C47 and R47 keys, arithmetic included.
+;**  Each case uses a hard corner value for that function (range reduction, a near-1
+;**  cancellation, an irrational), the kind a weaker calculator trips on. References are
+;**  computed independently with Python decimal, not captured from a build. Each case sets its mode.
+;*************************************************************
+Acc: 34
+
+Item: ITM_sin
+;sin(1000000 rad), heavy range reduction
+In: AM=RAD RX=Real:"1000000"
+Out: EC=0 RX=Real:"-0.3499935021712929521176524867807714690614" ; src: py.decimal
+
+Item: ITM_cos
+;cos near pi/2, cancellation
+In: AM=RAD RX=Real:"1.5707963"
+Out: EC=0 RX=Real:"0.00000002679489661923131848533346190299566373189" ; src: py.decimal
+
+Item: ITM_tan
+;tan near pi/2, large result
+In: AM=RAD RX=Real:"1.5707"
+Out: EC=0 RX=Real:"10381.32741757139469585117897815421294271" ; src: py.decimal
+
+Item: ITM_arcsin
+;arcsin near 1, steep
+In: AM=RAD RX=Real:"0.9999999999"
+Out: EC=0 RX=Real:"1.570782184659272770429703474342938182115" ; src: py.decimal
+
+Item: ITM_arccos
+;arccos near 1, tiny result
+In: AM=RAD RX=Real:"0.9999999999"
+Out: EC=0 RX=Real:"0.00001414213562384880161821729681325998331743" ; src: py.decimal
+
+Item: ITM_arctan
+;arctan of 1e6, near pi/2
+In: AM=RAD RX=Real:"1000000"
+Out: EC=0 RX=Real:"1.570795326794896619564655024972884775432" ; src: py.decimal
+
+Item: ITM_LN
+;ln just above 1, cancellation
+In: RX=Real:"1.0000000001"
+Out: EC=0 RX=Real:"0.00000000009999999999500000000033333333330833333334" ; src: py.decimal
+
+Item: ITM_LOG10
+;log10 just above 1
+In: RX=Real:"1.0000000001"
+Out: EC=0 RX=Real:"0.00000000004342944818815371035574139758069509021536" ; src: py.decimal
+
+Item: ITM_EXP
+;e^100, large
+In: RX=Real:"100"
+Out: EC=0 RX=LonI:"26881171418161354484126255515800135873610000" ; src: py.decimal
+
+Item: ITM_10x
+;10^-33.5, tiny
+In: RX=Real:"-33.5"
+Out: EC=0 RX=Real:"0.0000000000000000000000000000000003162277660168379331998893544432718533720" ; src: py.decimal
+
+Item: ITM_SQUAREROOTX
+;sqrt(2), irrational
+In: RX=Real:"2"
+Out: EC=0 RX=Real:"1.414213562373095048801688724209698078570" ; src: py.decimal
+
+Item: ITM_SQUARE
+;square of a 17-digit value
+In: RX=Real:"1.2345678901234567"
+Out: EC=0 RX=Real:"1.52415787532388345526596755677489" ; src: py.decimal
+
+Item: ITM_1ONX
+;1/7, repeating
+In: RX=Real:"7"
+Out: EC=0 RX=Real:"0.1428571428571428571428571428571428571429" ; src: py.decimal
+
+Item: ITM_YX
+;2^0.5 = sqrt(2)
+In: RY=Real:"2" RX=Real:"0.5"
+Out: EC=0 RX=Real:"1.414213562373095048801688724209698078570" ; src: py.decimal
+
+Item: ITM_XTHROOT
+;7th root of 2
+In: RY=Real:"2" RX=Real:"7"
+Out: EC=0 RX=Real:"1.104089513673812337649505387623344721325" ; src: py.decimal
+
+Item: ITM_CHS
+;negate a 19-digit value
+In: RX=Real:"1.234567890123456789"
+Out: EC=0 RX=Real:"-1.234567890123456789" ; src: py.decimal
+
+Item: ITM_MAGNITUDE
+;|-123.456789|
+In: RX=Real:"-123.456789"
+Out: EC=0 RX=Real:"123.456789" ; src: py.decimal
+
+Item: ITM_ADD
+;1e20 + 1, keep every digit
+In: RY=Real:"1E20" RX=Real:"1"
+Out: EC=0 RX=LonI:"100000000000000000001" ; src: py.decimal
+
+Item: ITM_SUB
+;1 - 1e-30
+In: RY=Real:"1" RX=Real:"1E-30"
+Out: EC=0 RX=Real:"0.999999999999999999999999999999" ; src: py.decimal
+
+Item: ITM_MULT
+;a long product
+In: RY=Real:"1.23456789" RX=Real:"9.87654321"
+Out: EC=0 RX=Real:"12.1932631112635269" ; src: py.decimal
+
+Item: ITM_DIV
+;2/7, repeating
+In: RY=Real:"2" RX=Real:"7"
+Out: EC=0 RX=Real:"0.2857142857142857142857142857142857142857" ; src: py.decimal
+
+Item: ITM_PC
+;7.89% of 123.456
+In: RY=Real:"123.456" RX=Real:"7.89"
+Out: EC=0 RX=Real:"9.7406784" ; src: py.decimal
+
+Item: ITM_DELTAPC
+;1 to 3, +200%
+In: RY=Real:"1" RX=Real:"3"
+Out: EC=0 RX=LonI:"200" ; src: py.decimal
+
+Func: fnConstant(83)
+;pi, the constant
+Out: EC=0 RX=Real:"3.141592653589793238462643383279502884197" ; src: py.decimal
+
+Item: ITM_XFACT
+;25!, exact long integer
+In: RX=LonI:"25"
+Out: EC=0 RX=LonI:"15511210043330985984000000" ; src: py.math.factorial
+

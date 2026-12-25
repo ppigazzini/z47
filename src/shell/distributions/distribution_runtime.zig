@@ -162,8 +162,6 @@ extern fn realCompareEqual(number1: *const real_t, number2: *const real_t) bool;
 extern fn realCompareLessThan(number1: *const real_t, number2: *const real_t) bool;
 extern fn realCompareGreaterThan(number1: *const real_t, number2: *const real_t) bool;
 
-extern fn realIsAnInteger(value: *const real_t) bool;
-
 extern fn linpol(a: *const real_t, b: *const real_t, p: *const real_t, res: *real_t) void;
 
 pub extern fn C47_WP34S_Atan(x: *const real_t, angle: *real_t, real_context: *realContext_t) void;
@@ -375,7 +373,7 @@ pub fn realGreaterThan(lhs: *const real_t, rhs: *const real_t) bool {
     return realCompareGreaterThan(lhs, rhs);
 }
 pub fn isAnInteger(value: *const real_t) bool {
-    return realIsAnInteger(value);
+    return abi.realIsAnInteger(value);
 }
 pub fn toIntegralValue(source: *const real_t, destination: *real_t, mode: c_int, real_context: *realContext_t) void {
     realToIntegralValue(source, destination, mode, real_context);

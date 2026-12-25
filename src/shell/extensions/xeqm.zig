@@ -3,6 +3,7 @@ const abi = @import("abi");
 const frontier_calc_mode = @import("../calc_mode.zig");
 const frontier_char_string = @import("../display/text/char_string.zig");
 const frontier_screen = @import("../display/screen.zig");
+const frontier_store = @import("../store.zig");
 const frontier_softmenus = @import("../display/softmenus/softmenus.zig"); // SPDX-License-Identifier: GPL-3.0-only
 //
 // Zig owner for src/c47/c47Extensions/xeqm.c: fnXSWAP, the X<>alpha-buffer
@@ -167,7 +168,7 @@ pub export fn fnXSWAP(mode: u16) callconv(.c) void {
             }
             return;
         }
-        if (type_x == dtReal34 or type_x == dtComplex34 or type_x == dtLongInteger or type_x == dtShortInteger or type_x == dtTime or type_x == dtDate) {
+        if (type_x == dtReal34 or type_x == dtComplex34 or type_x == dtLongInteger or type_x == dtShortInteger or type_x == dtTime or type_x == dtDate or type_x == abi.units.dtUnitReal34) {
             // Backup Y; Use Y as temp to add to X; Convert number in X to string; Restore Y; Leave X as string
             copySourceRegisterToDestRegister(REGISTER_Y, TEMP_REGISTER_1); // Save Y to temp register
             var tmp: [2]u8 = undefined;
@@ -175,7 +176,7 @@ pub export fn fnXSWAP(mode: u16) callconv(.c) void {
             const len: i16 = @intCast(stringByteLength(&tmp) + 1);
             _ = reallocateRegister(REGISTER_Y, dtString, toBlocks(len), amNone); // Make blank string in Y
             _ = frontier_char_string.xcopy(regString(REGISTER_Y), &tmp, @intCast(len));
-            addition[type_x][getRegisterDataType(REGISTER_Y)].?(); // Convert X (number) to string in X
+            frontier_store.dispatchDyadic(&addition); // Convert X (number) to string in X
             adjustResult(REGISTER_X, false, false, -1, -1, -1);
 
             copySourceRegisterToDestRegister(TEMP_REGISTER_1, REGISTER_Y); // restore Y

@@ -6,7 +6,7 @@ browsers/asnBrowser	shell/browsers/asn_browser	port	symbol
 browsers/flagBrowser	shell/browsers/flag_browser	port	symbol
 browsers/fontBrowser	shell/browsers/font_browser	port	symbol
 browsers/registerBrowser	shell/browsers/register_browser	port	symbol
-bufferize	core/text/gap_insert;shell/display/bufferize	port	symbol
+bufferize	core/input/keyboard_state_runtime;core/text/gap_insert;shell/display/bufferize	port	symbol
 c47	core/hal/dmcp_rom;shell/c47	port	symbol
 c47Extensions/addons	abi/host;frontier;shell/extensions/addons	port	symbol
 c47Extensions/graphText	shell/plot/graph_text	port	symbol
@@ -84,7 +84,7 @@ mathematics/ceil	core/numeric/rounding/integer_part	port	symbol
 mathematics/changeSign	core/numeric/arithmetic/sign_command	port	symbol
 mathematics/checkValue	core/numeric/command_wrappers;core/numeric/compare/check_value	port	symbol
 mathematics/compare	core/numeric/compare/register_compare;core/numeric/convergence	port	symbol
-mathematics/comparisonReals	core/numeric/compare/comparison_reals	port	symbol
+mathematics/comparisonReals	abi/types;core/numeric/compare/comparison_reals	port	symbol
 mathematics/conjugate	core/numeric/command_wrappers;core/numeric/command_wrappers/helpers	port	symbol
 mathematics/cos	core/numeric/trig/circular_trig_command;core/numeric/trig/trig_complex_primitives	port	symbol
 mathematics/cosh	core/numeric/trig/circular_trig_command	port	symbol
@@ -236,6 +236,8 @@ timer	shell/timer	port	symbol
 ui/matrixEditor	frontier;shell/matrix_editor/matrix_editor;shell/matrix_editor/matrix_editor_entry;shell/matrix_editor/matrix_editor_refresh;shell/matrix_editor/matrix_lifecycle;shell/matrix_editor/matrix_wrap	port	symbol
 ui/tam	shell/input/tam	port	symbol
 ui/tone	shell/audio/tone	port	symbol
+unitAlgebra	core/numeric/units/unit_algebra;core/numeric/units/unit_dispatch	port	symbol
+unitTable	core/numeric/units/unit_table	port	symbol
 c47Extensions/keyboardTweak	core/input/keyboard_state_ringbuffer	port	comment
 charString	core/text/glyph_export;core/text/glyph_text_lookup	port	comment
 config	shell/input/adm_encoding	port	comment

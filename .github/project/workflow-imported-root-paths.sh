@@ -7,6 +7,7 @@ pin_file="$repo_root/.github/project/upstream-pin.env"
 
 generated_artifact_paths=(
     "src/generated/softmenuCatalogs.h"
+    "src/generated/unitTableIndices.h"
     "src/generated/constantPointers.c"
     "src/generated/constantPointers.h"
     "src/generated/constantPointers2.c"

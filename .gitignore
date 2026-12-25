@@ -60,6 +60,11 @@ c47.regs
 !/upstream/res/STATE/**
 20*.REGS.TSV
 20*.bmp
+# The T47 DSL's snap writes a .bmp, and tsvfn and expreg a .T47.TSV, under the name
+# a script chose, in the simulator's working directory. Anchored there, because the
+# off-images under upstream/res/offimg are tracked .bmp files.
+/upstream/*.bmp
+/upstream/*.T47.TSV
 c47plotTest*.bmp
 tags
 /PROGRAMS
@@ -83,6 +88,7 @@ tags
 /upstream/src/generated/constantPointers2.c
 /upstream/src/generated/rasterFontsData.c
 /upstream/src/generated/softmenuCatalogs.h
+/upstream/src/generated/unitTableIndices.h
 
 # Created by https://www.toptal.com/developers/gitignore/api/macos,windows,linux,codeblocks,valgrind,vscode
 # Edit at https://www.toptal.com/developers/gitignore?templates=macos,windows,linux,codeblocks,valgrind,vscode
@@ -247,6 +253,7 @@ zig-pkg/
 
 # Python bytecode cache (governance scripts under .github/project/)
 __pycache__/
+*.pyc
 
 # Coverage instrumentation output (zig build coverage -> report-zig-coverage.sh)
 cov_pcs.txt

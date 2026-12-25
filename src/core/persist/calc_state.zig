@@ -326,12 +326,14 @@ pub export fn convert001090400T001090500(parameter: u8, offset: u8) u8 {
 }
 
 // Holds a register's 4 character type tag plus the ":MULTPI" and "p" markers
-// textTag() appends, so 13 bytes at most. File-static in saveRestoreCalcState.c;
-// here it stays a symbol because z47 splits that file across the register codec
-// and save owners.
-pub const AIM_BUFFER_1_LENGTH = 16;
+// textTag() appends, so 13 bytes at most. A unit register's tag takes its whole
+// expression, "Real:U{kg*m/s^2}", so with the unit algebra the unit spelling sets
+// the size. File-static in saveRestoreCalcState.c; here it stays a symbol because
+// z47 splits that file across the register codec and save owners.
+pub const AIM_BUFFER_1_LENGTH = if (calc_state_build_options.option_unit_algebra) 124 else 16;
 comptime {
     std.debug.assert(AIM_BUFFER_1_LENGTH >= "Cplx".len + ":MULTPI".len + "p".len + 1);
+    std.debug.assert(!calc_state_build_options.option_unit_algebra or AIM_BUFFER_1_LENGTH >= "Real:U{".len + 1 + abi.units.UNIT_ASCII_MAX + "}".len + 1);
 }
 pub export var aimBuffer1: [AIM_BUFFER_1_LENGTH]u8 = @splat(0);
 

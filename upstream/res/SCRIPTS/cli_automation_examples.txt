@@ -21,6 +21,8 @@ as a bare command, and xeq and catfn still reach it by its catalog name. Braces 
 CAUTION, calculator state: the sim starts from backup.cfg (t47) or backupR47.cfg (R47-based t47) in the working folder.
 DSP, HIDE, grouping and profile change how numbers render in stack, menus and graph text, so bmp comparisons hold only against the same setup.
 --reset = factory defaults, cfg not loaded: produce reference bmps from a --reset run and they reproduce on any machine.
+The status bar renders the host date, so a reference bmp only reproduces on the day it was made unless the script fixes it:  freezeclock 2026-08-07
+(any yyyy-mm-dd; the time freezes with it, on the test suite's fixed 12:34). The AN0034 capture scripts open this way.
 A profile switch like --jm is not factory defaults: the same 1E-35 captures differently under --jm and under --reset.
   ./t47 --reset --exec '...'
 
@@ -344,6 +346,27 @@ Power cycle (backup.cfg; savest above is a SAVE file, no calcMode in it):
   ./c47 --exec 'puts "R07=[reg 07]"'    (no --reset: restores it)
   Writes the backup.cfg in the executable's folder: to spare your own, copy c47 to a scratch dir and symlink res/ beside it.
 
+A calculator or another simulator as the target (--remote; system flags S.CON and T47 set there):
+  The script runs here and each primitive runs there, as requests on serial console channel 3: nim, reg, var, rcl, sto, flag, xeq and gto (a
+  label there first, then a function), every catalog function with a register, a named variable or a label as its parameter, press, hold,
+  menu, disprealx, and readp, which sends the program of the .p47 file and loads it there with the checks of READP. The values come back in
+  the form of S.SEND and print as reg prints them here. The target must run the same build: t47 asks its version at the start, and stops when
+  the version or the item count differs, or when T47 is not set there.
+  snap, snapmenu, snapx and hold with a basename write the BMP and basename.REGS.TSV here, from the screen and the stack of the target.
+  press with --remote takes F1..F6, @f, @g, "@k NN" (key number 00..36), Enter and R/S; a key that starts a program answers when it stops.
+  The file commands (savest, loadst, iofile, impreg, expreg, expnrg, xportp) read and write on the flash disk of the target, in the folder of
+  its file chooser when the name has no folder; at most 48 bytes a name.
+    ./t47 --remote /dev/ttyACM0 -e 'nim 1; nim 3; ÷; puts "X=[reg X]"'                 (a calculator on USB, S.CON and T47 set)
+    ./t47 --remote /dev/ttyACM0 -e 'readp TST.p47; reg 07 -1; xeq TST; puts [reg 07]'  (a program loaded and run on the calculator)
+  A t47 run takes the place of the calculator with  serve <seconds> : it answers the requests for that long. Its port is the pseudo-terminal it prints.
+    ./t47 --reset -e 'flag S.CON 1; flag T47 1; serve 30; snap target' &              (prints: pseudo-terminal /dev/pts/N)
+    ./t47 --remote /dev/pts/N -e 'nim 42; puts [reg X]'
+  Not with --remote, an error with its reason: asn (assign there with press), tsvfn (snap writes the TSV here), serve.
+  --reset with --remote resets this t47 and then the target. A RESET keeps S.CON and T47 when both are set, from the keyboard or a program as well,
+  so the target stays connected and starts the script from factory defaults.
+  A calculator error there prints  Remote error <n>: <text>  here.
+  Linux and macOS only: the port is opened as a terminal device.
+
 Output: newest ./YYYYMMDD-HHMMSS00.bmp in the folder you ran the sim from (time is the sim clock).
 
 Notes:
@@ -364,6 +387,9 @@ Notes:
   prttext        returns the HP 82240 print-out text;  prttext clear  empties it. Needs  flag ⎙ACT 1  before the print op.
   prtsnap <name> writes the paper roll to <name>.bmp (1 pixel per printer dot). No LCD, no TSV.
   menu <name>    opens the real softmenu headless, so menu-open side effects fire without keys (e.g. menu XFCNS above).
+  menus          prints the catalog names of the open softmenus, outermost first, so a script can assert which menu a key sequence left open.
+  pemstate       in program entry, prints the step number the cursor is on, 0 on the program's header line.
+  press F7..F18  the f row (F7..F12) and the g row (F13..F18) of the softkeys, replaying what the deferred shift rows execute.
   error mid-run  a calculator error makes every later step do nothing: put the step under test last, or markers lie.
   tsvfn <file>   redirects TSV output; it APPENDS, delete the old .T47.TSV first.
   one END only   a program file carries ONE program and therefore ONE END, at the very bottom. Routines are LBL blocks ending in RTN, one after another,

@@ -85,6 +85,8 @@ extern fn refreshStatusBar() void;
 extern fn showHideAlphaMode() void;
 extern fn processAimInput(item: i16) void;
 extern fn pemAlpha(item: i16) void;
+extern fn addStepInProgram(func: i16) void;
+extern fn inNimUnitPart() bool;
 extern fn clearSystemFlag(flag: u32) void;
 extern fn setSystemFlag(flag: u32) void;
 extern fn getSystemFlag(flag: i32) bool;
@@ -240,6 +242,8 @@ pub fn sendKey(sent: i16) void {
     showHideAlphaMode();
     if (calcMode == CM_PEM and tam.mode == 0 and getSystemFlag(FLAG_ALPHA) and catalog == 0) {
         pemAlpha(sent);
+    } else if (calcMode == CM_PEM and inNimUnitPart()) {
+        addStepInProgram(sent);
     } else {
         processAimInput(sent);
     }

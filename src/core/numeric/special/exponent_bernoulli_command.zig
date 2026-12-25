@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 const no_register = @as(runtime.calcRegister_t, -1);
 const TMP_STR_LENGTH: i32 = 2560; // defines.h
@@ -87,6 +88,16 @@ fn bnCommon(bnstar: bool) void {
 
 pub fn expt(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
+    if (comptime runtime.option_unit_algebra) {
+        // The exponent of a unit value is dimensionless; LASTx keeps the unit.
+        if (runtime.getRegisterDataType(runtime.REGISTER_X) == runtime.dtUnitReal34) {
+            if (!runtime.saveLastX()) return;
+            _ = unit_hooks.stripToReal(runtime.REGISTER_X);
+            exptReal();
+            runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, -1, -1);
+            return;
+        }
+    }
     runtime.processIntRealComplexMonadicFunction(&exptReal, null, null, &exptLonI);
 }
 

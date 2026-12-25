@@ -49,6 +49,12 @@ void lnComplexDirect(const cplx_t *z, cplx_t *ln) {
   (void)z; (void)ln;
 }
 
+// Weak for the same reason: addition.c's addStriUnit, which unitAlgebra.c calls for a
+// string plus a unit value. The Zig addition owner keeps its own inside the module.
+__attribute__((weak))
+void addStriUnit(void) {
+}
+
 // lcd_buffer_pixel_on and _ioFileNameOverride are NOT stubbed here: every
 // consumer of this file also links build/tests/testsuite_hal.zig, which
 // defines both, and duplicating them made all six oracles that use this file

@@ -108,6 +108,7 @@ fn addRuntimeObject(
     // derivation as the stack and register-metadata objects use.
     const core_state_options = b.addOptions();
     core_state_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    core_state_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     core_state_module.addOptions("core_state_build_options", core_state_options);
     module.addImport("core_state", core_state_module);
     const build_options = b.addOptions();
@@ -124,6 +125,7 @@ fn addRuntimeObject(
     build_options.addOption(bool, "option_drg_cfg", options.option_drg_cfg);
     // EXTRA_INFO_ON_CALC_ERROR, for the owners rooted in this object.
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
+    build_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     // EXTRA_FILE_CHECKS: the loads and the backup restore bound item numbers.
     build_options.addOption(bool, "extra_file_checks", build_common.extraFileChecks(options.board));
     module.addOptions("calc_state_build_options", build_options);

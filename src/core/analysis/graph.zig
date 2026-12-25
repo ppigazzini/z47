@@ -174,7 +174,7 @@ const NOPARAM: u16 = 9876;
 const SCREEN_WIDTH_GRAPH: f64 = 400; // SCREEN_WIDTH
 
 const FLAG_CPXPLOT: c_int = 0x804B;
-const FLAG_GRFRHS: c_int = 0x8075;
+const FLAG_GRFRHS: c_int = 0x8076;
 const FLAG_IMPLOT: c_int = 0x8012;
 const REAL34_SIZE_IN_BLOCKS: u16 = 4;
 const PGM_WAITING: u8 = 2;

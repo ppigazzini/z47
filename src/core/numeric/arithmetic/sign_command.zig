@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
+const unit_hooks = @import("../units/unit_hooks.zig");
 
 fn signReal() callconv(.c) void {
     const x = runtime.registerReal34Ptr(runtime.REGISTER_X);
@@ -116,6 +117,9 @@ pub fn chsLonI() callconv(.c) void {
 
 pub fn sign(unused_but_mandatory_parameter: u16) callconv(.c) void {
     _ = unused_but_mandatory_parameter;
+    // The sign of a unit value is dimensionless: the result is a long integer, which
+    // takes no unit back.
+    if (unit_hooks.monadicValueOp(&signReal)) return;
     runtime.processIntRealComplexMonadicFunction(&signReal, &signCplx, &signShoI, &signLonI);
 }
 
@@ -137,5 +141,8 @@ pub fn changeSign(unused_but_mandatory_parameter: u16) callconv(.c) void {
         return;
     }
 
+    // The sign changes, the unit expression stays.
+    const saved_unit = if (comptime runtime.option_unit_algebra) unit_hooks.stripToReal(runtime.REGISTER_X) else null;
     runtime.processIntRealComplexMonadicFunction(&chsReal, &chsCplx, &chsShoI, &chsLonI);
+    unit_hooks.rewrap(runtime.REGISTER_X, saved_unit);
 }

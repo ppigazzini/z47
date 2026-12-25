@@ -63,15 +63,12 @@ pub fn run(confirmation: u16) void {
 
     frontier_assign.removeUserItemAssignments(3, "");
 
-    const was_in_ram = frontier_manage.z47_frontier_program_current_program_in_ram();
     resizeProgramMemory(1);
     seedProgramEndMarker();
     initializeProgramPointers();
     resetProgramState();
 
-    if (was_in_ram) {
-        restoreActiveProgramPointers();
-    }
+    restoreActiveProgramPointers();
 
     frontier_manage.scanLabelsAndPrograms();
     setTemporaryInformation();

@@ -19,6 +19,7 @@ const frontier_build_options = @import("frontier_build_options");
 const option_lp_dp_timing: bool = frontier_build_options.option_lp_dp_timing;
 const option_atext_fonts: bool = frontier_build_options.option_atext_fonts;
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 const code_section = abi.codeSection(frontier_build_options.dmcp_build and frontier_build_options.old_hw);
 const code_data_section = abi.codeDataSection(frontier_build_options.dmcp_build and frontier_build_options.old_hw);
@@ -318,6 +319,7 @@ extern fn getSystemFlag(flag: i32) bool_t;
 extern fn clearSystemFlag(flag: c_uint) void;
 extern fn getBeepVolume() u16;
 extern fn strlen(s: [*c]const u8) usize;
+extern fn strstr(haystack: [*c]const u8, needle: [*c]const u8) [*c]u8;
 extern fn snprintf(buf: [*c]u8, n: usize, fmt: [*:0]const u8, ...) c_int;
 
 // ---------------------------------------------------------------------------
@@ -340,6 +342,7 @@ fn shortIntegerModeValue() i16 {
 
 // STD_* glyph byte sequences (fonts.h), verified via C probe.
 const STD_BASE_0 = "\xa4\xea";
+const STD_RIGHT_ARROW = "\xa1\x92";
 const STD_BASE_1 = "\xa4\x60";
 const STD_SUB_A = "\xa4\xd0";
 const STD_SUB_a = "\xa4\x9c";
@@ -465,7 +468,8 @@ pub export const indexOfRadioCbEepromItems linksection(code_data_section) = [_]r
     .{ .itemNr = 1948, .param = 49184, .radioButton = 142 },
     .{ .itemNr = 1853, .param = 32837, .radioButton = 142 },
     .{ .itemNr = 1860, .param = 32884, .radioButton = 142 }, // ITM_TOPFX FLAG_TOPFX
-    .{ .itemNr = 1380, .param = 32886, .radioButton = 142 }, // ITM_SERCON FLAG_SERCON, SetSetting
+    .{ .itemNr = 1380, .param = 32887, .radioButton = 142 }, // ITM_SERCON FLAG_SERCON, SetSetting
+    .{ .itemNr = 1390, .param = 32888, .radioButton = 142 }, // ITM_T47 FLAG_T47, SetSetting
     .{ .itemNr = 1385, .param = 1, .radioButton = CB_USB }, // ITM_SNDSCR USBMOD_LCD, fnUsbModeBit
     .{ .itemNr = 1386, .param = 2, .radioButton = CB_USB }, // ITM_SNDKEY USBMOD_KEYS
     .{ .itemNr = 1387, .param = 4, .radioButton = CB_USB }, // ITM_SNDPRF USBMOD_PRINTF
@@ -499,7 +503,7 @@ pub export const indexOfRadioCbEepromItems linksection(code_data_section) = [_]r
     .{ .itemNr = 1899, .param = 32842, .radioButton = 142 },
     .{ .itemNr = 1798, .param = 32836, .radioButton = 142 },
     .{ .itemNr = 2932, .param = 32880, .radioButton = 142 }, // ITM_AUTOVALID / FLAG_AUTOVALID, SetSetting
-    .{ .itemNr = 1901, .param = 32885, .radioButton = 142 }, // ITM_GRFRHS FLAG_GRFRHS, SetSetting
+    .{ .itemNr = 1901, .param = 32886, .radioButton = 142 }, // ITM_GRFRHS FLAG_GRFRHS, SetSetting
     .{ .itemNr = 1858, .param = 198, .radioButton = 142 },
     .{ .itemNr = 2191, .param = 214, .radioButton = 142 },
     .{ .itemNr = 1985, .param = 32857, .radioButton = 142 },
@@ -586,6 +590,8 @@ pub export const indexOfRadioCbEepromItems linksection(code_data_section) = [_]r
     .{ .itemNr = 2690, .param = 1, .radioButton = 160 },
     .{ .itemNr = 2691, .param = 2, .radioButton = 160 },
     .{ .itemNr = 2692, .param = 3, .radioButton = 160 },
+    .{ .itemNr = 3212, .param = 32889, .radioButton = 142 }, // ITM_UCNST FLAG_UCNST, units on the constants
+    .{ .itemNr = 3181, .param = 32890, .radioButton = 142 }, // ITM_UCOMB FLAG_UCOMB, a unit result onto its named SI unit
 };
 
 const FittingParam = extern struct { jcParam: u16, cfFlag: u16 };
@@ -620,7 +626,8 @@ pub export const systemFlagParams linksection(code_data_section) = [_]u16{
     49184, // FLAG_PRTACT
     32837, // FLAG_ERPN
     32884, // FLAG_TOPFX
-    32886, // FLAG_SERCON
+    32887, // FLAG_SERCON
+    32888, // FLAG_T47
     32882, // FLAG_M_ALL
     32779, // FLAG_CARRY
     32780, // FLAG_OVERFLOW
@@ -658,7 +665,9 @@ pub export const systemFlagParams linksection(code_data_section) = [_]u16{
     32870, // FLAG_3DXYZ
     32787, // FLAG_TRACE
     32880, // FLAG_AUTOVALID
-    32885, // FLAG_GRFRHS
+    32886, // FLAG_GRFRHS
+    32889, // FLAG_UCNST
+    32890, // FLAG_UCOMB
 };
 
 // ===========================================================================
@@ -1092,6 +1101,10 @@ pub export fn figlabel(label: [*c]const u8, showText: [*c]const u8, showValueIn:
             ii += 1;
         }
     }
-    frontier_char_string.compressConversionName(&tmp);
+    // E for kWh belongs to a conversion label, which always has the arrow here; a UNITS
+    // cell keeps its /kWh.
+    if (!option_unit_algebra or strstr(&tmp, STD_RIGHT_ARROW) != null or strstr(&tmp, "kWh") == null) {
+        frontier_char_string.compressConversionName(&tmp);
+    }
     return &tmp;
 }

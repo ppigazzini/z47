@@ -53,6 +53,7 @@ const ir_printing: bool = frontier_build_options.ir_printing;
 const option_vector: bool = frontier_build_options.option_vector;
 const option_mx_show: bool = frontier_build_options.option_mx_show;
 const option_drg_cfg: bool = frontier_build_options.option_drg_cfg;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types (matching the C build's layout, mirrored from sibling owners)
@@ -331,36 +332,36 @@ const oneOverE = "(" ++ STD_EulerE ++ STD_SUP_MINUS ++ STD_SUP_1 ++ STD_SPACE_HA
 // ---------------------------------------------------------------------------
 const constR = abi.constants.cstRAligned;
 const constR34 = abi.constants.cst34;
-const const_1 = constR(12116);
-const const_1000 = constR(12728);
-const const_1024 = constR(12740);
-const const_60 = constR(12644);
-const const_3600 = constR(12796);
-const const_360000 = constR(12896);
-const const_86400 = constR(12884);
-const const_100 = constR(15376);
-const const_24 = constR(12428);
-const const_12 = constR(12404);
-const const39_ln2 = constR(5216);
-const const39_root2 = constR(5444);
+const const_1 = constR(12512);
+const const_1000 = constR(13124);
+const const_1024 = constR(13136);
+const const_60 = constR(13040);
+const const_3600 = constR(13192);
+const const_360000 = constR(13292);
+const const_86400 = constR(13280);
+const const_100 = constR(15772);
+const const_24 = constR(12824);
+const const_12 = constR(12800);
+const const39_ln2 = constR(5612);
+const const39_root2 = constR(5840);
 const const39_pi = constR(1848);
 const const39_eE = constR(176);
 const const39_PHI = constR(1596);
-const const39_rt3 = constR(13084);
-const const39_rt5 = constR(13120);
-const const39_rt7 = constR(13156);
-const const39_rtpi = constR(13216);
-const const39_1onpi = constR(13252);
-const const39_1oneE = constR(4716);
-const const39_pisq = constR(13288);
-const const39_eEsq = constR(13324);
-const const39_1onpisq = constR(13360);
-const const39_1oneEsq = constR(13396);
+const const39_rt3 = constR(13480);
+const const39_rt5 = constR(13516);
+const const39_rt7 = constR(13552);
+const const39_rtpi = constR(13612);
+const const39_1onpi = constR(13648);
+const const39_1oneE = constR(5112);
+const const39_pisq = constR(13684);
+const const39_eEsq = constR(13720);
+const const39_1onpisq = constR(13756);
+const const39_1oneEsq = constR(13792);
 const const_plusInfinity = constR(1696);
 const const_minusInfinity = constR(1684);
-const const_1e_24 = constR(4812);
-const const34_1e_24 = constR34(28832);
-const const34_2p32 = constR34(29472);
+const const_1e_24 = constR(5208);
+const const34_1e_24 = constR34(33488);
+const const34_2p32 = constR34(34128);
 
 // ---------------------------------------------------------------------------
 // font tables: real extern const structs (taken by &name).
@@ -506,7 +507,7 @@ extern fn decNumberToString(r: *const real_t, str: [*c]u8) [*c]u8;
 extern fn decNumberCopy(dst: *real_t, src: *const real_t) *real_t;
 extern fn decNumberDivide(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
 extern fn decNumberMultiply(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
-extern fn decNumberPower(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
+extern fn realPower(a: *const real_t, b: *const real_t, res: *real_t, ctx: *realContext_t) void;
 extern fn decNumberAdd(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
 extern fn decNumberSubtract(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
 extern fn decNumberPlus(res: *real_t, a: *const real_t, ctx: *realContext_t) *real_t;
@@ -514,6 +515,9 @@ extern fn decNumberRemainder(res: *real_t, a: *const real_t, b: *const real_t, c
 extern fn decNumberFromInt32(r: *real_t, v: i32) *real_t;
 extern fn decNumberGetBCD(dn: *const real_t, bcd: [*c]u8) [*c]u8;
 // real symbols (true functions, not macros).
+// The unit engine; reached only under option_unit_algebra.
+extern fn unitEngStep(direction: i16) bool;
+extern fn unitToDisplayString(blob: *const abi.units.UnitBlob, out: [*:0]u8) void;
 extern fn realRectangularToPolarCached(z: *const abi.Complex, magnitude: *real_t, theta: *real_t, ctx: *realContext_t, cache: *abi.RectToPolarCache) void;
 // inline wrappers matching the realType.h macro call shapes.
 fn stringToReal(str: [*c]const u8, r: *real_t, ctx: *realContext_t) void {
@@ -527,9 +531,6 @@ fn realDivide(a: *const real_t, b: *const real_t, res: *real_t, ctx: *realContex
 }
 fn realMultiply(a: *const real_t, b: *const real_t, res: *real_t, ctx: *realContext_t) void {
     _ = decNumberMultiply(res, a, b, ctx);
-}
-fn realPower(a: *const real_t, b: *const real_t, res: *real_t, ctx: *realContext_t) void {
-    _ = decNumberPower(res, a, b, ctx);
 }
 fn realAdd(a: *const real_t, b: *const real_t, res: *real_t, ctx: *realContext_t) void {
     _ = decNumberAdd(res, a, b, ctx);
@@ -995,6 +996,46 @@ pub export fn subNumberToDisplayString(subNumber_in: i32, displayString_in: [*c]
 var engFixedActive: bool = false;
 var engFixedExp: i32 = 0;
 
+// The last real34ToDisplayString2 call wrote an IRFRAC form.
+var irfracFound: bool = false;
+
+// The last value the IRFRAC search found no multiple for. The search depends on
+// the value alone and not on the digits shown, so a repeated value without a match
+// is formatted as a decimal directly.
+const IrfracMiss = struct {
+    value: ?real34_t = null,
+
+    fn limitAfter(miss: *const IrfracMiss, value: *const real34_t, limitIrfrac: irfracOption_t) irfracOption_t {
+        const missed = if (miss.value) |last| std.mem.eql(u8, &last.bytes, &value.bytes) else false;
+        return if (missed) NOIRFRAC else limitIrfrac;
+    }
+
+    fn note(miss: *IrfracMiss, value: *const real34_t, limitIrfrac: irfracOption_t) void {
+        miss.value = if (limitIrfrac != NOIRFRAC and !irfracFound) value.* else null;
+    }
+};
+
+// True when a part of a rectangular complex, shown at the fixed exponent of step,
+// has its leading digit more than 34 digits from the radix mark. The line shows
+// fewer, and the formatter indexes a part with a byte.
+fn expStepOffTheLine(part: *const real34_t, step: i16) bool {
+    return !abi.real34IsSpecial(part) and !real34IsZero(part) and
+        @abs(@as(i32, real34GetExponent(part)) + real34Digits(part) - 3 * @as(i32, step)) > 34;
+}
+
+// Under a 1024 prefix the value shown is the mantissa times 1024^(exponent/3).
+// 34 digits: a complex writes two parts into the 80 bytes of displayValueX.
+fn binaryPrefixToDisplayValue(shownValue: [*c]u8, exponent: i32) void {
+    var shown: real_t = undefined;
+    stringToReal(shownValue, &shown, &ctxtReal75);
+    var k = @divTrunc(exponent, 3);
+    while (k > 0) : (k -= 1) {
+        realMultiply(&shown, const_1024, &shown, &ctxtReal75);
+    }
+    realPlus(&shown, &shown, &ctxtReal34);
+    realToString(&shown, shownValue);
+}
+
 // Steps X's fixed display exponent by three, keeping the stored value. The first
 // press seeds the step at the natural ENG exponent and sets the tag; when X
 // already sits on a multiple of three the first press also steps one in the key's
@@ -1013,7 +1054,10 @@ fn engExpShift(direction: i16) void {
         }
     }
 
-    if (getRegisterDataType(REGISTER_X) != dtReal34 and !isCplx) {
+    // A unit value takes the fixed exponent where its prefix has no step.
+    const isUnit = option_unit_algebra and getRegisterDataType(REGISTER_X) == abi.units.dtUnitReal34;
+
+    if (getRegisterDataType(REGISTER_X) != dtReal34 and !isCplx and !isUnit) {
         return; // only a real scalar or a complex takes the fixed exponent
     }
     if (!isCplx and (abi.real34IsSpecial(reg34(REGISTER_X)) or real34IsZero(reg34(REGISTER_X)))) {
@@ -1021,13 +1065,26 @@ fn engExpShift(direction: i16) void {
     }
     // The keys write only this per-register tag, never the global display format.
     const bitSet = register_tag.expFixed(getRegisterTag(REGISTER_X));
+    // The prefix steps and the number with it. PFX already shows the prefix on the
+    // unit, so there the keys scale the display, and once the display is scaled they
+    // go on scaling it.
+    if (option_unit_algebra and isUnit and !bitSet and displayFormat != DF_UN and unitEngStep(direction)) {
+        frontier_radio_button_catalog.fnRefreshState();
+        return;
+    }
     var step: i16 = undefined;
     const oldTag = getRegisterTag(REGISTER_X);
     const savedUpd = updateDisplayValueX;
-    var fitStr: [128]u8 = undefined;
     // The fixed-exponent register shows the TE prefix on the left, so a step is
     // measured against the line less that width.
-    const teWidth: i16 = @intCast(@as(i32, frontier_char_string.stringWidth("TE", &standardFont, true, true)) + frontier_screen.noShiftOffset);
+    var teWidth: i16 = @intCast(@as(i32, frontier_char_string.stringWidth("TE", &standardFont, true, true)) + frontier_screen.noShiftOffset);
+    if (option_unit_algebra and isUnit) {
+        // The stack line shows the unit beside the digits, so its width comes off the line too.
+        var unitSuffix: [160:0]u8 = undefined;
+        unitSuffix[0] = '_';
+        unitToDisplayString(abi.registerUnitBlob(REGISTER_X), unitSuffix[1..]);
+        teWidth += frontier_char_string.stringWidth(&unitSuffix, &numericFont, false, true);
+    }
     if (bitSet) {
         step = register_tag.expStep(getRegisterTag(REGISTER_X)) + direction; // already on the ladder: step the signed tag step
     } else {
@@ -1049,6 +1106,11 @@ fn engExpShift(direction: i16) void {
             step += direction; // already on a triplen exponent: step on to the next boundary in the key's direction
         }
     }
+    if (isCplx and getComplexRegisterPolarMode(REGISTER_X) != amPolar and
+        (expStepOffTheLine(varReal34(regComplex34(REGISTER_X)), step) or expStepOffTheLine(varImag34(regComplex34(REGISTER_X)), step)))
+    {
+        step = register_tag.EXP_STEP_OFF; // too wide for the line: the tag stays as it is
+    }
     // The usable step range is -7..+7; -8 (nibble 0) is the off sentinel and is
     // never set by stepping.
     if (step >= -7 and step <= 7) {
@@ -1056,12 +1118,12 @@ fn engExpShift(direction: i16) void {
         setRegisterTag(REGISTER_X, register_tag.withExpStep(getRegisterTag(REGISTER_X), step));
         updateDisplayValueX = 0;
         if (isCplx) {
-            complex34ToDisplayString(regComplex34(REGISTER_X), &fitStr, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC, @intCast(getComplexRegisterAngularMode(REGISTER_X)), @intFromBool(getComplexRegisterPolarMode(REGISTER_X) == amPolar), step);
+            complex34ToDisplayString(regComplex34(REGISTER_X), tmpString, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC, @intCast(getComplexRegisterAngularMode(REGISTER_X)), @intFromBool(getComplexRegisterPolarMode(REGISTER_X) == amPolar), step);
         } else {
-            real34ToDisplayString(reg34(REGISTER_X), getRegisterTag(REGISTER_X), &fitStr, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC);
+            real34ToDisplayString(reg34(REGISTER_X), getRegisterTag(REGISTER_X), tmpString, &numericFont, SCREEN_WIDTH - teWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, NOIRFRAC);
         }
         updateDisplayValueX = savedUpd;
-        if (frontier_char_string.stringWidth(&fitStr, &numericFont, false, true) > SCREEN_WIDTH - teWidth) {
+        if (frontier_char_string.stringWidth(tmpString, &numericFont, false, true) > SCREEN_WIDTH - teWidth) {
             setRegisterTag(REGISTER_X, oldTag); // too wide for the line beside the TE prefix: refuse the step, the tag as it was
         }
     }
@@ -1096,8 +1158,9 @@ pub export fn fnEngExpRight(unusedButMandatoryParameter: u16) callconv(.c) void 
     engExpShift(-1);
 }
 
-pub export fn real34ToDisplayString(real34: *const real34_t, tag_in: u32, displayString: [*c]u8, font: *const font_t, maxWidth: i16, displayHasNDigits_in: i16, limitExponent: bool_t, frontSpace: bool_t, limitIrfrac: irfracOption_t) callconv(.c) void {
+pub export fn real34ToDisplayString(real34: *const real34_t, tag_in: u32, displayString: [*c]u8, font: *const font_t, maxWidth: i16, displayHasNDigits_in: i16, limitExponent: bool_t, frontSpace: bool_t, limitIrfrac_in: irfracOption_t) callconv(.c) void {
     var displayHasNDigits = displayHasNDigits_in;
+    var limitIrfrac = limitIrfrac_in;
     var tag = tag_in;
     const savedDisplayFormatDigits = displayFormatDigits;
     const savedDisplayFormat = displayFormat;
@@ -1136,6 +1199,9 @@ pub export fn real34ToDisplayString(real34: *const real34_t, tag_in: u32, displa
         } else {
             angle34ToDisplayString2(real34, @intCast(tag), displayString, displayHasNDigits, limitExponent, frontSpace, limitIrfrac);
         }
+        if (!irfracFound) {
+            limitIrfrac = NOIRFRAC; // the value stays the same when the digits are reduced, so the search is not repeated
+        }
 
         if (displayFormat == DF_ALL or displayFormat == DF_SF) {
             if (displayHasNDigits == 2) {
@@ -1157,6 +1223,19 @@ pub export fn real34ToDisplayString(real34: *const real34_t, tag_in: u32, displa
         setSystemFlag(@intCast(FLAG_ENGOVR));
     }
     engFixedActive = false;
+}
+
+// Formats a D.MS angle, real34 in degrees with its tag, for one screen line. The
+// degrees lose digits until the line fits maxWidth in the standard font. Returns
+// numericFont where the text fits in it, otherwise standardFont.
+pub export fn dmsToScreenLine(real34: *const real34_t, tag: u32, displayString: [*c]u8, maxWidth: i16) callconv(.c) *const font_t {
+    var digits: i16 = NUMBER_OF_DISPLAY_DIGITS;
+    while (true) {
+        real34ToDisplayString(real34, tag, displayString, &standardFont, maxWidth, digits, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+        digits -= 1;
+        if (digits < 2 or frontier_char_string.stringWidth(displayString, &standardFont, true, true) <= maxWidth) break;
+    }
+    return if (frontier_char_string.stringWidth(displayString, &numericFont, true, true) > maxWidth) &standardFont else &numericFont;
 }
 
 const isComplex: bool_t = 1;
@@ -1375,8 +1454,9 @@ fn appendSeparatorLeft(displayString: [*c]u8, charIndex: u8) u8 {
 // SEPARATOR_LEFT and the fraction (leading zeros first, below one) with
 // SEPARATOR_RIGHT, then the power of ten, or the SI prefix under UNIT. The key
 // handler already refused a step too wide for the line. charIndex and valueIndex
-// are the caller's, past the sign.
-fn renderEngFixed(bcd: [*c]const u8, firstDigit: i16, lastDigit: i16, exponent: i16, flag2To10: bool, displayString: [*c]u8, charIndex_in: u8, valueIndex_in: u8) void {
+// are the caller's, past the sign; valueStart is where this value's text starts in
+// displayValueX, sign included.
+fn renderEngFixed(bcd: [*c]const u8, firstDigit: i16, lastDigit: i16, exponent: i16, flag2To10: bool, displayString: [*c]u8, charIndex_in: u8, valueStart: u8, valueIndex_in: u8) void {
     var charIndex = charIndex_in;
     var valueIndex = valueIndex_in;
     const shownExp: i32 = engFixedExp;
@@ -1449,6 +1529,9 @@ fn renderEngFixed(bcd: [*c]const u8, firstDigit: i16, lastDigit: i16, exponent: 
         const valueTail: [*c]u8 = if (updateDisplayValueX != 0) @as([*c]u8, &displayValueX) + valueIndex else null;
         if (displayFormat == DF_UN) {
             frontier_addons.exponentToUnitDisplayString(shownExp, @intFromBool(flag2To10), displayString + charIndex, valueTail, 0); // UNIT shows the SI prefix
+            if (updateDisplayValueX != 0 and flag2To10) {
+                binaryPrefixToDisplayValue(@as([*c]u8, &displayValueX) + valueStart, shownExp);
+            }
         } else {
             exponentToDisplayString(shownExp, displayString + charIndex, valueTail, 0); // ENG shows the power of ten
         }
@@ -1456,11 +1539,7 @@ fn renderEngFixed(bcd: [*c]const u8, firstDigit: i16, lastDigit: i16, exponent: 
 }
 
 fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, displayHasNDigits: i16, limitExponent: bool_t, noFix: bool_t, frontSpace: bool_t, complex: bool_t, limitIrfrac: irfracOption_t) void {
-    // The 2TO10/UN path rescales the caller's value in place and restores it only
-    // on the paths that reach the end of this function, as upstream does; a value
-    // shown through one of the early returns stays rescaled. Parity needs that
-    // write to land in the caller's object, which upstream declares const.
-    const real34: *real34_t = @constCast(real34_in);
+    var real34 = real34_in; // the 2TO10/UN path points it at the rescaled copy
     const exponentUNlimit1024max: i32 = if (getSystemFlag(FLAG_PFX_ALL) != 0) 7 else 5;
     // TRL0: when set, DF_SF and DF_ALL keep trailing significant zeros (and DF_SF
     // rounds at the sig boundary); when clear, no trailing zeros are emitted.
@@ -1492,15 +1571,14 @@ fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, dis
     var flag2To10: bool = getSystemFlag(FLAG_2TO10) != 0;
     var flag2To10_baseunit_integer: bool = false;
     var tmpIp: real_t = undefined;
-    var real34bak: real34_t = undefined;
-    real34Copy(real34, &real34bak);
+    var scaled34: real34_t = undefined;
     if (flag2To10 and displayFormat == DF_UN) {
         blk2to10: {
             var x: real_t = undefined;
             var xx: real_t = undefined;
             real34ToReal(real34, &x);
 
-            if (!(realCompareAbsLessThan(&x, const_1024) != 0)) {
+            if (if (engFixedActive) engFixedExp > 0 else realCompareAbsLessThan(&x, const_1024) == 0) {
                 const neg: bool = realIsNegative(&x);
                 if (neg) {
                     realSetPositiveSign(&x);
@@ -1517,7 +1595,10 @@ fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, dis
                 x.exponent -= 1;
 
                 frontier_register_value_conversions.realToIntegralValue(&x, &tmpIp, DEC_ROUND_DOWN, &c);
-                const tmpx: i32 = frontier_real_type.realToInt32C47(&tmpIp, null);
+                var tmpx: i32 = frontier_real_type.realToInt32C47(&tmpIp, null);
+                if (engFixedActive) {
+                    tmpx = @divTrunc(engFixedExp, 3); // the fixed exponent names the prefix, whatever the size of the value
+                }
                 if (tmpx > exponentUNlimit1024max) {
                     // overRange
                     flag2To10 = false;
@@ -1536,9 +1617,10 @@ fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, dis
                 c.digits = 34;
                 c.round = DEC_ROUND_05UP;
                 realPlus(&x, &x, &c); // 05UP at 34 digits, so realToReal34 takes the value exactly and the display rounds it once
-                realToReal34(&x, real34);
+                realToReal34(&x, &scaled34);
+                real34 = &scaled34;
             } else {
-                flag2To10_baseunit_integer = true;
+                flag2To10_baseunit_integer = !engFixedActive;
                 flag2To10 = false;
             }
         }
@@ -1546,20 +1628,30 @@ fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, dis
 
     var value: real_t = undefined;
 
+    irfracFound = false;
     if (limitIrfrac != NOIRFRAC) {
-        if (getSystemFlag(FLAG_IRFRAC) != 0 and IrFractionsCurrentStatus != CF_OFF and !(real34CompareAbsLessThan(real34, const34_1e_24) != 0) and !(real34IsAnInteger(real34) != 0)) {
+        if (getSystemFlag(FLAG_IRFRAC) != 0 and IrFractionsCurrentStatus != CF_OFF and !(real34CompareAbsLessThan(real34_in, const34_1e_24) != 0) and !(real34IsAnInteger(real34_in) != 0)) {
             const toleranceIrrational: *const real_t = const_1e_24;
             var valueReal: real_t = undefined;
             var valueRealAbs: real_t = undefined;
             const replacements = irfracReplacements();
 
-            real34ToReal(real34, &valueReal);
+            real34ToReal(real34_in, &valueReal);
             realCopyAbs(&valueReal, &valueRealAbs);
             for (0..replacements.len) |ridx| {
                 const rep = replacements[ridx];
                 if ((limitIrfrac >= rep.option and runningOnSimOrUSB()) or limitIrfrac == FULLIRFRAC) {
                     if (frontier_addons.checkForAndChange(displayString, &valueReal, &valueRealAbs, rep.cnst, toleranceIrrational, rep.name, frontSpace, complex) != 0) {
+                        if (updateDisplayValueX != 0) {
+                            // The fraction shown is the value: an integer and a ten
+                            // exponent, so that two parts of 34 digits fit displayValueX.
+                            const tenExponent = valueReal.exponent;
+                            valueReal.exponent = 0;
+                            realToString(&valueReal, @as([*c]u8, &displayValueX) + strlen(&displayValueX));
+                            abi.fmtBufZ(displayValueX[strlen(&displayValueX)..], "E{d}", .{tenExponent});
+                        }
                         IrFractionsCurrentStatus = CF_NORMAL;
+                        irfracFound = true;
                         return;
                     }
                 }
@@ -2162,7 +2254,7 @@ fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, dis
         }
 
         if (engFixedActive) {
-            renderEngFixed(bcd, firstDigit, lastDigit, exponent, flag2To10, displayString, charIndex, valueIndex);
+            renderEngFixed(bcd, firstDigit, lastDigit, exponent, flag2To10, displayString, charIndex, valueStart, valueIndex);
             return;
         }
         displayString[charIndex] = '0' + bcd[@intCast(firstDigit)];
@@ -2263,20 +2355,11 @@ fn real34ToDisplayString2(real34_in: *const real34_t, displayString: [*c]u8, dis
                 }
             } else {
                 frontier_addons.exponentToUnitDisplayString(exponent, @intFromBool(flag2To10), displayString + charIndex, if (updateDisplayValueX != 0) @as([*c]u8, &displayValueX) + valueIndex else null, 0);
-                if (updateDisplayValueX != 0 and flag2To10) { // the value shown is the mantissa times 1024^(exponent/3)
-                    var shown: real_t = undefined;
-                    stringToReal(@as([*c]u8, &displayValueX) + valueStart, &shown, &ctxtReal75);
-                    var k: i32 = @divTrunc(@as(i32, exponent), 3);
-                    while (k > 0) : (k -= 1) {
-                        realMultiply(&shown, const_1024, &shown, &ctxtReal75);
-                    }
-                    realToString(&shown, @as([*c]u8, &displayValueX) + valueStart);
+                if (updateDisplayValueX != 0 and flag2To10) {
+                    binaryPrefixToDisplayValue(@as([*c]u8, &displayValueX) + valueStart, exponent);
                 }
             }
         }
-    }
-    if (flag2To10 and displayFormat == DF_UN) {
-        real34Copy(&real34bak, real34);
     }
 }
 
@@ -2305,7 +2388,9 @@ pub export fn complex34ToDisplayString(complex34: *const complex34_t, displayStr
     // form it asks for a second time is exactly the one already computed.
     var cache: abi.RectToPolarCache = .{ .valid = false, .digits = 0, .round = 0, .real = undefined, .imag = undefined, .mag = undefined, .theta = undefined };
 
-    complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache);
+    var miss: [2]IrfracMiss = @splat(.{}); // the real part or magnitude, and the imaginary part or angle
+
+    complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache, &miss);
     var noFix: bool = false;
     var overflow: i16 = frontier_char_string.stringWidth(displayString, font, true, true) - maxWidth;
     while (overflow > 0) {
@@ -2345,7 +2430,7 @@ pub export fn complex34ToDisplayString(complex34: *const complex34_t, displayStr
             displayValueX[0] = 0;
         }
 
-        complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache);
+        complex34ToDisplayString2(complex34, displayString, displayHasNDigits, limitExponent, frontSpace, tagAngle, tagPolar, expStep, limitIrfrac, &cache, &miss);
         overflow = frontier_char_string.stringWidth(displayString, font, true, true) - maxWidth;
     }
 
@@ -2382,7 +2467,7 @@ pub export fn strPrepend(dest: [*c]u8, prefix: [*c]const u8) callconv(.c) void {
     }
 }
 
-fn complex34ToDisplayString2(complex34: *const complex34_t, displayString: [*c]u8, displayHasNDigits: i16, limitExponent: bool_t, frontSpace: bool_t, tagAngle: u16, tagPolar: bool_t, expStep: i16, limitIrfrac: irfracOption_t, cache: *abi.RectToPolarCache) void {
+fn complex34ToDisplayString2(complex34: *const complex34_t, displayString: [*c]u8, displayHasNDigits: i16, limitExponent: bool_t, frontSpace: bool_t, tagAngle: u16, tagPolar: bool_t, expStep: i16, limitIrfrac: irfracOption_t, cache: *abi.RectToPolarCache, miss: *[2]IrfracMiss) void {
     const imagOffset: i16 = 100;
     var real34_: real34_t = undefined;
     var imag34: real34_t = undefined;
@@ -2425,7 +2510,8 @@ fn complex34ToDisplayString2(complex34: *const complex34_t, displayString: [*c]u
             engFixedExp = @as(i32, expStep) * 3;
         }
         engFixedActive = cplxExpOn and !abi.real34IsSpecial(&real34_) and !real34IsZero(&real34_);
-        real34ToDisplayString2(&real34_, displayString, displayHasNDigits, limitExponent, 0, frontSpace, isComplex, limitIrfrac);
+        real34ToDisplayString2(&real34_, displayString, displayHasNDigits, limitExponent, 0, frontSpace, isComplex, miss[0].limitAfter(&real34_, limitIrfrac));
+        miss[0].note(&real34_, limitIrfrac);
         engFixedActive = false;
         if (updateDisplayValueX != 0) {
             if (tagPolar != 0) {
@@ -2438,7 +2524,8 @@ fn complex34ToDisplayString2(complex34: *const complex34_t, displayString: [*c]u
         const savedUpdateDisplayValueX = updateDisplayValueX;
         updateDisplayValueX = @intFromBool(updateDisplayValueX != 0 and tagPolar == 0); // the polar angle is written into displayValueX by angle34ToDisplayString2 below
         engFixedActive = cplxExpOn and tagPolar == 0 and !abi.real34IsSpecial(&imag34) and !real34IsZero(&imag34);
-        real34ToDisplayString2(&imag34, displayString + @as(usize, @intCast(imagOffset)), displayHasNDigits, limitExponent, 0, @intFromBool(FRONTSPACE == 0), isComplex, limitIrfrac);
+        real34ToDisplayString2(&imag34, displayString + @as(usize, @intCast(imagOffset)), displayHasNDigits, limitExponent, 0, @intFromBool(FRONTSPACE == 0), isComplex, miss[1].limitAfter(&imag34, limitIrfrac));
+        miss[1].note(&imag34, limitIrfrac);
         engFixedActive = false;
         updateDisplayValueX = savedUpdateDisplayValueX;
 
@@ -2453,7 +2540,7 @@ fn complex34ToDisplayString2(complex34: *const complex34_t, displayString: [*c]u
         if (tagPolar != 0) {
             _ = strcat(displayString, STD_SPACE_4_PER_EM ++ STD_MEASURED_ANGLE ++ STD_SPACE_4_PER_EM);
             const kk: u16 = @intCast(stringByteLength(displayString));
-            angle34ToDisplayString2(&imag34, @intCast(if (tagAngle == amNone) @as(angularMode_t, currentAngularMode) else @as(angularMode_t, @intCast(tagAngle))), displayString + kk, displayHasNDigits, limitExponent, 0, limitIrfrac);
+            angle34ToDisplayString2(&imag34, @intCast(if (tagAngle == amNone) @as(angularMode_t, currentAngularMode) else @as(angularMode_t, @intCast(tagAngle))), displayString + kk, displayHasNDigits, limitExponent, 0, miss[1].limitAfter(&imag34, limitIrfrac));
             if (strncmp(displayString + kk, STD_ALMOST_EQUAL, 2) == 0) {
                 displayString[kk] = STD_NOCHAR;
                 displayString[kk + 1] = STD_NOCHAR;
@@ -4366,7 +4453,7 @@ pub export fn fnC47Show(fnShow_param: u16) callconv(.c) void {
             longIntegerRegisterToDisplayString(@intCast(showRegis), errorMessage + @as(usize, @intCast(stringByteLength(tmpString + 2100))), WRITE_BUFFER_LEN, 25 * SCREEN_WIDTH, 1010, 0);
             fnC47Show_longIntBody(&last, &dest, &numberOfLines);
             break :blk_switch;
-        } else if (selection == dtReal34) {
+        } else if (selection == dtReal34 or (option_unit_algebra and selection == abi.units.dtUnitReal34)) { // a unit value: the digits show like a real, the unit takes its own line
             temporaryInformation = TI_SHOW_REGISTER_BIG;
             var angleM: i16 = @intCast(getRegisterAngularMode(@intCast(showRegis)));
             if (angleM == amDMS) {
@@ -4411,6 +4498,11 @@ pub export fn fnC47Show(fnShow_param: u16) callconv(.c) void {
                 }
             }
 
+            if (option_unit_algebra and selection == abi.units.dtUnitReal34) {
+                tmpString[@intCast(4 * SHOWLineSize)] = '_'; // the underscore the stack shows between the digits and the unit
+                unitToDisplayString(abi.registerUnitBlob(@intCast(showRegis)), tmpString[@intCast(4 * SHOWLineSize + 1)..]);
+                break :blk_switch;
+            }
             if (getRegisterAngularMode(@intCast(showRegis)) != amNone) {
                 aa = 0;
                 bb = 0;

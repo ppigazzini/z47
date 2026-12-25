@@ -12,7 +12,7 @@
 const abi = @import("abi");
 const runtime = @import("../command_wrappers/runtime.zig");
 const math_comparison_reals = @import("../compare/comparison_reals.zig");
-const math_wp34s = @import("../special/wp34s.zig");
+const math_command_wrappers = @import("../command_wrappers.zig");
 const real_t = runtime.real_t;
 const cplx_t = runtime.cplx_t;
 const realContext_t = runtime.realContext_t;
@@ -227,8 +227,8 @@ pub export fn invCpxMat(matrix: [*]cplx_t, n_in: u16, tolerance_exponent: i32, r
                         realCopy(&p, &max_val);
                     }
                 }
-                math_wp34s.WP34S_Log10(&max_val, &p, real_context);
-                math_wp34s.WP34S_Log10(&min_val, &q, real_context);
+                math_command_wrappers.realLog10(&max_val, &p, real_context);
+                math_command_wrappers.realLog10(&min_val, &q, real_context);
                 runtime.realSubtract(&p, &q, &p, real_context);
                 runtime.int32ToReal(33 - @as(i32, displayFormatDigits), &q);
                 if (math_comparison_reals.realCompareLessEqual(&q, &p)) {

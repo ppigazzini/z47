@@ -97,7 +97,14 @@ OWNERS = {
     # gamma coefficients), named by the comment on its line: the runtime cstR()
     # takes the offset as an argument, so ABI_FN cannot see it.
     "src/abi/constants.zig": [r"return cstR\((?P<off>\d+) \+ .*; // (?P<name>const\w+)$"],
-    "src/core/numeric/special/wp34s.zig": [r"const OFF_(?P<name>\w+): u32 = (?P<off>\d+)"],
+    "src/core/numeric/special/wp34s.zig": [
+        r"const OFF_(?P<name>\w+): u32 = (?P<off>\d+)",
+        r"^[ \t]*(?P<off>\d+), // (?P<name>const\w+)$",
+    ],
+    # The SI scale of each unit row.
+    "src/core/numeric/units/unit_table.zig": [
+        r"\.toSI = (?P<off>\d+), .*// \S+ (?P<name>const\w+)$"
+    ],
 }
 
 

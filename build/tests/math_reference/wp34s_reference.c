@@ -49,10 +49,8 @@
 #define WP34S_Ln1P                        oracle_WP34S_Ln1P
 #define WP34S_LnExtended                  oracle_WP34S_LnExtended
 #define WP34S_LnGamma                     oracle_WP34S_LnGamma
-#define WP34S_Log                         oracle_WP34S_Log
-#define WP34S_Log10                       oracle_WP34S_Log10
+#define WP34S_LnOrExp                     oracle_WP34S_LnOrExp
 #define WP34S_Log1pMinus                  oracle_WP34S_Log1pMinus
-#define WP34S_Logxy                       oracle_WP34S_Logxy
 #define WP34S_MarkPositive                oracle_WP34S_MarkPositive
 #define WP34S_MarkProbability             oracle_WP34S_MarkProbability
 #define WP34S_Mod                         oracle_WP34S_Mod

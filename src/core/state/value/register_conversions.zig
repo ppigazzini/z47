@@ -107,6 +107,9 @@ const complex34Matrix_t = abi.Complex34Matrix;
 // EXTRA_INFO_ON_CALC_ERROR: the hint text is compiled out on firmware and in
 // the testSuite, which the target alone cannot tell apart from the simulator.
 const extra_info: bool = core_state_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = core_state_build_options.option_unit_algebra;
+const dtUnitReal34 = abi.units.dtUnitReal34;
+extern fn unitValueAsAngle(reg: calcRegister_t, val: *real_t, am: *angularMode_t) bool;
 // PC_BUILD vs DMCP_BUILD: the firmware targets are the freestanding ones, the
 // simulator and testSuite hosted ones. Same derivation the backup owner uses.
 const dmcp_build: bool = @import("builtin").target.os.tag == .freestanding;
@@ -140,6 +143,9 @@ const REGISTER_X: calcRegister_t = 100;
 const REGISTER_Y: calcRegister_t = 101;
 const NIM_REGISTER_LINE: calcRegister_t = REGISTER_X;
 const ITM_CHS: i16 = 97;
+const ITM_sin: i16 = 76;
+const ITM_cos: i16 = 74;
+const ITM_tan: i16 = 79;
 const COMPLEX34_SIZE_IN_BLOCKS: u16 = 8;
 const COMPLEX34_SIZE_IN_BYTES: u32 = 32;
 const SHORT_INTEGER_SIZE_IN_BLOCKS: u16 = 2;
@@ -165,7 +171,7 @@ extern fn linkToRealMatrixRegister(regist: calcRegister_t, linked: *real34Matrix
 extern fn WP34S_Mod(x: *const real_t, y: *const real_t, res: *real_t, real_context: *realContext_t) void;
 extern fn getSystemFlag(flag: c_int) bool;
 extern fn setSystemFlag(flag: c_uint) void;
-extern fn realIsAnInteger(x: *const real_t) bool;
+const realIsAnInteger = abi.realIsAnInteger;
 extern fn realCompareGreaterEqual(a: *const real_t, b: *const real_t) bool;
 extern fn realCompareGreaterThan(a: *const real_t, b: *const real_t) bool;
 const Fn0 = ?*const fn () callconv(.c) void;
@@ -357,7 +363,6 @@ extern fn __gmpz_root(root: *mpz_struct, op: *const mpz_struct, n: c_ulong) c_in
 extern fn __gmpz_set(r: *mpz_struct, op: *const mpz_struct) void;
 extern var roundingMode: u8;
 extern const roundingModeTable: [7]c_int;
-extern fn real34IsAnInteger(v: *const real34_t) bool;
 extern fn real34CompareAbsEqual(a: *const real34_t, b: *const real34_t) bool;
 extern fn decQuadAdd(res: *real34_t, a: *const real34_t, b: *const real34_t, ctx: *realContext_t) *real34_t;
 extern fn decQuadSubtract(res: *real34_t, a: *const real34_t, b: *const real34_t, ctx: *realContext_t) *real34_t;
@@ -1136,10 +1141,13 @@ pub export fn getRegisterIntegerParity(regist: calcRegister_t) callconv(.c) i32 
         dtLongInteger => convertLongIntegerRegisterToLongInteger(regist, &integer),
         dtShortInteger => convertShortIntegerRegisterToLongInteger(regist, &integer),
         dtReal34 => {
-            if (!real34IsAnInteger(reg34(regist))) {
-                return -1;
-            }
-            convertReal34ToLongInteger(reg34(regist), &integer, DEC_ROUND_DOWN);
+            var value: real_t = undefined;
+            real34ToReal(reg34(regist), &value);
+            return switch (abi.realGetParity(&value)) {
+                .odd => 1,
+                .even => 0,
+                .none, .infinite => -1,
+            };
         },
         else => return -1,
     }
@@ -2280,7 +2288,17 @@ pub export fn getRegisterAsRealAngle(reg: calcRegister_t, val: *real_t, xAngular
                 return false;
             }
         },
-        else => {
+        else => |data_type| {
+            if (comptime option_unit_algebra) {
+                if (data_type == dtUnitReal34 and unitValueAsAngle(reg, val, xAngularMode)) {
+                    // The refusal of the real case above.
+                    if (xAngularMode.* == amRadian and realGetExponent(val) > 999) {
+                        displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
+                        return false;
+                    }
+                    return true;
+                }
+            }
             badTypeError(reg);
             return false;
         },
@@ -2437,6 +2455,10 @@ pub export fn processIntRealComplexMonadicFunction(realf: Fn0, complexf: Fn0, sh
             elementwiseRema(realf);
         } else if (t == dtComplex34Matrix and complexf != null) {
             elementwiseCxma(complexf);
+        } else if (option_unit_algebra and t == dtUnitReal34 and realf != null and (lastFunc == ITM_sin or lastFunc == ITM_cos or lastFunc == ITM_tan)) {
+            // A pure angle unit value goes to the trigonometric functions as its radian
+            // measure through getRegisterAsRealAngle; anything else there refuses.
+            realf.?();
         } else if (getRegisterAsComplexOrReal(REGISTER_X, &a, &cmplxRes)) {
             if (!cmplxRes and realf != null) {
                 realf.?();

@@ -414,6 +414,22 @@ def package_dmcpr47(
     shutil.rmtree(stage_dir)
 
 
+def add_combo_image(stage_dir: Path, version: str, model: str) -> None:
+    """Join the DMCP5 firmware and `model`.pg5 into the one image that loads both.
+
+    The flash image name is derived from the combo script, never spelled out here:
+    a literal keeps matching an old image that a resync left behind, and the package
+    then ships an outdated DMCP5 with nothing failing.
+    """
+    combo_script = UPSTREAM_SOURCE_ROOT / "res/combo/R47_combo.py"
+    copy_file(combo_script, stage_dir / "R47_combo.py")
+    flash_name = f"{read_combo_flash_stem(combo_script)}.bin"
+    copy_file(UPSTREAM_SOURCE_ROOT / "res/combo" / flash_name, stage_dir / flash_name)
+    run_command([sys.executable, "R47_combo.py", version, model], cwd=stage_dir)
+    (stage_dir / "R47_combo.py").unlink(missing_ok=True)
+    (stage_dir / flash_name).unlink(missing_ok=True)
+
+
 def package_dmcp5(
     zip_out: Path,
     stage_name: str,
@@ -422,6 +438,7 @@ def package_dmcp5(
     testpgms_bin: Path,
     testpgms_txt: Path,
     testpgms_zip: Path,
+    version: str,
 ) -> None:
     stage_dir = zip_out.parent / stage_name
     ensure_clean_dir(stage_dir)
@@ -437,6 +454,7 @@ def package_dmcp5(
         stage_dir / "install_C47_on_DM42n.txt",
     )
     copy_file(UPSTREAM_SOURCE_ROOT / "res/PACKAGES.md", stage_dir / "PACKAGES.txt")
+    add_combo_image(stage_dir, version, "C47")
     zip_tree(zip_out, stage_dir, stage_name)
     shutil.rmtree(stage_dir)
 
@@ -468,20 +486,7 @@ def package_dmcp5r47(
         stage_dir / "resources/install_R47_on_DM32.txt",
     )
     copy_file(UPSTREAM_SOURCE_ROOT / "res/dmcp5/update_R47.txt", stage_dir / "update_R47.txt")
-    combo_script = UPSTREAM_SOURCE_ROOT / "res/combo/R47_combo.py"
-    copy_file(combo_script, stage_dir / "R47_combo.py")
-    # The flash image name is DERIVED from the combo script, never hardcoded here.
-    # It used to be spelled out twice in this function, and when upstream bumped
-    # DMCP5_flash_3.56 -> 3.57 the resync missed res/combo entirely: the imported
-    # tree kept 3.56.bin, these two literals kept matching it, and the R47 combo
-    # package shipped an outdated DMCP5 firmware with nothing failing. Reading the
-    # name from the script that consumes it makes the next bump automatic.
-    flash_stem = read_combo_flash_stem(combo_script)
-    flash_name = f"{flash_stem}.bin"
-    copy_file(UPSTREAM_SOURCE_ROOT / "res/combo" / flash_name, stage_dir / flash_name)
-    run_command([sys.executable, "R47_combo.py", version], cwd=stage_dir)
-    (stage_dir / "R47_combo.py").unlink(missing_ok=True)
-    (stage_dir / flash_name).unlink(missing_ok=True)
+    add_combo_image(stage_dir, version, "R47")
     zip_tree(zip_out, stage_dir, stage_name)
     shutil.rmtree(stage_dir)
 
@@ -564,6 +569,7 @@ def main(argv: list[str]) -> int:
             resolve_argument(argv[6]),
             resolve_argument(argv[7]),
             resolve_argument(argv[8]),
+            argv[9],
         )
         return 0
 

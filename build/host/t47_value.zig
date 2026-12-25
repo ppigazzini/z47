@@ -35,7 +35,7 @@ const FIRST_SPARE_REGISTER: calcRegister_t = 118;
 const FIRST_TEMP_REGISTER: calcRegister_t = 135;
 const TEMP_REGISTER_1 = FIRST_TEMP_REGISTER;
 const INVALID_VARIABLE: calcRegister_t = 2199;
-const LAST_ITEM = 3541;
+const LAST_ITEM = 3616;
 const INVALID_MENU = LAST_ITEM;
 const TM_SOLVE = 10010;
 const ITM_INFINITY = 924;
@@ -115,6 +115,10 @@ extern fn decomposeJulianDay(jd: *const Real34, year: *Real34, month: *Real34, d
 extern fn composeJulianDay(year: *const Real34, month: *const Real34, day: *const Real34, jd: *Real34) void;
 extern fn julianDayToInternalDate(source: *const Real34, destination: *Real34) void;
 extern fn xcopy(dest: ?[*]u8, source: ?[*]const u8, n: u32) ?[*]u8;
+
+// unitAlgebra.c. The C asks for OPTION_UNIT_ALGEBRA, which every PC_BUILD defines.
+extern fn unitToAsciiString(blob: *const abi.units.UnitBlob, out: [*]u8) void;
+extern fn unitParseAscii(in: [*:0]const u8, blob: *abi.units.UnitBlob) bool;
 
 extern fn decQuadFromString(result: *Real34, string: [*:0]const u8, set: *RealContext) *Real34;
 extern fn decQuadToString(source: *const Real34, string: [*]u8) [*]u8;
@@ -491,8 +495,8 @@ pub export fn dslParseParam(interp: *Interp, index: i16, arg: [*:0]const u8, out
     }
 }
 
-/// Convert register contents to Tcl string representation: a real, a complex,
-/// a string, a short or long integer, a date or a time. Any other type reads
+/// Convert register contents to Tcl string representation: a real, a real with
+/// a unit, a complex, a string, a short or long integer, a date or a time. Any other type reads
 /// "<unsupported>".
 pub export fn convertRegisterToString(regist: calcRegister_t, buffer: [*]u8, bufferSize: usize) c_int {
     if (bufferSize < 256) {
@@ -509,6 +513,13 @@ pub export fn convertRegisterToString(regist: calcRegister_t, buffer: [*]u8, buf
                 appendBounded(out, " ", bufferSize - len - 1);
                 appendBounded(out, std.mem.span(getAngularModeName(@intCast(am))), bufferSize - len - 2);
             }
+        },
+        abi.units.dtUnitReal34 => {
+            var unit: [abi.units.UNIT_ASCII_MAX + 1]u8 = undefined;
+            unitToAsciiString(abi.registerUnitBlob(regist), &unit);
+            _ = decQuadToString(registerReal34(regist), buffer);
+            const len = std.mem.indexOfScalar(u8, out, 0).?;
+            printTruncated(out[len..], " U{{{s}}}", .{std.mem.sliceTo(&unit, 0)});
         },
         dtComplex34 => {
             var realStr: [512]u8 = undefined;
@@ -979,12 +990,37 @@ fn parseTimeToTempRegister(interp: *Interp, valueArg: [*:0]const u8) c_int {
     return JIM_OK;
 }
 
+/// A unit value into the temporary register: its number and the text between the
+/// braces.
+fn parseUnitValueToTempRegister(interp: *Interp, valueArg: [*:0]const u8, number: []const u8, unit: []const u8) c_int {
+    var numPart: [128]u8 = undefined;
+    var expr: [128]u8 = undefined; // eight ascii terms with exponents outgrow 64
+    var blob: abi.units.UnitBlob = undefined;
+    if (number.len < numPart.len and unit.len < expr.len) {
+        if (unitParseAscii(copyTruncated(&expr, unit).ptr, &blob)) {
+            _ = reallocateRegister(TEMP_REGISTER_1, abi.units.dtUnitReal34, 0, amNone);
+            _ = decQuadFromString(registerReal34(TEMP_REGISTER_1), copyTruncated(&numPart, number).ptr, &ctxtReal34);
+            abi.registerUnitBlob(TEMP_REGISTER_1).* = blob;
+            return JIM_OK;
+        }
+    }
+    jim.Jim_SetResultFormatted(interp, "cannot parse unit value: '%s'", valueArg);
+    return JIM_ERR;
+}
+
 /// Parse a value string into TEMP_REGISTER_1 as the first type that reads it: a
-/// date, a time, a short integer, a long integer, a complex, a real, and
-/// failing those a string.
+/// unit value, a date, a time, a short integer, a long integer, a complex, a
+/// real, and failing those a string.
 pub export fn parseValueToTempRegister(interp: *Interp, valueArg: [*:0]const u8) c_int {
     const text = std.mem.span(valueArg);
-    // Try parsing in documented order: date, time, short int, long int, complex, real, string
+    // Try parsing in documented order: unit value, date, time, short int, long int, complex, real, string
+
+    // 0. Try a unit value: the display form "0.9144 U{m/s^2}", as convertRegisterToString prints it
+    if (std.mem.indexOf(u8, text, " U{")) |at| {
+        if (std.mem.indexOfScalarPos(u8, text, at, '}') == text.len - 1) {
+            return parseUnitValueToTempRegister(interp, valueArg, text[0..at], text[at + 3 .. text.len - 1]);
+        }
+    }
 
     // 1. Try date (YYYY-MM-DD format)
     if (isDateString(text)) {

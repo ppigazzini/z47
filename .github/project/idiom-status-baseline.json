@@ -1,13 +1,13 @@
 {
   "totals": {
-    "extern_struct_files": 17,
+    "extern_struct_files": 18,
     "cptr_files": 105,
     "ptrcast_sites": 1,
-    "constcast_sites": 1,
+    "constcast_sites": 0,
     "ptr_from_int_sites": 70,
     "inline_fn_sites": 24,
-    "callconv_c_sites": 3275,
-    "extern_fn_sites": 3871,
+    "callconv_c_sites": 3335,
+    "extern_fn_sites": 3949,
     "printf_family_files": 53,
     "anyopaque_files": 79,
     "off_offset_sites": 73,
@@ -24,7 +24,7 @@
     "build_constcast_sites": 0,
     "build_ptr_from_int_sites": 1
   },
-  "owner_count": 409,
+  "owner_count": 413,
   "seam_totals": {
     "extern_struct_files": 2,
     "cptr_files": 0,

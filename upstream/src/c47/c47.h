@@ -102,6 +102,7 @@
     #include "constants.h"
     #include "conversionAngles.h"
     #include "conversionUnits.h"
+    #include "unitAlgebra.h"
     #include "core/freeList.h"
     #include "curveFitting.h"
     #include "dateTime.h"
@@ -175,6 +176,7 @@
     #include "charString.h"
     #include "config.h"
     #include "conversionUnits.h"
+    #include "unitAlgebra.h"
     #include "display.h"
     #include "fonts.h"
     #include "items.h"
@@ -240,6 +242,7 @@
     extern bool_t               snapKeepShift;
     extern bool_t               calcLandscape;
     extern bool_t               calcAutoLandscapePortrait;
+    extern bool_t               factoryReset;
     extern GtkWidget           *screen;
     extern GtkWidget           *frmCalc;
     extern int16_t              screenStride;

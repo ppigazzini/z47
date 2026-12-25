@@ -41,7 +41,7 @@ const MAX_FREE_REGIONS = if (dmcp_build and old_hw) 50 else 200;
 const MAX_ALLOCATED_REGIONS = 5000;
 const NUMBER_OF_CATALOGS = 24;
 const NUMBER_OF_RETAINED_PAGE_MENUS = 2; // defines.h: the softmenus that reopen on their last page, TVM and UNITCONV
-const NUMBER_OF_GLYPH_ROWS = 291; // defines.h. Sizes the exported glyphRow[] global that C declares as glyphRow[NUMBER_OF_GLYPH_ROWS].
+const NUMBER_OF_GLYPH_ROWS = 328; // defines.h. Sizes the exported glyphRow[] global that C declares as glyphRow[NUMBER_OF_GLYPH_ROWS].
 const SOFTMENU_STACK_SIZE = 8;
 const DISPLAY_VALUE_LEN = 80;
 const stateFileNameVarLength = 20;
@@ -532,12 +532,12 @@ const main_loop = struct {
     const BUFFER_SUCCESS: u8 = 1;
 
     // serialConsole.h: the key code the DMCP5 firmware puts in the key buffer
-    // when the PC sends L on channel 0, and how often the wait for a key ends
-    // while requests from the PC are answered.
+    // when the PC sends L on channel 0. serialConsoleRequestWake returns how
+    // often, in ms, the wait for a key ends to answer the requests from the PC, 0
+    // when it need not.
     const SERCON_KEY_REDRAW: c_int = 77;
-    const SERCON_REQUEST_POLL_MS: u32 = 50;
     extern fn serialConsoleRequestPoll() void;
-    extern fn serialConsoleRequestWake() bool;
+    extern fn serialConsoleRequestWake() u32;
 
     extern fn refreshScreen(source: u16) void;
     extern fn refreshLcd() void;
@@ -676,11 +676,11 @@ const main_loop = struct {
 
                 if (nextTimerRefresh == 0) { // no timeout available
                     const requestWake = serialConsoleRequestWake();
-                    if (requestWake) { // Wake up to answer the requests from the PC
-                        rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, SERCON_REQUEST_POLL_MS);
+                    if (requestWake != 0) { // Wake up to answer the requests from the PC
+                        rom.sys_timer_start(TIMER_IDX_REFRESH_SLEEP, requestWake);
                     }
                     rom.sys_sleep();
-                    if (requestWake) {
+                    if (requestWake != 0) {
                         rom.sys_timer_disable(TIMER_IDX_REFRESH_SLEEP);
                     }
                 } else { // timeout available
@@ -697,8 +697,9 @@ const main_loop = struct {
                     if (fnTimerGetStatus(TO_FN_EXEC) == TMR_RUNNING) {
                         timeoutTime = @min(timeoutTime, 15);
                     }
-                    if (serialConsoleRequestWake()) {
-                        timeoutTime = @min(timeoutTime, SERCON_REQUEST_POLL_MS);
+                    const requestWake = serialConsoleRequestWake();
+                    if (requestWake != 0) {
+                        timeoutTime = @min(timeoutTime, requestWake);
                     }
                     if (fnTimerGetStatus(TO_CL_DROP) == TMR_RUNNING or fnTimerGetStatus(TO_FN_LONG) == TMR_RUNNING or fnTimerGetStatus(TO_CL_LONG) == TMR_RUNNING) {
                         timeoutTime = @min(timeoutTime, 10);

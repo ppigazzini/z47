@@ -42,3 +42,40 @@ Out: EC=0
 
 In:  FARG=10
 Out: EC=0
+
+; The keys ←ENG and ENG→ on a complex number. The parts are up to 6000 powers of ten apart: a step that does not fit the line leaves the
+; tag off, a step that fits sets it, and the value is unchanged.
+Func: fnExpFixedKeyCov
+
+In:  FARG=0
+Out: EC=0
+
+In:  FARG=1
+Out: EC=0
+
+In:  FARG=2
+Out: EC=0
+
+In:  FARG=3
+Out: EC=0
+
+In:  FARG=4
+Out: EC=0
+
+In:  FARG=5
+Out: EC=0
+
+In:  FARG=6
+Out: EC=0
+
+In:  FARG=7
+Out: EC=0
+
+In:  FARG=8
+Out: EC=0
+
+In:  FARG=9
+Out: EC=0
+
+In:  FARG=10
+Out: EC=0

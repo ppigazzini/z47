@@ -129,7 +129,10 @@ The DM42 RAM budget is just as tight. Every DM42 link asserts
 `_ebss <= 0x10002000` (`../upstream/src/c47-dmcp/stm32_program.ld`), and the
 link's `ram` row prints the headroom that is left. Any new firmware-linked static
 data spends it, and because the package variants strip different code, one
-variant's link can fail while `dmcp` and `dmcp5` still link. Link every variant:
+variant's link can fail while `dmcp` and `dmcp5` still link. The DM42 therefore
+leaves out two tables the C keeps, the inverse trig result cache
+(`trig_result_cache`) and the font browser's row table (`glyph_row_table`), and
+computes what they hold. Link every variant:
 `zig build dmcp_pkgs_all` (the local gate runs it as step 10b), plus `dmcp`,
 `dmcpr47`, `dmcp5` and `dmcp5r47`.
 
@@ -216,7 +219,9 @@ Verified package entrypoints:
 - `dist_linux`, `dist_macos`, `dist_windows`: host package on the matching host
   OS only (each fails explicitly on the wrong OS)
 - `dist_dmcp`, `dist_dmcpr47`, `dist_dmcp5`, `dist_dmcp5r47`: per-firmware
-  archives (`c47-dmcp.zip`, `r47-dmcp.zip`, `c47-dmcp5.zip`, `r47-dmcp5.zip`)
+  archives (`c47-dmcp.zip`, `r47-dmcp.zip`, `c47-dmcp5.zip`, `r47-dmcp5.zip`);
+  the DMCP5 ones also carry the combo image, the DMCP5 system and the program in
+  one file
 - `dist_dmcp_pkg1`, `dist_dmcp_pkg2`, `dist_dmcp_pkg3`: per-package DMCP archives
   (`c47-dmcp-pkg<n>.zip`)
 - `dist_dmcp_pkgs_all`: all three DMCP package-variant archives

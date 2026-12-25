@@ -40,6 +40,7 @@ extern fn convertTimeRegisterToReal34Register(source: runtime.calcRegister_t, de
 extern fn convertDateRegisterToReal34Register(source: runtime.calcRegister_t, destination: runtime.calcRegister_t) void;
 extern fn convertRealToResultRegister(x: *const real_t, dest: runtime.calcRegister_t, angle: c_int) void;
 extern fn setLastintegerBasetoZero() void;
+extern fn unitToSIReal(reg: runtime.calcRegister_t) bool;
 extern fn checkTimeRange(time34: *const real34_t) void;
 extern fn checkDateRange(date34: *const real34_t) void;
 extern fn displayCalcErrorMessage(error_code: u8, err_message_register_line: runtime.calcRegister_t) void;
@@ -164,6 +165,20 @@ fn tryToRealShortInteger() bool {
     return true;
 }
 
+/// The number in coherent SI base units, kg as the base; UVAL answers the stored
+/// number.
+fn tryToRealUnitReal34() bool {
+    if (comptime !build_options.option_unit_algebra) return false;
+    if (runtime.getRegisterDataType(runtime.REGISTER_X) != runtime.dtUnitReal34) {
+        return false;
+    }
+
+    runtime.copySourceRegisterToDestRegister(runtime.REGISTER_X, runtime.REGISTER_L); // LASTx keeps the unit
+    _ = unitToSIReal(runtime.REGISTER_X);
+    adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, -1, -1); // 9E6144 km overflows, as it does in UBASE
+    return true;
+}
+
 fn tryToRealTime() bool {
     if (runtime.getRegisterDataType(runtime.REGISTER_X) != runtime.dtTime) {
         return false;
@@ -194,7 +209,7 @@ fn reportToRealInvalidType() void {
 // component at a time.
 fn adjustRealRegisterComponents(res: runtime.calcRegister_t, result_data_type: u32) void {
     switch (result_data_type) {
-        runtime.dtReal34, runtime.dtTime, runtime.dtDate => normalizeResultRealRegister(registerReal34Ptr(res)),
+        runtime.dtReal34, runtime.dtUnitReal34, runtime.dtTime, runtime.dtDate => normalizeResultRealRegister(registerReal34Ptr(res)),
         runtime.dtComplex34 => {
             normalizeResultRealRegister(registerReal34Ptr(res));
             normalizeResultRealRegister(registerImag34Ptr(res));
@@ -239,7 +254,8 @@ fn roundResultToSignificantDigits(res: runtime.calcRegister_t, result_data_type:
     }
 
     switch (result_data_type) {
-        runtime.dtReal34 => roundReal34ResultToSignificantDigits(registerReal34Ptr(res)),
+        // The real34 leads a unit value, so SDIGS rounds it like any other result.
+        runtime.dtReal34, runtime.dtUnitReal34 => roundReal34ResultToSignificantDigits(registerReal34Ptr(res)),
         runtime.dtComplex34 => {
             roundReal34ResultToSignificantDigits(registerReal34Ptr(res));
             roundReal34ResultToSignificantDigits(registerImag34Ptr(res));
@@ -311,6 +327,10 @@ pub fn toReal(unused_but_mandatory_parameter: u16) void {
     }
 
     if (tryToRealShortInteger()) {
+        return;
+    }
+
+    if (tryToRealUnitReal34()) {
         return;
     }
 

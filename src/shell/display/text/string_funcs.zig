@@ -20,6 +20,7 @@ const std = @import("std");
 const print_register = @import("../../print/print_register.zig");
 const frontier_build_options = @import("frontier_build_options");
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = frontier_build_options.option_unit_algebra;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1118,7 +1119,7 @@ pub export fn fnAlphaIP(regist: u16) callconv(.c) void {
         } else {
             copySourceRegisterToDestRegister(SAVED_REGISTER_Y, REGISTER_Y);
         }
-        addition[@intCast(getRegisterDataType(REGISTER_X))][@intCast(getRegisterDataType(REGISTER_Y))].?();
+        frontier_store.dispatchDyadic(&addition); // a unit-valued destination takes the text like a number would
         if (lastErrorCode == ERROR_NONE) { // the append may overflow the string limit; leave the destination untouched when it does
             copySourceRegisterToDestRegister(REGISTER_X, regC);
         }
@@ -1234,6 +1235,8 @@ extern fn getRegisterTag(regist: calcRegister_t) u32;
 
 // Font globals (only the address is needed).
 extern const standardFont: abi.Font;
+const FULLIRFRAC: c_int = 3;
+extern fn unitValueToDisplayString(real34: *const abi.Real34, blob: *const abi.units.UnitBlob, out: [*:0]u8, font: *const abi.Font, maxWidth: i16, digits: i16, limitExponent: bool, frontSpace: bool, limitIrfrac: c_int) void; // reached only under option_unit_algebra
 extern const numericFont: abi.Font;
 
 // display.c converters reached by _readDestinationRegister.
@@ -1441,7 +1444,10 @@ fn _readDestinationRegister(regist: u16) void {
             frontier_display.complex34ToDisplayString(reg34c(@intCast(regist)), tmpString, &numericFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, 0, @intFromBool(STD_SPACE_PUNCTUATION_AS_BOOL), 1, @truncate(getComplexRegisterAngularMode(@intCast(regist))), @intFromBool(getComplexRegisterPolarMode(@intCast(regist)) != 0), abi.register_tag.expStep(getRegisterTag(@intCast(regist))));
             trimLeadingSpace(tmpString);
         },
-        else => {
+        else => |dataType| if (option_unit_algebra and dataType == abi.units.dtUnitReal34) {
+            unitValueToDisplayString(reg34(@intCast(regist)), abi.registerUnitBlob(@intCast(regist)), tmpString, &standardFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, false, true, FULLIRFRAC);
+            trimLeadingSpace(tmpString);
+        } else {
             tmpString[0] = 0;
         },
     }

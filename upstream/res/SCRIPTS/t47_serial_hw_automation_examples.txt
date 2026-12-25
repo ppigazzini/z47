@@ -1,0 +1,42 @@
+t47 --remote: driving a calculator or a second simulator over the serial console. Starting steps.
+
+The companion to res/SCRIPTS/cli_automation_examples.txt. That file documents the DSL and the --remote and serve commands;
+this one is the shortest path to a first run against R47 or C47 hardware. Linux and macOS only.
+
+A run that works (proven on an R47, 2026-12):
+  ./t47 --reset --remote /dev/cu.usbmodemXXXX --script case.t47
+  where case.t47 is:
+    clstk
+    nim 1; nim 3; ÷ ;   puts "X   = [reg X]"      X   = 0.3333333333333333333333333333333333
+    reg 07 42.5 ;        puts "R07 = [reg 07]"     R07 = 42.5
+    var ZZ 7 ;           puts "ZZ  = [var ZZ]"     ZZ  = 7
+    snap /abs/dir/cap                              cap.bmp and cap.REGS.TSV are the target screen and stack, written on the PC
+
+On the calculator, before connecting. Both are needed:
+  S.CON set, the serial console on.
+  T47 set, the request path on. T47 is g-shift F2 on the USB menu, with S.CON already set.
+  --remote connects only with both: it checks the version (S.CON alone returns it), then checks T47, and stops when T47 is off.
+  T47 cannot be set over the link, so set it on the keyboard first.
+
+The driver is built for the SAME model as the target. The build name is checked, so a C47 t47 refuses an R47 and the reverse:
+  make simc47 t47      drives a C47
+  make simr47 t47      drives an R47
+  ./t47 --help         prints C47 Sim or R47 Sim
+
+Find the port (macOS):
+  ls /dev/cu.usbmodem*
+
+--reset with --remote resets this t47 and the target, and keeps S.CON and T47 set, so the script starts from default state.
+
+No hardware: a second t47 takes the place of the calculator with serve. It prints its pseudo-terminal, which the driver opens.
+  ./t47 --reset -e 'flag S.CON 1; flag T47 1; serve 60' &     prints e.g. /dev/ttys009 (macOS) or /dev/pts/N (Linux)
+  ./t47 --reset --remote /dev/ttys009 -e 'nim 42; puts [reg X]'
+
+Running the hwSuite testSuite files against the target (--hwtest):
+  --hwtest takes the old-style testSuite cases (In:/Func:/Item:/Out:/Acc:) and asserts each Out: register the testSuite way.
+  ./t47 --remote /dev/cu.usbmodemXXXX --hwtest                 the default list, src/hwSuite/tests/testSuiteList.txt
+  ./t47 --remote /dev/cu.usbmodemXXXX --hwtest '<file>'        one testSuite file
+  make c47test HWTEST_PORT=/dev/cu.usbmodemXXXX                builds the C47 driver, then runs the default list
+  make r47test HWTEST_PORT=/dev/cu.usbmodemXXXX                builds the R47 driver, then runs the default list
+  Each case prints PASS, SKIP or FAIL, and a total line ends the run. A case with no real or long-integer Out: register is skipped, not asserted.
+  No hardware: start a serve in one t47 and point --hwtest at its pseudo-terminal, as the serve example above does.
