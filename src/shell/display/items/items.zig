@@ -52,6 +52,7 @@ const verbose_minimum: bool = frontier_build_options.verbose_minimum;
 const old_hw: bool = frontier_build_options.old_hw;
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 const ir_printing: bool = frontier_build_options.ir_printing;
+const is_testsuite_build: bool = frontier_build_options.is_testsuite_build;
 
 // OPTION_XFN_1000 is #undef'd for the flash-limited DMCP TWO_FILE packages;
 // host and DMCP5 keep it.
@@ -411,6 +412,10 @@ extern var thereIsSomethingToUndo: bool_t;
 extern var currentSolverNestingDepth: u16;
 extern var engineNestingDepth: u16;
 extern var engineNestingWasRefused: bool;
+extern var gmpMemInBytes: usize;
+extern var iterations: bool;
+// testSuite.c defines it, and its Out: handler fails the case and clears it.
+extern var gmpMemReported: bool;
 extern fn undoImageInUse() bool;
 extern var hourGlassIconEnabled: bool_t;
 extern var screenUpdatingMode: u8;
@@ -1044,8 +1049,24 @@ pub export fn reallyRunFunction(func: i16, param: u16) callconv(.c) void {
         frontier_screen.updateMatrixHeightCache();
         cachedDynamicMenu = 0;
     }
-    // PC_BUILD gmpMemInBytes check is a host-only diagnostic (no observable
-    // calc-state effect); omitted.
+    if (comptime !dmcp_build) {
+        if (gmpMemInBytes != 0 and getSystemFlag(@intCast(FLAG_SOLVING)) == 0 and !iterations and (currentSolverNestingDepth | engineNestingDepth) == 0) {
+            reportGmpMemoryNotFreed(func, @src());
+        }
+    }
+}
+
+// The dispatcher's PC_BUILD check: a function hands back every long integer it
+// allocated. errorf (defines.h) is a yellow "error:" line, then the function, file
+// and line in cyan. The testSuite fails the case that raised the report.
+fn reportGmpMemoryNotFreed(func: i16, src: std.lang.SourceLocation) void {
+    var name: [256]u8 = undefined; // eight two-byte glyphs at up to 31 characters each
+    frontier_char_string.stringToASCII(&indexOfItems[@abs(func)].itemSoftmenuName, &name);
+    std.debug.print("\x1b[1;33merror:gmpMemInBytes should be 0 but it is not! gmpMemInBytes = {d}. Check to ensure allocated long integers have been freed. \x1b[0m \x1b[1;36m({s} {s}:{d})\x1b[0m\n", .{ gmpMemInBytes, src.fn_name, src.file, src.line });
+    std.debug.print("This happened after {s}\n", .{std.mem.sliceTo(&name, 0)});
+    if (comptime is_testsuite_build) {
+        gmpMemReported = true;
+    }
 }
 
 // Helpers/externs for reallyRunFunction

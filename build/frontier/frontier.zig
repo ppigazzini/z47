@@ -82,10 +82,13 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // SIM_DM42_RAM: a simulator built with the memory of the DM42. Set by the
+    // caller that builds t47dm42; false everywhere else.
+    sim_dm42_ram: bool = false,
     // T47: the simulator built as upstream's `make t47` builds it, with -DT47,
     // whose defines.h block undefines MONITOR_IRPRINT and VERBOSE_MINIMUM.
     // Every other macro that block names is already off in a simulator. Set by
-    // the caller that builds the t47 executable; false everywhere else.
+    // the callers that build t47 and t47dm42; false everywhere else.
     t47: bool = false,
     // OPTION_ELEC gates the ELEC functions (fnJM body in c47Extensions/jm.c).
     // Upstream defines.h enables it by default and #undef's it for some DM42
@@ -309,8 +312,12 @@ pub fn addBuildOptions(
     build_options.addOption(bool, "dmcp_build", options.board.isDmcp());
     build_options.addOption(bool, "old_hw", options.board.isOldHw());
     build_options.addOption(bool, "glyph_row_table", !options.board.isOldHw());
-    // RAM_SIZE_IN_BLOCKS, from defines.h.
-    build_options.addOption(u16, "ram_size_in_blocks", build_common.ramSizeInBlocks(b, options.board));
+    // RAM_SIZE_IN_BLOCKS, MAX_FREE_REGIONS and MAX_ALLOCATED_REGIONS, from
+    // defines.h.
+    const calculator_memory: build_common.Memory = .of(options.board, options.sim_dm42_ram);
+    build_options.addOption(u16, "ram_size_in_blocks", calculator_memory.sizeInBlocks(b));
+    build_options.addOption(u16, "max_free_regions", calculator_memory.maxFreeRegions(b));
+    build_options.addOption(u16, "max_allocated_regions", calculator_memory.maxAllocatedRegions(b));
     build_options.addOption(bool, "option_elec", options.option_elec);
     build_options.addOption(u8, "calcmodel", options.calcmodel);
     build_options.addOption(bool, "ir_printing", options.ir_printing);
@@ -424,7 +431,8 @@ pub fn addToModule(
     coverage: bool,
     linkage: build_common.Linkage,
     t47: bool,
+    sim_dm42_ram: bool,
 ) void {
-    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .calcmodel = calcmodel, .coverage = coverage, .linkage = linkage, .t47 = t47 });
+    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .calcmodel = calcmodel, .coverage = coverage, .linkage = linkage, .t47 = t47, .sim_dm42_ram = sim_dm42_ram });
     module.addObject(runtime_object);
 }

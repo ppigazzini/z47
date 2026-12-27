@@ -41,6 +41,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // The core->shell host-hook table. The editor redraws and reports errors through
 // it, and an unbound hook is a no-op that would hide what c43's direct calls do.

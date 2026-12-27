@@ -6,7 +6,9 @@ const stack_runtime = @import("../runtime/stack_runtime.zig");
 // compatibility contract; the record is explicitly padded to that length.
 const CONFIG_DESCRIPTOR_SIZE_IN_BYTES: usize = 840;
 
-extern fn isMemoryBlockAvailable(size_in_blocks: usize, num_blocks: u16, extra_fraction: f32) bool;
+// XEQ and LocR in a program leave one free region of this size, for the
+// registers that the next steps change.
+const RAM_RESERVE_IN_BLOCKS: usize = 128;
 
 fn bytesPerBlock() comptime_int {
     return payload_bytes_owned.bytesPerBlock();
@@ -41,7 +43,11 @@ pub fn configSizeInBlocks() u16 {
 }
 
 pub fn memoryBlockAvailable(size_in_blocks: u16) bool {
-    return isMemoryBlockAvailable(size_in_blocks, 2, 0.1);
+    return stack_runtime.isMemoryBlockAvailable(size_in_blocks, 2, 0.1);
+}
+
+pub fn ramReserveAvailable() bool {
+    return stack_runtime.isMemoryBlockAvailable(RAM_RESERVE_IN_BLOCKS, 1, 0.0);
 }
 
 pub fn alignLongIntegerBlocks(size_in_blocks: u16) u16 {

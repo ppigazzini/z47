@@ -275,11 +275,9 @@ const VAR_NO_LY: usize = 47;
 // never a count because it is the C47_NULL pointer value.
 const RAM_SIZE_IN_BLOCKS: u32 = frontier_build_options.ram_size_in_blocks;
 const NUMBER_OF_GLOBAL_REGISTERS: usize = 137;
-// defines.h caps the free list at 50 on the DM42, which has ~64Kb of user RAM,
-// and at 200 everywhere else. Only the second arm is live below -- the DM42 is
-// the build where freeMemoryRegions is a static array and is not malloc'd -- but
-// the constant carries both, so it cannot drift from c47.zig's copy.
-const MAX_FREE_REGIONS: usize = if (dmcp_build and old_hw) 50 else 200;
+// Read from defines.h by the build. The DM42 firmware, whose freeMemoryRegions is
+// a static array, allocates no table and does not use it.
+const MAX_FREE_REGIONS: usize = frontier_build_options.max_free_regions;
 const BYTES_PER_BLOCK: u32 = 4;
 const BPB: u5 = 2;
 const REAL34_SIZE_IN_BLOCKS: u32 = 4;

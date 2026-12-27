@@ -33,12 +33,11 @@ const serial_console: bool = build_options.serial_console;
 // Compile-time constants (from defines.h / typeDefinitions.h, probed)
 // ---------------------------------------------------------------------------
 const NUMBER_OF_GLOBAL_REGISTERS = 137;
-// defines.h: the old HW has ~64Kb of user RAM and caps the free list at 50; every
-// other target has ~512Kb and uses 200. freeMemoryRegions_arr below is the static
-// array the dmcp+old_hw build exports, so it has to honour the same conditional --
-// sizing it 200 there costs 600 bytes of a .bss budget the DM42 does not have.
-const MAX_FREE_REGIONS = if (dmcp_build and old_hw) 50 else 200;
-const MAX_ALLOCATED_REGIONS = 5000;
+// Read from defines.h by the build. freeMemoryRegions_arr below is the static
+// array the dmcp+old_hw build exports, and the DM42's own count is what its .bss
+// budget has room for.
+const MAX_FREE_REGIONS = build_options.max_free_regions;
+const MAX_ALLOCATED_REGIONS = build_options.max_allocated_regions;
 const NUMBER_OF_CATALOGS = 24;
 const NUMBER_OF_RETAINED_PAGE_MENUS = 2; // defines.h: the softmenus that reopen on their last page, TVM and UNITCONV
 const NUMBER_OF_GLYPH_ROWS = 328; // defines.h. Sizes the exported glyphRow[] global that C declares as glyphRow[NUMBER_OF_GLYPH_ROWS].

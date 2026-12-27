@@ -374,6 +374,15 @@
       "why": "The headless key hook is what the DSL's press reaches, and a key the calculator never sees pressed enters nothing. press.t47 types 12 ENTER 30 + and reads X back."
     },
     {
+      "lane": "t47dm42",
+      "step": "t47dm42_spec",
+      "what": "a program stopped by a full memory keeps its return levels",
+      "file": "src/shell/program/lbl_gto_xeq.zig",
+      "find": "        while (cur().subroutineLevel > 0) {\n            fnReturn(0);\n        }\n        cleanLocalFlagsAndRegisters();\n        currentLocalStepNumber = origLocalStepNumber;",
+      "replace": "        currentLocalStepNumber = origLocalStepNumber;",
+      "why": "The return levels of the stopped recursion hold the memory it filled. Kept, they leave no region of the size XEQ reserves, so the next FactRec stops at its first call and X is not 120."
+    },
+    {
       "lane": "t47_value",
       "step": "t47_value_parity",
       "what": "the spare registers' letters map one register higher",

@@ -19,6 +19,10 @@ void fnClearStack(uint16_t unusedButMandatoryParameter) {
 
 
 void liftStack(void) {
+  if(!isMemoryBlockAvailable(REAL34_SIZE_IN_BLOCKS, 1, 0.0f)) {
+    displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
+    return;
+  }
   if(getSystemFlag(FLAG_ASLIFT)) {
     if(currentInputVariable != INVALID_VARIABLE) {
       currentInputVariable |= 0x8000;

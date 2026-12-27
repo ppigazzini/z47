@@ -1,0 +1,28 @@
+# ram_full: a recursion that fills the memory of the DM42 stops with "RAM is
+# full", and the calculator computes afterwards. FactRec calls itself once for
+# each unit of X, with one local register on each level.
+
+proc factorial_of_5 {when} {
+  nim 5
+  xeq FactRec
+  set x [reg X]
+  if {$x != 120} {
+    error "ram_full: FactRec of 5 is $x $when, expected 120"
+  }
+}
+
+readp res/PROGRAMS/FactRec.p47
+factorial_of_5 "before the recursion"
+
+nim 20000.
+xeq FactRec
+set x [reg X]
+if {$x <= 1 || $x >= 20000} {
+  error "ram_full: X is $x after FactRec of 20000, expected the level at which the memory was full"
+}
+puts "ram_full: the recursion stopped at X = $x"
+
+clstk
+clstk
+factorial_of_5 "after the recursion"
+puts "ram_full ok"

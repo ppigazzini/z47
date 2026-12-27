@@ -37,7 +37,6 @@ extern var allNamedVariables: ?[*]named_variable_header_t;
 extern var alphaRegister: u16;
 extern var allReservedVariables: [reserved_variable_count]reserved_variable_header_t;
 extern fn compareString(left: [*c]const u8, right: [*c]const u8, comparison_type: i32) i32;
-extern fn isMemoryBlockAvailable(size_in_blocks: usize, num_blocks: u16, extra_fraction: f32) bool;
 /// C's `void *reallocC47Blocks(void *, size_t, size_t)`, bound at the one table
 /// this owner moves with it: the named-variable headers.
 extern fn reallocC47Blocks(pc_mem_ptr: ?*anyopaque, old_size_in_blocks: usize, new_size_in_blocks: usize) ?[*]align(4) named_variable_header_t;

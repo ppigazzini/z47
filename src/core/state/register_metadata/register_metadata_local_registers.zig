@@ -76,11 +76,14 @@ fn clearLocalStorage() void {
 
 // Reports a memory issue to allocateLocalRegisters, which is the only caller and
 // the only place that turns one into an error: lastErrorCode is left exactly as
-// this function found it. Every branch allocates, including the two that end in a
+// this function found it. A pool down to its reserve is a memory issue before
+// anything is allocated. Every branch allocates, including the two that end in a
 // conversion: the conversion reallocates the register, and reallocation frees the
 // data pointer the register already holds, so the register must own a real34
 // block first or the free reads a pointer that was never set.
 fn initializeLocalRegister(reg: runtime.calcRegister_t) bool {
+    if (!runtime.ramReserveAvailable()) return true;
+
     if (stack_runtime.lastIntegerBase == 0 and (stack_runtime.inputDefault() == stack_runtime.ID_43S or stack_runtime.inputDefault() == stack_runtime.ID_DP)) {
         const new_mem = stack_runtime.allocC47Blocks(runtime.real34SizeInBlocks()) orelse return true;
 

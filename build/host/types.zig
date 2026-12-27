@@ -37,6 +37,9 @@ pub const SharedObjects = struct {
     /// Upstream's -DT47, the `make t47` build. The set's objects are compiled
     /// with it, and a builder passes it to the objects it compiles itself.
     t47: bool,
+    /// Upstream's -DSIM_DM42_RAM, the `make t47dm42` build: the simulator with
+    /// the memory of the DM42.
+    sim_dm42_ram: bool,
     shortint: ShortIntObjects,
     keyboard_state: KeyboardStateObjects,
     stack_state: StackStateObjects,
@@ -59,6 +62,9 @@ pub const Context = struct {
     /// The shared objects the t47 executable links: the product's, but for a
     /// keyboard-state object compiled with T47.
     t47_objects: SharedObjects,
+    /// The shared objects the t47dm42 executable links: the t47 executable's,
+    /// but for a keyboard-state object compiled with SIM_DM42_RAM as well.
+    t47dm42_objects: SharedObjects,
 };
 
 pub const SimulatorOutputs = struct {

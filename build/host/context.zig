@@ -96,8 +96,17 @@ pub fn prepareContext(
         .t47_objects = .{
             .linkage = .product,
             .t47 = true,
+            .sim_dm42_ram = false,
             .shortint = product_objects.shortint,
             .keyboard_state = keyboard_state.addHostRuntimeObjectsWithOptions(b, host_target, optimize, "t47", keyboard_config, .{ .linkage = .product, .t47 = true }),
+            .stack_state = product_objects.stack_state,
+        },
+        .t47dm42_objects = .{
+            .linkage = .product,
+            .t47 = true,
+            .sim_dm42_ram = true,
+            .shortint = product_objects.shortint,
+            .keyboard_state = keyboard_state.addHostRuntimeObjectsWithOptions(b, host_target, optimize, "t47dm42", keyboard_config, .{ .linkage = .product, .t47 = true, .sim_dm42_ram = true }),
             .stack_state = product_objects.stack_state,
         },
     };
@@ -117,6 +126,7 @@ fn addSharedObjects(
     return .{
         .linkage = linkage,
         .t47 = false,
+        .sim_dm42_ram = false,
         .shortint = shortint.addRuntimeObjectsWithOptions(b, host_target, optimize, name_prefix, .{ .linkage = linkage }),
         .keyboard_state = keyboard_state.addHostRuntimeObjectsWithOptions(b, host_target, optimize, name_prefix, keyboard_config, .{ .linkage = linkage }),
         .stack_state = stack.addRuntimeObjectsWithOptions(b, host_target, optimize, name_prefix, .{ .linkage = linkage }),

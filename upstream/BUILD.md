@@ -19,6 +19,7 @@ make sim t47                - Build c47 simulator with T47 defined
 make simc47 t47             - Build c47 simulator with T47 defined
 make simr47 t47             - Build r47 simulator with T47 defined
 make both t47               - Build both with T47 defined; ./t47 ends up the r47 build (simr47 copy runs last)
+make t47dm42                - Build ./t47dm42, the c47 simulator with T47 defined and the memory of the DM42 (define SIM_DM42_RAM): 65536 bytes, 50 free regions. Run it with --headless
 ```
 
 ## Hardware Builds

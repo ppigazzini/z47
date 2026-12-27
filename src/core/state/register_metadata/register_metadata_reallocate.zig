@@ -102,6 +102,12 @@ pub fn reallocateRegister(reg: runtime.calcRegister_t, data_type: u32, data_size
             return false;
         }
 
+        // The register is changed all the same: most callers write the new value
+        // without a test of the result.
+        if (runtime.freeRegionsNearlyFull()) {
+            runtime.reportRepackRam();
+        }
+
         memory_owned.freeRegisterData(reg);
         // The pointer write is unconditional in registers.c, and it has to be: the
         // block has just been freed, so stopping here would leave the descriptor

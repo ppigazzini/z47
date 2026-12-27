@@ -43,6 +43,11 @@ docs/tools
 tools/hwtest
 tools/bench
 tools/pgemu
+# Upstream's logs of debug sessions, one folder per issue, with the scripts, key
+# sequences and probe patches that repeat them. They build upstream's own C and
+# run it on a simulator, on tools/pgemu or on a calculator; nothing here reads
+# them, and the folder grows with every session.
+tools/debug-sessions
 # Source patches against the external rejig tool's own op table
 # (program/ops.go), the program-listing converter, with its build notes and the
 # .p47 reproductions of the bugs found in it. They patch a Go program outside

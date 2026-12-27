@@ -1793,15 +1793,18 @@ static inline uint8_t regCtoKS(const int16_t regC) {
 #define POLAR_DISPLAY_COMPUTE_DIGITS              (17 + 2)
 #define NUMBER_OF_DATA_TYPES_FOR_CALCULATIONS     10
 
-#if defined(DMCP_BUILD) && defined(OLD_HW) // The old HW has about 64Kb for user usable RAM
+#if (defined(DMCP_BUILD) && defined(OLD_HW)) || defined(SIM_DM42_RAM) // The old HW has about 64Kb for user usable RAM. SIM_DM42_RAM: the simulator of make t47dm42
   #define MAX_FREE_REGIONS                        50 // Maximum number of free memory regions
 #else // The new HW has about 512 KB for user usable RAM, 8 times more.
   #define MAX_FREE_REGIONS                       200 // Maximum number of free memory regions
-#endif // DMCP_BUILD && OLD_HW
+#endif // (DMCP_BUILD && OLD_HW) || SIM_DM42_RAM
+#define FREE_REGIONS_RESERVE                      10 // A register change that leaves no more free entries than this displays ERROR_REPACK_RAM
 
-#if !defined(DMCP_BUILD)
+#if defined(SIM_DM42_RAM)
+  #define MAX_ALLOCATED_REGIONS                RAM_SIZE_IN_BLOCKS // One region per block, the table cannot overflow
+#elif !defined(DMCP_BUILD)
   #define MAX_ALLOCATED_REGIONS                 5000 // Maximum number of allocated memory regions
-#endif // !DMCP_BUILD
+#endif // SIM_DM42_RAM
 
 //CLLCD mode
 #define CLLCD_FULL                                 0
@@ -2328,12 +2331,13 @@ static inline uint8_t regCtoKS(const int16_t regC) {
 #define RAM_SIZE_IN_BLOCKS_NEW_HW              (65534) // MUST be < 2^16 - 1   (65535 = 0xffff excluded because it's the value of the C47_NULL pointer)
 #if defined(DMCP_BUILD) && defined(NEW_HW) // DMCP5
   #define RAM_SIZE_IN_BLOCKS                   RAM_SIZE_IN_BLOCKS_NEW_HW
-#elif defined(DMCP_BUILD) && !defined(NEW_HW) // DMCP
+#elif (defined(DMCP_BUILD) && !defined(NEW_HW)) || defined(SIM_DM42_RAM) // DMCP
   #define RAM_SIZE_IN_BLOCKS                   RAM_SIZE_IN_BLOCKS_OLD_HW
 #else // !DMCP_BUILD
   #define RAM_SIZE_IN_BLOCKS                   RAM_SIZE_IN_BLOCKS_NEW_HW
 #endif // DMCP_BUILD
 
+#define RAM_RESERVE_IN_BLOCKS                    128 // XEQ and LocR in a program leave one free region of this size, for the registers that the next steps change
 #define CONFIG_SIZE_IN_BLOCKS                  TO_BLOCKS(sizeof(dtConfigDescriptor_t))
 #define CONFIG_SIZE_IN_BYTES                   TO_BYTES(CONFIG_SIZE_IN_BLOCKS)
 

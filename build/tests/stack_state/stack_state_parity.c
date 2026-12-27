@@ -82,6 +82,11 @@ static void setupLiftWithoutAslift(void) {
   currentInputVariable = 123;
 }
 
+static void setupLiftWithoutMemory(void) {
+  setupLiftWithAslift();
+  stackParitySetMemoryBlockAvailable(false);
+}
+
 static void setupDropCase(void) {
   seedBasicStack();
 }
@@ -235,6 +240,7 @@ int main(void) {
 
   failures += runVoidCase("liftStack", oracle_liftStack, liftStack, setupLiftWithAslift);
   failures += runVoidCase("liftStack", oracle_liftStack, liftStack, setupLiftWithoutAslift);
+  failures += runVoidCase("liftStack without memory", oracle_liftStack, liftStack, setupLiftWithoutMemory);
 
   failures += runU16Case("fnDrop", oracle_fnDrop, fnDrop, setupDropCase, 0);
   failures += runU16Case("fnDropY", oracle_fnDropY, fnDropY, setupDropCase, 0);

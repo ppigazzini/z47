@@ -30,6 +30,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // The pinned upstream C oracles (generated from src/c47/charString.c). The Zig
 // owner exports (stringGlyphLength, stringNextGlyph, ...) come from c47.h.

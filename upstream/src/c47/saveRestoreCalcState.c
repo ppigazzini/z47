@@ -2856,7 +2856,7 @@ int64_t stringToInt64(const char *str) {
 
       if(firstFreeProgramByte + freeProgramBytes != beginOfProgramMemory + TO_BYTES(numberOfBlocks) - 2) {
         uint32_t diff = TO_BYTES(RAM_SIZE_IN_BLOCKS_NEW_HW - RAM_SIZE_IN_BLOCKS_OLD_HW);
-        #if defined(DMCP_BUILD) && defined(OLD_HW)
+        #if (defined(DMCP_BUILD) && defined(OLD_HW)) || defined(SIM_DM42_RAM)
           if((firstFreeProgramByte + freeProgramBytes - diff == beginOfProgramMemory + TO_BYTES(numberOfBlocks) - 2)) {
             currentStep -= diff;
             firstFreeProgramByte -= diff;
@@ -2866,7 +2866,7 @@ int64_t stringToInt64(const char *str) {
             currentStep += diff;
             firstFreeProgramByte += diff;
           }
-        #endif // DMCP_BUILD && OLD_HW
+        #endif // (DMCP_BUILD && OLD_HW) || SIM_DM42_RAM
       }
 
       if(programsLoadMode == LM_PROGRAMS) { // .END. to END

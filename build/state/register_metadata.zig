@@ -24,6 +24,9 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // SIM_DM42_RAM: a simulator built with the memory of the DM42. Set by the
+    // caller that builds t47dm42; false everywhere else.
+    sim_dm42_ram: bool = false,
 };
 
 const replaced_core_sources = [_][]const u8{
@@ -68,6 +71,8 @@ fn addRuntimeObject(
     const register_metadata_options = b.addOptions();
     register_metadata_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
     register_metadata_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
+    // MAX_FREE_REGIONS, from defines.h.
+    register_metadata_options.addOption(u16, "max_free_regions", build_common.Memory.of(options.board, options.sim_dm42_ram).maxFreeRegions(b));
     module.addOptions("register_metadata_build_options", register_metadata_options);
 
     const descriptor_storage_options = b.addOptions();
@@ -125,8 +130,9 @@ pub fn addToModule(
     optimize: std.lang.Optimize,
     name_prefix: []const u8,
     linkage: build_common.Linkage,
+    sim_dm42_ram: bool,
 ) void {
-    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .linkage = linkage });
+    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .linkage = linkage, .sim_dm42_ram = sim_dm42_ram });
 
     module.addObject(runtime_object);
 }

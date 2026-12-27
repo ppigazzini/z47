@@ -127,7 +127,10 @@ ALLOWED: dict[str, str] = {
     "option_eex_prefix": "OPTION_EEX_PREFIX",
     "library_fn_base": "LIBRARY_FN_BASE -- lft_ifc.h's ROM function-table base, which differs per board",
     "sdb_base": "dmcp.h's sdb -- the system data block address, which differs per board",
-    "ram_size_in_blocks": "RAM_SIZE_IN_BLOCKS -- defines.h selects RAM_SIZE_IN_BLOCKS_OLD_HW or _NEW_HW by OLD_HW",
+    "ram_size_in_blocks": "RAM_SIZE_IN_BLOCKS -- defines.h selects RAM_SIZE_IN_BLOCKS_OLD_HW or _NEW_HW by OLD_HW and SIM_DM42_RAM",
+    "max_free_regions": "MAX_FREE_REGIONS -- defines.h selects the count by OLD_HW and SIM_DM42_RAM",
+    "max_allocated_regions": "MAX_ALLOCATED_REGIONS -- defines.h selects the count by SIM_DM42_RAM",
+    "dm42_memory": "(DMCP_BUILD && OLD_HW) || SIM_DM42_RAM -- the condition defines.h selects the memory by",
     "wp34s_mod_small_buffers": "defined(DMCP_BUILD) && HARDWARE_MODEL == HWM_DM42 -- wp34s.c reduces radians with the 2139-digit 2pi (RADIAN_REDUCTION_DIGITS) under it, and WP34S_Mod and WP34S_BigMod size their buffers by the same guard",
     "is_testsuite_build": "TESTSUITE_BUILD -- c43 uses it itself (random.c seeds 0xDeadBeef under it)",
     "monitor_irprint": "MONITOR_IRPRINT -- defines.h defines it and undefines it under T47; the owners test it with PC_BUILD",
@@ -191,11 +194,6 @@ HARNESS_ONLY: dict[str, str] = {
     "use_array_backed_global_registers": (
         "BLOCKED. The global register file becomes an array instead of a pointer, for"
         " the same reason and behind the same work."
-    ),
-    "max_free_regions": (
-        "METHOD. Caps the free-region table so a host binary can exhaust and walk it."
-        " The allocator LOGIC is what is under test and it is size-independent;"
-        " upstream's size makes every full-pool case unrunnable. Endpoint is not zero."
     ),
     "export_public_ln_complex": (
         "REMOVABLE. Exports a worker so a focused oracle can link it -- the same"

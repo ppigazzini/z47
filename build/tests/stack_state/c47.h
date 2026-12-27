@@ -226,6 +226,8 @@ void *stackParityToPcMemPtr(uint16_t ptr);
 #define REGISTER_REAL34_DATA(a) ((real34_t *)(getRegisterDataPointer(a)))
 #define REGISTER_IMAG34_DATA(a) (((real34_t *)(getRegisterDataPointer(a))) + 1)
 
+bool_t isMemoryBlockAvailable(size_t size_in_blocks, uint16_t numBlocks, float extraFraction);
+
 extern registerHeader_t globalRegister[NUMBER_OF_GLOBAL_REGISTERS];
 extern namedVariableHeader_t *allNamedVariables;
 extern registerHeader_t *currentLocalRegisters;
@@ -373,6 +375,7 @@ typedef struct {
 
 void stackParityReset(void);
 void stackParitySeedRegister(calcRegister_t reg, uint32_t data_type, uint32_t tag, const uint8_t *data, uint16_t size_in_blocks);
+void stackParitySetMemoryBlockAvailable(bool_t available);
 void stackParitySeedNamedVariable(int index, uint32_t data_type, uint32_t tag, const uint8_t *data, uint16_t size_in_blocks);
 void stackParitySeedLocalRegister(int index, uint32_t data_type, uint32_t tag, const uint8_t *data, uint16_t size_in_blocks);
 void stackParitySeedCurrentStats(uint8_t seed);

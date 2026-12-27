@@ -439,6 +439,10 @@ fn levelAt(p: u16) ?*align(4) subroutineLevelHeader_t {
 
 // allocC47Blocks / freeC47Blocks / reduceC47Blocks / allocateLocalRegisters.
 extern fn freeC47Blocks(pc_mem_ptr: ?*anyopaque, size_in_blocks: usize) void;
+extern fn isMemoryBlockAvailable(size_in_blocks: usize, num_blocks: u16, extra_fraction: f32) bool;
+// XEQ and LocR in a program leave one free region of this size, for the
+// registers that the next steps change.
+const RAM_RESERVE_IN_BLOCKS: usize = 128;
 extern fn reduceC47Blocks(pc_mem_ptr: ?*anyopaque, old_size_in_blocks: usize, new_size_in_blocks: usize) void;
 extern fn allocateLocalRegisters(number_of_registers_to_allocate: u16) void;
 
@@ -635,7 +639,7 @@ pub export fn fnExecute(label: u16) callconv(.c) void {
     if (programRunStop == PGM_RUNNING) {
         const oldCurrentSubroutineLevelData = currentSubroutineLevelData;
         allSubroutineLevels.numberOfSubroutineLevels += 1;
-        currentSubroutineLevelData = abi.allocC47BlocksFor(subroutineLevelHeader_t, 3);
+        currentSubroutineLevelData = if (isMemoryBlockAvailable(RAM_RESERVE_IN_BLOCKS, 1, 0.0)) abi.allocC47BlocksFor(subroutineLevelHeader_t, 3) else null;
         if (currentSubroutineLevelData != null) {
             oldCurrentSubroutineLevelData.?.ptrToNextLevel = toC47MemPtr(currentSubroutineLevelData);
             cur().returnProgramNumber = @bitCast(currentProgramNumber);
@@ -656,7 +660,9 @@ pub export fn fnExecute(label: u16) callconv(.c) void {
             }
         } else {
             // OUT OF MEMORY
+            // May occur if nested too deeply: we don't have tail recursion optimization
             currentSubroutineLevelData = oldCurrentSubroutineLevelData;
+            allSubroutineLevels.numberOfSubroutineLevels -= 1;
             frontier_error.displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
         }
     } else {
@@ -1524,6 +1530,19 @@ pub export fn runProgram(singleStep: bool_t, menuLabel: u16) callconv(.c) void {
     }
     if (lastErrorCode != ERROR_NONE and nestedEngine == 0 and engineNestingDepth == 0) {
         thereIsSomethingToUndo = 0; // a top-level program stopped by an error leaves the stack at the error point; its launcher (XEQ, R/S) must not undo it to the pre-run state
+    }
+    if (lastErrorCode == ERROR_RAM_FULL and nestedEngine == 0 and engineNestingDepth == 0) {
+        // The return levels are released, so that memory is available again. The program stays at the step of the error.
+        const origLocalStepNumber = currentLocalStepNumber;
+        const origProgramNumber = currentProgramNumber;
+        const origStep = currentStep;
+        while (cur().subroutineLevel > 0) {
+            fnReturn(0);
+        }
+        cleanLocalFlagsAndRegisters();
+        currentLocalStepNumber = origLocalStepNumber;
+        currentProgramNumber = origProgramNumber;
+        currentStep = origStep;
     }
     if (programRunStop != PGM_RUNNING) {
         entryStatus &= 0xfe;

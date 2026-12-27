@@ -51,6 +51,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // fnLoad is a Zig export (calc_state.zig); no C header declares it.
 extern void fnLoad(uint16_t loadMode);

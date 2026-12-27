@@ -7,6 +7,11 @@ fn registerWithOffset(base: runtime.calcRegister_t, offset: u16) runtime.calcReg
 }
 
 pub fn liftStack() void {
+    if (!runtime.isMemoryBlockAvailable(runtime.real34SizeInBlocks(), 1, 0.0)) {
+        runtime.displayCalcErrorMessage(runtime.ERROR_RAM_FULL, runtime.ERR_REGISTER_LINE);
+        return;
+    }
+
     const stack_top = runtime.getStackTop();
 
     if (runtime.getSystemFlag(runtime.FLAG_ASLIFT)) {

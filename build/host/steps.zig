@@ -646,6 +646,39 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
     const t47_step = b.step("t47", "Build the R47 simulator as upstream's make t47 builds it, installed as t47");
     t47_step.dependOn(&t47_install.step);
 
+    // Upstream's `make t47dm42`: the C47 simulator built with -DT47 and
+    // -DSIM_DM42_RAM, which gives it the memory of the DM42, installed as
+    // t47dm42. Upstream's packages do not carry it.
+    const t47dm42 = host_builders.addSimulator(
+        b,
+        context.host_target,
+        "c47",
+        "t47dm42",
+        optimize,
+        context.core_sources,
+        context.gtk_sources,
+        context.common,
+        context.version_headers_dir,
+        context.generated,
+        context.t47dm42_objects,
+        "USER_C47",
+        null,
+        product_dsl,
+    );
+    const t47dm42_install = b.addInstallArtifact(t47dm42, .{});
+    const t47dm42_step = b.step("t47dm42", "Build the C47 simulator with the memory of the DM42, as upstream's make t47dm42 builds it, installed as t47dm42");
+    t47dm42_step.dependOn(&t47dm42_install.step);
+
+    // A recursion that fills the DM42's memory stops with an error and leaves a
+    // calculator that computes. The script checks its own results, as the
+    // t47_spec ones do, and starts GTK headless like them.
+    const run_t47dm42_spec = b.addRunArtifact(t47dm42);
+    run_t47dm42_spec.addArgs(&.{ "--reset", "--headless", "--script" });
+    run_t47dm42_spec.addFileArg2(b.path("build/tests/t47/ram_full.t47"), .{ .make_absolute = true });
+    run_t47dm42_spec.expectExitCode(0);
+    const t47dm42_spec_step = b.step("t47dm42_spec", "Fill the memory of the t47dm42 simulator with a recursion and check that it still computes");
+    t47dm42_spec_step.dependOn(&run_t47dm42_spec.step);
+
     // Upstream's `make c47test` and `make r47test`: the files that
     // src/hwSuite/tests/testSuiteList.txt names, run against a calculator on a
     // serial port. The simulator's model and the calculator's must be the same.
@@ -1004,6 +1037,7 @@ pub fn registerSteps(b: *std.Build, context: host_types.Context, optimize: std.l
         .{
             .linkage = .testsuite,
             .t47 = false,
+            .sim_dm42_ram = false,
             .shortint = context.testsuite_objects.shortint,
             .keyboard_state = cov_keyboard_state_objects,
             .stack_state = cov_stack_state_objects,

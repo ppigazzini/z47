@@ -33,8 +33,11 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // SIM_DM42_RAM: a simulator built with the memory of the DM42. Set by the
+    // caller that builds t47dm42; false everywhere else.
+    sim_dm42_ram: bool = false,
     // T47: upstream's `make t47` build, whose -DT47 undefines MONITOR_IRPRINT.
-    // Set by the caller that builds the t47 executable; false everywhere else.
+    // Set by the callers that build t47 and t47dm42; false everywhere else.
     t47: bool = false,
     // OPTION_STRUCTURED_PGM: leavePem runs VALID on the way out of the program
     // editor when AVALID is set, and holds the editor open on a fault. It is set
@@ -189,7 +192,7 @@ pub fn addBuildOptions(b: *std.Build, module: *std.Build.Module, options: Runtim
     // end of RAM.
     kb_build_options.addOption(bool, "state_old_hw", options.board.isOldHw());
     // RAM_SIZE_IN_BLOCKS, from defines.h.
-    kb_build_options.addOption(u16, "ram_size_in_blocks", build_common.ramSizeInBlocks(b, options.board));
+    kb_build_options.addOption(u16, "ram_size_in_blocks", build_common.Memory.of(options.board, options.sim_dm42_ram).sizeInBlocks(b));
     kb_build_options.addOption(bool, "option_structured_pgm", options.option_structured_pgm);
     kb_build_options.addOption(bool, "ir_printing", options.ir_printing);
     // MONITOR_IRPRINT: defines.h defines it and undefines it under T47.

@@ -180,6 +180,7 @@ See [official-references.md](official-references.md).
 | host live-behavior smoke | `../build/host/simulator_smoke.sh` | `zig build simulator_smoke --summary none` (non-blocking; known Xvfb pixman over-read) |
 | host core regression | `../build/host/`, `../upstream/src/testSuite/` | `zig build test --summary none` |
 | T47 DSL spec: upstream's C DSL in an R47 simulator built on z47's host layer, running scripts that check their own results | `../build/tests/t47/` | `zig build t47_spec --summary none` (needs a display: `xvfb-run` on Linux) |
+| a full memory: `t47dm42`, the simulator with the memory of the DM42, computes after a recursion has filled it | `../src/shell/program/lbl_gto_xeq.zig`, `../build/tests/t47/ram_full.t47` | `zig build t47dm42_spec --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
 | T47 DSL value parsing: the Zig owner of upstream's `value.c` against `value.c` itself, in one full core and one Jim interpreter | `../build/host/t47_value.zig`, `../build/tests/t47/` | `zig build t47_value_parity --summary none` (needs the `jimtcl` submodule) |
 | T47 DSL: the product R47 simulator's Zig DSL against upstream's C DSL in the `t47_spec` simulator, on the same scripts and commands | `../build/host/t47_dsl.zig`, `../build/tests/t47/` | `zig build t47_dsl_parity --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
 | `t47`: the R47 simulator built with `-DT47` against the product R47 simulator, on the same inputs: the same output less the traces `-DT47` switches off | `../build/frontier/frontier.zig`, `../build/tests/t47/` | `zig build t47_trace_spec --summary none` (needs the `jimtcl` submodule and a display: `xvfb-run` on Linux) |
@@ -329,7 +330,7 @@ code, and the ratchet does not go back up.
 These lanes are not differentials against c43, and their names say so:
 `eigen_golden` checks hand-verified values, `distribution_spec` the closed forms,
 `keyboard_entry_spec` hand-written expectations, `format_spec` libc's `printf`,
-`t47_spec` the checks its scripts make of their own results,
+`t47_spec` and `t47dm42_spec` the checks their scripts make of their own results,
 `t47_trace_spec` what `-DT47` switches off, and `jim_suite` the results Jim's
 own tests expect. The `_spec` and `_golden` suffixes are part of the lane vocabulary in
 `.github/project/lane_vocabulary.py`, so the battery and the negative control

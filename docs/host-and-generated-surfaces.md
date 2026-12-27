@@ -98,6 +98,7 @@ parity reference; they are not compiled.
 | `simr47` | the R47 simulator |
 | `both` | both host simulators |
 | `t47` | the R47 simulator built as upstream's `make t47` builds it, with `-DT47`, installed as `t47`; the host packages do not carry it, as upstream's do not |
+| `t47dm42` | the C47 simulator built as upstream's `make t47dm42` builds it, with `-DT47` and `-DSIM_DM42_RAM`, which gives it the memory of the DM42, installed as `t47dm42`; the host packages do not carry it, as upstream's do not |
 | `c47test`, `r47test` | runs `../upstream/src/hwSuite/tests` against a C47 or an R47 on the serial port `-Dhwtest-port=<device>` names, from `sim` or `t47` |
 | `both_asan` | both host simulators built with UBSan instrumentation (build only, never run); the name says ASan and means UBSan -- see [debugging.md](debugging.md) |
 | `simulator_smoke` | both simulators plus the Xvfb-backed LCD, keyboard, and pointer smoke probe |
@@ -124,7 +125,10 @@ relative to the directory that holds `res/`, which the simulator makes its
 working directory. `t47` is the R47 simulator without the `**[DL]**` traces and
 the screen-refresh, number-entry and menu traces the simulators print, which
 `-DT47` switches off; `t47_trace_spec` holds it to that, and
-`t47_product_parity` to upstream's own `t47`.
+`t47_product_parity` to upstream's own `t47`. `t47dm42` is the C47 simulator
+without those traces and with the block pool and the free-region table of the
+DM42, so a script can fill the memory that calculator has; `t47dm42_spec` fills
+it with a recursion.
 
 No lane runs `--remote`: `t47_dsl_parity` runs `--hwtest` against the simulator
 itself, and `serve`, the DSL command for the far end of the link, with nothing at

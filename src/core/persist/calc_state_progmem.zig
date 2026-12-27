@@ -14,8 +14,9 @@
 // for BOTH geometries. Run with `zig build state-progmem-test`.
 //
 // The save/restore owners call these with the live `ram` base and the
-// build-selected geometry; the firmware lanes select OLD_HW vs NEW_HW via the
-// `state_old_hw` build option.
+// build-selected geometry; a build selects OLD_HW vs NEW_HW via the
+// `dm42_memory` build option. The simulator built with SIM_DM42_RAM selects
+// OLD_HW as the DM42 firmware does.
 
 const std = @import("std");
 
@@ -30,14 +31,14 @@ const C47_NULL: u16 = 65535;
 pub const Ram = struct {
     base: [*]align(4) u8,
     size_in_blocks: u32,
-    /// True for the OLD_HW (DMCP / original DM42) firmware lane.
-    old_hw: bool,
+    /// True for the OLD_HW geometry, the memory of the DM42.
+    dm42_memory: bool,
 
-    pub fn of(words: [*]u32, size_in_blocks: u32, old_hw: bool) Ram {
+    pub fn of(words: [*]u32, size_in_blocks: u32, dm42_memory: bool) Ram {
         return .{
             .base = std.mem.sliceAsBytes(words[0..size_in_blocks]).ptr,
             .size_in_blocks = size_in_blocks,
-            .old_hw = old_hw,
+            .dm42_memory = dm42_memory,
         };
     }
 
@@ -105,14 +106,14 @@ pub const RelocOutput = struct {
 /// comparison here moves the subtracted term to the other side, so no offset
 /// goes below the RAM base on input C reads without trouble. The correction
 /// itself wraps, as C's pointer arithmetic does on a file whose step precedes it.
-pub fn relocatePrograms(in: RelocInput, old_hw: bool) RelocOutput {
+pub fn relocatePrograms(in: RelocInput, dm42_memory: bool) RelocOutput {
     const diff: usize = @as(usize, (RAM_SIZE_IN_BLOCKS_NEW_HW - RAM_SIZE_IN_BLOCKS_OLD_HW)) << 2;
     var current_step = in.current_step;
     var first_free = in.first_free_program_byte;
     const end = in.begin_of_program_memory + (@as(usize, in.number_of_blocks) << 2);
     const reached = first_free + in.free_program_bytes + 2;
     if (reached != end) {
-        if (old_hw) {
+        if (dm42_memory) {
             if (reached == end + diff) {
                 current_step -%= diff;
                 first_free -%= diff;
@@ -169,8 +170,8 @@ test "relocatePrograms: no correction when pointers already align" {
         .number_of_blocks = nblocks,
         .current_step = begin + 16,
     };
-    inline for (.{ false, true }) |old_hw| {
-        const out = relocatePrograms(in, old_hw);
+    inline for (.{ false, true }) |dm42_memory| {
+        const out = relocatePrograms(in, dm42_memory);
         try std.testing.expectEqual(in.current_step, out.current_step);
         try std.testing.expectEqual(in.first_free_program_byte, out.first_free_program_byte);
     }

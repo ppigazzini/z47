@@ -24,6 +24,9 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // SIM_DM42_RAM: a simulator built with the memory of the DM42. Set by the
+    // caller that builds t47dm42; false everywhere else.
+    sim_dm42_ram: bool = false,
 };
 
 const replaced_core_sources = [_][]const u8{
@@ -62,13 +65,13 @@ fn addRuntimeObject(
     module.addImport("dmcp_rom", dmcp_rom_module);
     const build_options = b.addOptions();
     const use_fake_harness_surface = options.linkage == .fake_harness;
-    const free_regions_are_inline_array = options.board.isOldHw();
+    const calculator_memory: build_common.Memory = .of(options.board, options.sim_dm42_ram);
     build_options.addOption(bool, "use_fake_harness_surface", use_fake_harness_surface);
-    build_options.addOption(bool, "free_regions_are_inline_array", free_regions_are_inline_array);
-    build_options.addOption(usize, "max_free_regions", if (free_regions_are_inline_array) 50 else 200);
-    // RAM_SIZE_IN_BLOCKS, from defines.h. The fake surface asks its harness for
-    // the pool size at run time and never reads this.
-    build_options.addOption(u16, "ram_size_in_blocks", build_common.ramSizeInBlocks(b, options.board));
+    build_options.addOption(bool, "free_regions_are_inline_array", options.board.isOldHw());
+    // MAX_FREE_REGIONS and RAM_SIZE_IN_BLOCKS, from defines.h. The fake surface
+    // asks its harness for the pool size at run time and never reads the second.
+    build_options.addOption(u16, "max_free_regions", calculator_memory.maxFreeRegions(b));
+    build_options.addOption(u16, "ram_size_in_blocks", calculator_memory.sizeInBlocks(b));
     module.addOptions("memory_build_options", build_options);
 
     return b.addObject(.{
@@ -120,8 +123,9 @@ pub fn addToModule(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     name_prefix: []const u8,
+    sim_dm42_ram: bool,
 ) void {
-    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{});
+    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .sim_dm42_ram = sim_dm42_ram });
 
     module.addObject(runtime_object);
 }

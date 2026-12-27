@@ -206,7 +206,6 @@ src/core/program/program_serialization_runtime.zig
 src/core/program/program_serialization_screen.zig
 src/core/state/register_metadata/register_metadata_error.zig
 src/core/state/register_metadata/register_metadata_named_menu.zig
-src/core/state/register_metadata/register_metadata_size.zig
 src/core/state/register_metadata/register_metadata_tables.zig
 src/core/state/register_metadata/register_metadata_runtime.zig
 src/core/state/runtime/stack_runtime_command_control.zig

@@ -630,13 +630,16 @@ bool_t isFunctionOldParam16(uint16_t func) {
     }
 
     #if defined(PC_BUILD)
-      if(gmpMemInBytes != 0 && !getSystemFlag(FLAG_SOLVING) && !iterations) {
+      if(gmpMemInBytes != 0 && !getSystemFlag(FLAG_SOLVING) && !iterations && (currentSolverNestingDepth | engineNestingDepth) == 0) {
         char str[30], txt[200];
         sprintf(txt, "gmpMemInBytes should be 0 but it is not! gmpMemInBytes = %zu. Check to ensure allocated long integers have been freed.", gmpMemInBytes);
         stringToASCII(indexOfItems[abs(func)].itemSoftmenuName, str);
         errorf(txt);
         fprintf(stderr, "This happened after %s\n", str);
         fflush(stderr);
+        #if defined(TESTSUITE_BUILD)
+          gmpMemReported = true;
+        #endif // TESTSUITE_BUILD
       }
     #endif // PC_BUILD
   }

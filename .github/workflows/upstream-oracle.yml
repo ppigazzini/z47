@@ -1535,6 +1535,7 @@ jobs:
           zig build jim_test
           zig build jim_suite
           zig build t47_spec
+          zig build t47dm42_spec
           zig build t47_value_parity
           zig build t47_dsl_parity
           zig build both
@@ -1797,6 +1798,7 @@ jobs:
           zig build jim_test
           zig build jim_suite
           zig build t47_spec
+          zig build t47dm42_spec
           zig build t47_value_parity
           zig build t47_dsl_parity
           zig build both

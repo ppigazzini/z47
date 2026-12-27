@@ -23,6 +23,9 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // SIM_DM42_RAM: a simulator built with the memory of the DM42. Set by the
+    // caller that builds t47dm42; false everywhere else.
+    sim_dm42_ram: bool = false,
     // CALCMODEL as the id typeDefinitions.h gives it: USER_C47 = 46,
     // USER_R47 = 66. The owner stamps it into the save file's identity line
     // ("C47_save_file_00" / "R47_save_file_00") and compares it against the line
@@ -113,11 +116,15 @@ fn addRuntimeObject(
     module.addImport("core_state", core_state_module);
     const build_options = b.addOptions();
     build_options.addOption(u16, "calc_model_user_id", options.calc_model_user_id);
-    // OLD_HW (the DM42) uses RAM_SIZE_IN_BLOCKS_OLD_HW and the OLD_HW
-    // program-relocation sign; DMCP5 and host are NEW_HW.
+    // OLD_HW sizes the FOR loop table backup.cfg carries.
     build_options.addOption(bool, "state_old_hw", options.board.isOldHw());
-    // RAM_SIZE_IN_BLOCKS, from defines.h.
-    build_options.addOption(u16, "ram_size_in_blocks", build_common.ramSizeInBlocks(b, options.board));
+    // The DM42's memory, which gives a loaded program the DM42's relocation
+    // sign, and the memory's sizes, from defines.h.
+    const calculator_memory: build_common.Memory = .of(options.board, options.sim_dm42_ram);
+    build_options.addOption(bool, "dm42_memory", calculator_memory == .dm42);
+    build_options.addOption(u16, "ram_size_in_blocks", calculator_memory.sizeInBlocks(b));
+    build_options.addOption(u16, "max_free_regions", calculator_memory.maxFreeRegions(b));
+    build_options.addOption(u16, "max_allocated_regions", calculator_memory.maxAllocatedRegions(b));
     build_options.addOption(bool, "option_xfn_1000", options.option_xfn_1000);
     build_options.addOption(bool, "option_structured_pgm", options.option_structured_pgm);
     build_options.addOption(bool, "ir_printing", options.ir_printing);
@@ -181,8 +188,9 @@ pub fn addToModule(
     name_prefix: []const u8,
     calc_model_user_id: u16,
     linkage: build_common.Linkage,
+    sim_dm42_ram: bool,
 ) void {
-    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .calc_model_user_id = calc_model_user_id, .linkage = linkage });
+    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .calc_model_user_id = calc_model_user_id, .linkage = linkage, .sim_dm42_ram = sim_dm42_ram });
     module.addObject(runtime_object);
 }
 

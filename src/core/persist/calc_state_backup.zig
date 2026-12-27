@@ -366,7 +366,7 @@ extern var currentStep: [*c]u8;
 
 /// The RAM pool at this build's geometry.
 fn pool() progmem.Ram {
-    return progmem.Ram.of(ram, build_options.ram_size_in_blocks, state_old_hw);
+    return progmem.Ram.of(ram, build_options.ram_size_in_blocks, build_options.dm42_memory);
 }
 fn streq(a: [*c]const u8, b: [*c]const u8) bool {
     return strcmp(a, b) == 0;
@@ -1119,8 +1119,9 @@ fn toPcmem(blk: u32) [*c]u8 {
     return pool().toPcmemptr(@intCast(blk));
 }
 const C47_NULL: u32 = 65535;
-const MAX_FREE_REGIONS: u32 = if (state_old_hw) 50 else 200;
-const MAX_ALLOCATED_REGIONS: u32 = 5000;
+// Read from defines.h by the build.
+const MAX_FREE_REGIONS: u32 = build_options.max_free_regions;
+const MAX_ALLOCATED_REGIONS: u32 = build_options.max_allocated_regions;
 
 // A memory region count read from backup.cfg is how many entries of freeMemoryRegions or
 // allocatedMemoryRegions freeList.c walks, so a count outside 0..ceiling cannot describe the file's own

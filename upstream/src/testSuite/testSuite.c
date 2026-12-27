@@ -43,6 +43,8 @@ bool_t noFailForNow = true; // abortTest counts a failure only while set; starts
 bool_t caseSetupFailed;
 // Set when an Out: line has already failed the case, so countUnreportedSetupFailure() does not count that same rejection again when the file or the block ends.
 bool_t caseSetupReported;
+// Set by reallyRunFunction() when it reports GMP memory that is not freed; the Out: handler fails the case and clears it.
+bool_t gmpMemReported;
 // The bytes the printer route sent (hal/print_ir.c); every In: line clears them, the PRX= check compares them
 extern char    printedBytes[4096];
 extern int32_t printedLength;
@@ -10316,6 +10318,10 @@ void processLine(void) {
     }
     else {
       outParameters(line + 5);
+    }
+    if(gmpMemReported) {
+      abortTest();
+      gmpMemReported = false;
     }
   }
 

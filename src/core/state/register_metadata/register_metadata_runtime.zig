@@ -5,6 +5,7 @@ const size_owned = @import("register_metadata_size.zig");
 const stack_runtime = @import("../runtime/stack_runtime.zig");
 const tables_owned = @import("register_metadata_tables.zig");
 const error_owned = @import("register_metadata_error.zig");
+const build_options = @import("register_metadata_build_options");
 const payload_bytes_owned = @import("register_metadata_payload_bytes.zig");
 
 pub const calcRegister_t = stack_runtime.calcRegister_t;
@@ -32,6 +33,7 @@ pub const ERROR_CANNOT_DELETE_PREDEF_ITEM: u8 = 27;
 pub const ERROR_UNDEF_SOURCE_VAR: u8 = 36;
 pub const ERROR_INVALID_NAME: u8 = 48;
 pub const ERROR_TOO_MANY_VARIABLES: u8 = 49;
+pub const ERROR_REPACK_RAM: u8 = 78;
 
 const strLgIntHeader_t = payload_bytes_owned.strLgIntHeader_t;
 const matrixHeader_t = payload_bytes_owned.matrixHeader_t;
@@ -207,6 +209,27 @@ pub fn configSizeInBlocks() u16 {
 
 pub fn memoryBlockAvailable(size_in_blocks: u16) bool {
     return size_owned.memoryBlockAvailable(size_in_blocks);
+}
+
+pub fn ramReserveAvailable() bool {
+    return size_owned.ramReserveAvailable();
+}
+
+// Read from defines.h by the build.
+const MAX_FREE_REGIONS: i32 = build_options.max_free_regions;
+// A register change that leaves no more free entries than this reports
+// ERROR_REPACK_RAM.
+const FREE_REGIONS_RESERVE: i32 = 10;
+
+extern var numberOfFreeMemoryRegions: i32;
+
+/// Whether the table of free memory regions has come down to its reserve.
+pub fn freeRegionsNearlyFull() bool {
+    return numberOfFreeMemoryRegions >= MAX_FREE_REGIONS - FREE_REGIONS_RESERVE;
+}
+
+pub fn reportRepackRam() void {
+    error_owned.reportRepackRam(ERROR_REPACK_RAM);
 }
 
 pub fn alignLongIntegerBlocks(size_in_blocks: u16) u16 {

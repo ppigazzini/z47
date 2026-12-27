@@ -20,6 +20,9 @@ pub const RuntimeObjectOptions = struct {
     // The kind of executable this object is linked into, set by the caller;
     // see build_common.Linkage.
     linkage: build_common.Linkage = .product,
+    // SIM_DM42_RAM: a simulator built with the memory of the DM42. Set by the
+    // caller that builds t47dm42; false everywhere else.
+    sim_dm42_ram: bool = false,
     // OPTION_STRUCTURED_PGM: the exported and stored program is refused while a
     // structure carries no partner number, a load runs VALID under AVALID, and the
     // listing indents a structure's body (OPTION_STRUCT_INDENT, which structured.h
@@ -72,7 +75,7 @@ fn addRuntimeObject(
     // OLD_HW selects the DM42 memory pool size.
     build_options.addOption(bool, "state_old_hw", options.board.isOldHw());
     // RAM_SIZE_IN_BLOCKS, from defines.h.
-    build_options.addOption(u16, "ram_size_in_blocks", build_common.ramSizeInBlocks(b, options.board));
+    build_options.addOption(u16, "ram_size_in_blocks", build_common.Memory.of(options.board, options.sim_dm42_ram).sizeInBlocks(b));
     build_options.addOption(bool, "option_structured_pgm", options.option_structured_pgm);
     build_options.addOption(bool, "ir_printing", options.ir_printing);
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
@@ -133,8 +136,9 @@ pub fn addToModule(
     optimize: std.lang.Optimize,
     name_prefix: []const u8,
     linkage: build_common.Linkage,
+    sim_dm42_ram: bool,
 ) void {
-    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .linkage = linkage });
+    const runtime_object = addRuntimeObject(b, target, optimize, name_prefix, .{ .linkage = linkage, .sim_dm42_ram = sim_dm42_ram });
 
     module.addObject(runtime_object);
 }

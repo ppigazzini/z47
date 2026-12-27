@@ -26,7 +26,7 @@ const text = @import("calc_state_text.zig");
 const progmem = @import("calc_state_progmem.zig");
 const build_options = @import("calc_state_build_options");
 
-const state_old_hw: bool = build_options.state_old_hw;
+const dm42_memory: bool = build_options.dm42_memory;
 const option_atext_fonts: bool = build_options.option_atext_fonts;
 const option_drg_cfg: bool = build_options.option_drg_cfg;
 // OPTION_IR_PRINTING: the state file's printer keys are restored only when the
@@ -34,7 +34,7 @@ const option_drg_cfg: bool = build_options.option_drg_cfg;
 const ir_printing: bool = build_options.ir_printing;
 /// The RAM pool at this build's geometry.
 fn pool() progmem.Ram {
-    return progmem.Ram.of(ram, build_options.ram_size_in_blocks, state_old_hw);
+    return progmem.Ram.of(ram, build_options.ram_size_in_blocks, dm42_memory);
 }
 const codec = @import("calc_state_register_codec.zig");
 
@@ -1279,7 +1279,7 @@ fn restoreProgramsSection(load_mode: u16) void {
             .begin_of_program_memory = r.offsetOf(beginOfProgramMemory),
             .number_of_blocks = numberOfBlocks,
             .current_step = r.offsetOf(currentStep),
-        }, state_old_hw);
+        }, dm42_memory);
         currentStep = r.at(reloc.current_step);
         firstFreeProgramByte = r.at(reloc.first_free_program_byte);
     }

@@ -33,6 +33,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // btnClicked is declared in keyboard.h (void btnClicked(GtkWidget*, gpointer));
 // on the host it resolves to keyboard_state.zig btnClickedHost, which builds a

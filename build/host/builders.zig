@@ -157,17 +157,17 @@ pub fn addSimulator(
         if (with.jim.missing) |step| exe.step.dependOn(step);
     }
     abi_host.addToModule(b, exe.root_module, host_target, optimize, artifact_name);
-    memory.addToModule(b, exe.root_module, host_target, optimize, artifact_name);
-    calc_state.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, shared.linkage);
-    program_serialization.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
-    register_metadata.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
+    memory.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.sim_dm42_ram);
+    calc_state.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, shared.linkage, shared.sim_dm42_ram);
+    program_serialization.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage, shared.sim_dm42_ram);
+    register_metadata.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage, shared.sim_dm42_ram);
     flags.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
     math_command_wrappers.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
     solve.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
     // The frontier calcModel seed makes the R47 sim boot isR47FAM()=true (correct
     // window title + keyboard layout) at startup, matching upstream's -DCALCMODEL
     // static init of calcModel.
-    frontier.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, false, shared.linkage, shared.t47);
+    frontier.addToModule(b, exe.root_module, host_target, optimize, artifact_name, calc_model_id, false, shared.linkage, shared.t47, shared.sim_dm42_ram);
     constants.addToModule(b, exe.root_module, host_target, optimize, artifact_name, shared.linkage);
     tone.addToModule(b, exe.root_module, host_target, optimize, artifact_name);
     exe.root_module.addCSourceFile(.{ .file = generated.raster_fonts_data, .flags = core_c_flags });
@@ -333,14 +333,14 @@ pub fn addTestSuite(
     exe.root_module.addObject(addTestSuiteHalObject(b, host_target, optimize, name));
     exe.root_module.addObject(addTestSuiteMainObject(b, host_target, optimize, name));
     abi_host.addToModule(b, exe.root_module, host_target, optimize, name);
-    memory.addToModule(b, exe.root_module, host_target, optimize, name);
-    calc_state.addToModule(b, exe.root_module, host_target, optimize, name, 46, shared.linkage); // testSuite is the C47 model
-    program_serialization.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
-    register_metadata.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
+    memory.addToModule(b, exe.root_module, host_target, optimize, name, shared.sim_dm42_ram);
+    calc_state.addToModule(b, exe.root_module, host_target, optimize, name, 46, shared.linkage, shared.sim_dm42_ram); // testSuite is the C47 model
+    program_serialization.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage, shared.sim_dm42_ram);
+    register_metadata.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage, shared.sim_dm42_ram);
     flags.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     math_command_wrappers.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     solve.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
-    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, false, shared.linkage, shared.t47); // testSuite is the C47 model
+    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, false, shared.linkage, shared.t47, shared.sim_dm42_ram); // testSuite is the C47 model
     constants.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     tone.addToModule(b, exe.root_module, host_target, optimize, name);
     exe.root_module.addCSourceFile(.{ .file = generated.raster_fonts_data, .flags = core_c_flags });
@@ -404,14 +404,14 @@ pub fn addFullCoreHarness(
     exe.root_module.addCSourceFile(.{ .file = b.path(harness_source), .flags = core_c_flags });
     exe.root_module.addObject(addTestSuiteHalObject(b, host_target, optimize, name));
     abi_host.addToModule(b, exe.root_module, host_target, optimize, name);
-    memory.addToModule(b, exe.root_module, host_target, optimize, name);
-    calc_state.addToModule(b, exe.root_module, host_target, optimize, name, 46, shared.linkage); // testSuite is the C47 model
-    program_serialization.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
-    register_metadata.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
+    memory.addToModule(b, exe.root_module, host_target, optimize, name, shared.sim_dm42_ram);
+    calc_state.addToModule(b, exe.root_module, host_target, optimize, name, 46, shared.linkage, shared.sim_dm42_ram); // testSuite is the C47 model
+    program_serialization.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage, shared.sim_dm42_ram);
+    register_metadata.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage, shared.sim_dm42_ram);
     flags.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     math_command_wrappers.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     solve.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
-    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, coverage, shared.linkage, shared.t47); // C47 model
+    frontier.addToModule(b, exe.root_module, host_target, optimize, name, 46, coverage, shared.linkage, shared.t47, shared.sim_dm42_ram); // C47 model
     constants.addToModule(b, exe.root_module, host_target, optimize, name, shared.linkage);
     tone.addToModule(b, exe.root_module, host_target, optimize, name);
     exe.root_module.addCSourceFile(.{ .file = generated.raster_fonts_data, .flags = core_c_flags });

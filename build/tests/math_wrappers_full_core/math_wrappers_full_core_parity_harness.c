@@ -38,6 +38,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // ---------------------------------------------------------------------------
 // The two implementations. Unprefixed names are the Zig owner's exports

@@ -23,12 +23,12 @@ const calc_state = @import("calc_state.zig"); // intra-object Zig-to-Zig
 const progmem = @import("calc_state_progmem.zig");
 const build_options = @import("calc_state_build_options");
 
-const state_old_hw: bool = build_options.state_old_hw;
+const dm42_memory: bool = build_options.dm42_memory;
 
-// calc_state_progmem keeps both boards' counts, to relocate a program saved on
-// the other one; the count for this board must be the one defines.h gives.
+// calc_state_progmem keeps both memories' counts, to relocate a program saved on
+// the other one; the count for this build must be the one defines.h gives.
 comptime {
-    std.debug.assert(build_options.ram_size_in_blocks == if (state_old_hw) progmem.RAM_SIZE_IN_BLOCKS_OLD_HW else progmem.RAM_SIZE_IN_BLOCKS_NEW_HW);
+    std.debug.assert(build_options.ram_size_in_blocks == if (dm42_memory) progmem.RAM_SIZE_IN_BLOCKS_OLD_HW else progmem.RAM_SIZE_IN_BLOCKS_NEW_HW);
 }
 const option_atext_fonts: bool = build_options.option_atext_fonts;
 // OPTION_DRG_CFG: the units the DRG menu chose are saved after DRG_Cycling.
@@ -38,7 +38,7 @@ const USER_R47: u16 = 66;
 const calc_model_user_id: u16 = build_options.calc_model_user_id;
 /// The RAM pool at this build's geometry.
 fn pool() progmem.Ram {
-    return progmem.Ram.of(ram, build_options.ram_size_in_blocks, state_old_hw);
+    return progmem.Ram.of(ram, build_options.ram_size_in_blocks, dm42_memory);
 }
 
 // --- Resolved constants (probed from the real headers) ---

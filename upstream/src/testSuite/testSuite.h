@@ -18,6 +18,8 @@ typedef struct {
   uint8_t  coverageDriver; // 1: testSuite-local coverage driver, dispatched as ITM_NOP
 } funcTest_t;
 
+extern bool_t gmpMemReported;
+
 void strToShortInteger        (char *nimBuffer, calcRegister_t regist);
 char *endOfString             (char *string);
 char hexToChar                (const char *string);

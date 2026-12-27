@@ -10,12 +10,12 @@
 //   * old_hw firmware stores freeMemoryRegions as a static array; host and DMCP5
 //     store a pointer to it.
 //   * Only the PC build tracks allocatedMemoryRegions (double-free diagnostics).
-//   * The free-region cap is 50 on old_hw firmware, 200 elsewhere.
+//   * The free-region cap is defines.h's, 50 with the DM42's memory and 200
+//     elsewhere.
 
 const std = @import("std");
 const abi = @import("abi");
 const build_options = @import("frontier_build_options");
-const frontier_config = @import("config.zig");
 
 // xcopy is defined in core/state/base/byte_copy.zig and reached by C ABI, as the
 // other owners that use it do. Importing it through char_string.zig, which only
@@ -29,14 +29,18 @@ const track_allocations: bool = !dmcp_build;
 
 const BPB = 2; // 2^BPB bytes per block
 const C47_NULL: u16 = 65535;
-const NOPARAM: u16 = 9876;
-const MAX_FREE_REGIONS: i32 = if (free_regions_is_array) 50 else 200;
-const MAX_ALLOCATED_REGIONS: i32 = 5000;
+const REGISTER_Z: i16 = 102;
+const ERR_REGISTER_LINE: i16 = REGISTER_Z;
+const ERROR_REPACK_RAM: u8 = 78;
+const MAX_FREE_REGIONS: i32 = build_options.max_free_regions;
+const MAX_ALLOCATED_REGIONS: i32 = build_options.max_allocated_regions;
 
 const freeMemoryRegion_t = abi.FreeMemoryRegion;
 
 extern var ram: [*c]u32;
 extern var numberOfFreeMemoryRegions: i32;
+extern var lastErrorCode: u8;
+extern var errorMessageRegisterLine: i16;
 
 fn freeRegions() [*c]freeMemoryRegion_t {
     if (comptime free_regions_is_array) {
@@ -560,17 +564,21 @@ fn checkFreeRegionOverlap(where: []const u8) void {
 }
 
 // Insert a new free region keeping freeMemoryRegions sorted by address. Shared
-// by the no-coalesce tails of freeListReduce and freeListFree.
+// by the no-coalesce tails of freeListReduce and freeListFree. A full table
+// refuses the region: the released blocks stay unused until a RESET, and the
+// calculator reports that its RAM needs repacking.
 fn insertFreeBlock(c47RamPtr: u16, sizeInBlocks: u16) void {
     const fr = freeRegions();
 
     if (numberOfFreeMemoryRegions == MAX_FREE_REGIONS) {
-        if (comptime dmcp_build) {
-            frontier_config.backToSystem(NOPARAM);
-        } else {
+        if (comptime !dmcp_build) {
             std.debug.print("\n* The maximum number of free memory blocks has been exceeded! *\n", .{});
-            std.process.exit(254); // exit(-2) truncated to a process exit code
         }
+        // displayCalcErrorMessage writes tmpString, which can hold the value a
+        // register is about to take.
+        lastErrorCode = ERROR_REPACK_RAM;
+        errorMessageRegisterLine = ERR_REGISTER_LINE;
+        return;
     }
 
     var i: i32 = 0;

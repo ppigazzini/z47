@@ -162,13 +162,13 @@ runs, in order:
   `abi-layout-parity` struct-layout oracle
 - the keyboard, char-string, constants-command and tone lanes, then the Zig test
   roots that have their own step (`keyboard_ringbuffer_test`,
-  `state-progmem-test`, `idiom-test`, `jim_test`), `jim_suite`, `t47_spec`
-  under the display prefix, the `t47_value_parity` differential, the
-  `t47_dsl_parity` differential under the display prefix, and
-  `t47_trace_spec` under it, on Linux only, since `-DT47` switches nothing
-  that depends on the OS, then `t47_product_parity` under it, against the
-  upstream `t47` the job restores from its cache or builds with
-  `build-upstream-t47.sh` before the battery
+  `state-progmem-test`, `idiom-test`, `jim_test`), `jim_suite`, `t47_spec` and
+  `t47dm42_spec` under the display prefix, the `t47_value_parity` differential,
+  the `t47_dsl_parity` differential under the display prefix, and
+  `t47_trace_spec` under it, on Linux only, since `-DT47` switches nothing that
+  depends on the OS, then `t47_product_parity` under it, against the upstream
+  `t47` the job restores from its cache or builds with `build-upstream-t47.sh`
+  before the battery
 - `both` (both host simulators), then the non-blocking `simulator_smoke`, then
   `testPgms`, `${XVFB} test` (the shared testSuite -- the run prints its own case
   count), and `generated`
@@ -222,34 +222,32 @@ carries the Arm GCC dependency that `linux-host-parity` deliberately omits.
 
 Runs on `macos-26` (arm64). It deliberately runs only the macOS-specific subset:
 `zig build constants`, `abi-layout-parity`, `test:unit`, `jim_test`,
-`jim_suite`, `t47_spec`, `t47_value_parity`, `t47_dsl_parity`, `both`, `test`,
-and `generated`. The platform-independent value oracles and header-constant
-audits already run on the blocking Linux lane and compute identical values on
-every target, so re-running them here would add minutes for zero extra coverage;
-only the ABI struct-layout oracle, Jim Tcl and its own test suite (its
-configuration header and platform sources are chosen per OS), the T47 value
-differential (its C side parses and prints with the platform's libc), the T47
-DSL differential (its runs read and write the platform's files), and the native
-app build/testSuite have real per-target sensitivity (the historical dyld SIGBUS
-class). The job then rebuilds
-`both` with `-Doptimize=fast`, runs a smoke launch from the built simulator, and
-stages the macOS package artifact. It installs only missing Homebrew formulae to
-stay idempotent.
+`jim_suite`, `t47_spec`, `t47dm42_spec`, `t47_value_parity`, `t47_dsl_parity`,
+`both`, `test`, and `generated`. The platform-independent value oracles and
+header-constant audits already run on the blocking Linux lane and compute
+identical values on every target, so re-running them here would add minutes for
+zero extra coverage; only the ABI struct-layout oracle, Jim Tcl and its own test
+suite (its configuration header and platform sources are chosen per OS), the T47
+value differential (its C side parses and prints with the platform's libc), the
+T47 DSL differential (its runs read and write the platform's files), and the
+native app build/testSuite have real per-target sensitivity (the historical dyld
+SIGBUS class). The job then rebuilds `both` with `-Doptimize=fast`, runs a smoke
+launch from the built simulator, and stages the macOS package artifact. It
+installs only missing Homebrew formulae to stay idempotent.
 
 ### `windows-host-build` (Windows dedicated runner build, test, generated outputs, app smoke run)
 
 Runs on `windows-2025` under MSYS2 UCRT64 with the same trimmed lane as macOS:
 `zig build constants`, `abi-layout-parity`, `test:unit`, `jim_test`,
-`jim_suite`, `t47_spec`, `t47_value_parity`, `t47_dsl_parity`, `both`, `test`,
-and `generated`, then a
-`-Doptimize=fast` rebuild, a direct smoke launch, and a
-relocatable Windows package (GTK runtime assets, launcher files, runtime caches,
-notice metadata) with a relocated launcher smoke test before upload. All UCRT64
-packages install in the cached `setup-msys2` step (`release: false`,
-`update: true`); the notice generator batches `pacman -Qqo` ownership lookups
-over the staged runtime tree. This is the lane that finally adjudicates the
-Windows LLP64 integer-width behavior the `portable-int-width-guard` only
-approximates.
+`jim_suite`, `t47_spec`, `t47dm42_spec`, `t47_value_parity`, `t47_dsl_parity`,
+`both`, `test`, and `generated`, then a `-Doptimize=fast` rebuild, a direct
+smoke launch, and a relocatable Windows package (GTK runtime assets, launcher
+files, runtime caches, notice metadata) with a relocated launcher smoke test
+before upload. All UCRT64 packages install in the cached `setup-msys2` step
+(`release: false`, `update: true`); the notice generator batches `pacman -Qqo`
+ownership lookups over the staged runtime tree. This is the lane that finally
+adjudicates the Windows LLP64 integer-width behavior the
+`portable-int-width-guard` only approximates.
 
 ### `linux-testsuite-memcheck` (Linux testSuite under valgrind memcheck)
 

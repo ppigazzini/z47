@@ -100,4 +100,4 @@ Each of these has cost someone time here.
 | **test** | `zig build test`, the corpus run | `zig build test:unit`, native Zig unit tests with no C oracle |
 | **c43** | the upstream repository name | the local clone the differential builds from |
 | **drawer** | a dumping-ground file the filename gate bans | one build-object directory, carved by dependencies, not by file count |
-| **T47** | upstream's scripting DSL: Tcl, run by Jim Tcl, with the calculator's commands added, which every simulator that carries Jim runs with `--script` and `--exec` | `t47`, the R47 simulator built with `-DT47`, which leaves out the simulator's traces (`zig build t47`) |
+| **T47** | upstream's scripting DSL: Tcl, run by Jim Tcl, with the calculator's commands added, which every simulator that carries Jim runs with `--script` and `--exec` | `t47`, the R47 simulator built with `-DT47`, which leaves out the simulator's traces (`zig build t47`); `t47dm42` is the C47 one with the memory of the DM42 |

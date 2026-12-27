@@ -278,21 +278,42 @@ fn defineStringValue(text: []const u8, name: []const u8) ?[]const u8 {
     return value[1..end];
 }
 
-/// The text after the name of a `#define <name> <value>` line, without a
-/// trailing `//` comment, or null.
-fn defineValue(text: []const u8, name: []const u8) ?[]const u8 {
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        var rest = std.mem.trim(u8, line, " \t\r");
-        if (!std.mem.startsWith(u8, rest, "#define")) continue;
-        rest = std.mem.trimStart(u8, rest["#define".len..], " \t");
-        if (!std.mem.startsWith(u8, rest, name)) continue;
-        rest = rest[name.len..];
-        if (rest.len == 0 or (rest[0] != ' ' and rest[0] != '\t')) continue;
-        if (std.mem.find(u8, rest, "//")) |comment| rest = rest[0..comment];
-        return std.mem.trim(u8, rest, " \t");
+/// The values the `#define <name> <value>` lines of a header give one name, in
+/// file order: one for each arm of an `#if` that defines it.
+const DefineValues = struct {
+    lines: std.mem.SplitIterator(u8, .scalar),
+    name: []const u8,
+
+    fn init(text: []const u8, name: []const u8) DefineValues {
+        return .{ .lines = std.mem.splitScalar(u8, text, '\n'), .name = name };
     }
-    return null;
+
+    /// The text after the name on the next such line, without a trailing `//`
+    /// comment, or null.
+    fn next(values: *DefineValues) ?[]const u8 {
+        while (values.lines.next()) |line| {
+            var rest = std.mem.trim(u8, line, " \t\r");
+            if (!std.mem.startsWith(u8, rest, "#define")) continue;
+            rest = std.mem.trimStart(u8, rest["#define".len..], " \t");
+            if (!std.mem.startsWith(u8, rest, values.name)) continue;
+            rest = rest[values.name.len..];
+            if (rest.len == 0 or (rest[0] != ' ' and rest[0] != '\t')) continue;
+            if (std.mem.find(u8, rest, "//")) |comment| rest = rest[0..comment];
+            return std.mem.trim(u8, rest, " \t");
+        }
+        return null;
+    }
+};
+
+/// The value of the first `#define <name> <value>` line, or null.
+fn defineValue(text: []const u8, name: []const u8) ?[]const u8 {
+    var values: DefineValues = .init(text, name);
+    return values.next();
+}
+
+/// The decimal count a define gives, bare or in parentheses, or null.
+fn parseCount(value: []const u8) ?u16 {
+    return std.fmt.parseInt(u16, std.mem.trim(u8, value, "()"), 10) catch null;
 }
 
 /// The value of the `0x` literal `text` starts with, or null.
@@ -414,18 +435,66 @@ pub fn systemDataBlockBase(b: *std.Build, board: Board) usize {
         std.debug.panic("{s}: sdb names no address: {s}", .{ header, value });
 }
 
-/// RAM_SIZE_IN_BLOCKS as the pinned defines.h selects it: the OLD_HW count on
-/// the DM42 and the NEW_HW count everywhere else, host included.
-pub fn ramSizeInBlocks(b: *std.Build, board: Board) u16 {
-    const header = "src/c47/defines.h";
-    const name = if (board.isOldHw()) "RAM_SIZE_IN_BLOCKS_OLD_HW" else "RAM_SIZE_IN_BLOCKS_NEW_HW";
-    const value = defineValue(readUpstreamFile(b, header), name) orelse
-        std.debug.panic("{s} defines no {s}", .{ header, name });
-    const digits = std.mem.trim(u8, value, "() \t");
-    const end = std.mem.indexOfNone(u8, digits, "0123456789") orelse digits.len;
-    return std.fmt.parseInt(u16, digits[0..end], 10) catch
-        std.debug.panic("{s}: {s} is not a block count: {s}", .{ header, name, value });
-}
+/// The calculator memory a build has: the block pool, and the tables of
+/// freeList.c that describe it.
+pub const Memory = enum {
+    /// The DM42's: the DM42 firmware, and the simulator built with SIM_DM42_RAM.
+    dm42,
+    /// Every other build's.
+    full,
+
+    /// `(defined(DMCP_BUILD) && defined(OLD_HW)) || defined(SIM_DM42_RAM)`, the
+    /// condition defines.h selects the memory by.
+    pub fn of(board: Board, sim_dm42_ram: bool) Memory {
+        return if (board.isOldHw() or sim_dm42_ram) .dm42 else .full;
+    }
+
+    /// RAM_SIZE_IN_BLOCKS as the pinned defines.h gives it.
+    pub fn sizeInBlocks(memory: Memory, b: *std.Build) u16 {
+        const name = switch (memory) {
+            .dm42 => "RAM_SIZE_IN_BLOCKS_OLD_HW",
+            .full => "RAM_SIZE_IN_BLOCKS_NEW_HW",
+        };
+        const value = defineValue(readUpstreamFile(b, memory_header), name) orelse
+            std.debug.panic("{s} defines no {s}", .{ memory_header, name });
+        return parseCount(value) orelse
+            std.debug.panic("{s}: {s} is not a block count: {s}", .{ memory_header, name, value });
+    }
+
+    /// MAX_FREE_REGIONS as the pinned defines.h gives it: the DM42's count in
+    /// the `#if` arm, and a larger one in the `#else` arm.
+    pub fn maxFreeRegions(memory: Memory, b: *std.Build) u16 {
+        const name = "MAX_FREE_REGIONS";
+        var values: DefineValues = .init(readUpstreamFile(b, memory_header), name);
+        const dm42 = parseCount(values.next() orelse "") orelse 0;
+        const full = parseCount(values.next() orelse "") orelse 0;
+        if (dm42 == 0 or dm42 >= full or values.next() != null) {
+            std.debug.panic("{s} no longer gives {s} a DM42 count and then a larger one", .{ memory_header, name });
+        }
+        return switch (memory) {
+            .dm42 => dm42,
+            .full => full,
+        };
+    }
+
+    /// MAX_ALLOCATED_REGIONS as the pinned defines.h gives it: a count, and
+    /// under SIM_DM42_RAM one region for each block. No DMCP build defines it.
+    pub fn maxAllocatedRegions(memory: Memory, b: *std.Build) u16 {
+        const name = "MAX_ALLOCATED_REGIONS";
+        var values: DefineValues = .init(readUpstreamFile(b, memory_header), name);
+        const dm42 = values.next() orelse "";
+        const full = parseCount(values.next() orelse "") orelse 0;
+        if (!std.mem.eql(u8, dm42, "RAM_SIZE_IN_BLOCKS") or full == 0 or values.next() != null) {
+            std.debug.panic("{s} no longer gives {s} RAM_SIZE_IN_BLOCKS and then a count", .{ memory_header, name });
+        }
+        return switch (memory) {
+            .dm42 => memory.sizeInBlocks(b),
+            .full => full,
+        };
+    }
+};
+
+const memory_header = "src/c47/defines.h";
 
 /// The DMCP ROM shim (src/core/hal/dmcp_rom.zig), a registered module several
 /// owners import, with the board's ROM table and system data block addresses.

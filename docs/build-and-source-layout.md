@@ -43,6 +43,7 @@ and live `zig build --help`.
 | `zig build` / `zig build sim` | canonical host simulator build (C47) |
 | `zig build simr47` / `zig build both` | R47 simulator / build both simulators |
 | `zig build t47` | the R47 simulator built with `-DT47`, as upstream's `make t47` builds it, installed as `t47` |
+| `zig build t47dm42` | the C47 simulator built with `-DT47` and the memory of the DM42, as upstream's `make t47dm42` builds it, installed as `t47dm42` |
 | `zig build test` | the shared upstream testSuite, run unmodified |
 | `zig build test:unit` | native Zig unit tests, no C oracle |
 | `zig build generated` | regenerate the host generator outputs (gitignored, under `upstream/src/generated/`) and the tracked `build/generated/testPgms.bin` |

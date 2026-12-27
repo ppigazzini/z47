@@ -44,6 +44,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // Upstream's value.c under `oracle_` names; the unprefixed names in value.h are
 // the Zig owner's exports.

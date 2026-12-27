@@ -21,6 +21,7 @@ const SIZE_OF_EACH_BUG_SCREEN_MESSAGE: usize = 100;
 const commonBugScreenMessages = @extern([*c]const [SIZE_OF_EACH_BUG_SCREEN_MESSAGE]u8, .{ .name = "commonBugScreenMessages" });
 const displayBugScreen = abi.host.showBugScreen; // routed through the host-callback boundary
 extern var errorMessage: [*c]u8;
+extern var errorMessageRegisterLine: stack_runtime.calcRegister_t;
 extern fn sprintf(buffer: [*c]u8, format: [*c]const u8, ...) c_int;
 
 fn bugFormat(row: usize) [*c]const u8 {
@@ -135,6 +136,13 @@ fn reportError(error_code: u8) void {
 
 pub fn reportRamFull() void {
     reportError(stack_runtime.ERROR_RAM_FULL);
+}
+
+/// Recorded without displayCalcErrorMessage, which writes tmpString: the buffer
+/// can hold the value the register is about to take.
+pub fn reportRepackRam(error_code: u8) void {
+    stack_runtime.lastErrorCode = error_code;
+    errorMessageRegisterLine = stack_runtime.ERR_REGISTER_LINE;
 }
 
 // PC_BUILD: reallocateRegister traces a pool exhaustion to the console the

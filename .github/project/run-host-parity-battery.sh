@@ -16,7 +16,8 @@
 #   bash .github/project/run-host-parity-battery.sh
 # Environment:
 #   XVFB   command prefix for the lanes that need a display, `zig build test`,
-#          `zig build t47_spec`, `zig build t47_dsl_parity`,
+#          `zig build t47_spec`, `zig build t47dm42_spec`,
+#          `zig build t47_dsl_parity`,
 #          `zig build t47_trace_spec` and `zig build t47_product_parity`
 #          (default none).
 #          CI and headless Linux set XVFB="xvfb-run --auto-servernum".
@@ -112,6 +113,9 @@ zig build jim_suite
 # Upstream's C DSL on z47's host layer, running the T47 spec scripts. The
 # simulator starts GTK even headless, so it takes the display prefix too.
 ${XVFB:-} zig build t47_spec
+# The simulator with the memory of the DM42: a recursion fills it, and the
+# calculator computes afterwards.
+${XVFB:-} zig build t47dm42_spec
 # The Zig owner of upstream's value.c against value.c itself, in one full core.
 zig build t47_value_parity
 # Upstream's C DSL against z47's Zig DSL, each in a simulator, on the same

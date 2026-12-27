@@ -35,6 +35,7 @@ int             currentBezel;
 int16_t         screenStride;
 uint32_t       *screenData;
 bool_t          screenChange;
+bool_t          gmpMemReported;
 
 // ---------------------------------------------------------------------------
 // The two implementations. Unprefixed names are the Zig owner's exports (declared
@@ -110,9 +111,11 @@ typedef struct {
   uint16_t         numberOfNamedVariables;
   uint8_t          localRegisterCount; // currentNumberOfLocalRegisters is a defines.h macro
   uint8_t          lastErrorCode;
+  calcRegister_t   errorMessageRegisterLine;
   uint8_t          temporaryInformation;
   uint8_t          returned; // the mutator's own verdict, for the ones that return one
   uint32_t         freeMemoryBlocks;
+  int32_t          freeMemoryRegionCount;
   uint8_t          ram[RAM_SIZE_IN_BLOCKS * 4];
 } snapshot_t;
 
@@ -129,9 +132,11 @@ static void takeSnapshot(snapshot_t *out) {
   out->numberOfNamedVariables = numberOfNamedVariables;
   out->localRegisterCount = currentSubroutineLevelData == NULL ? 0 : currentNumberOfLocalRegisters;
   out->lastErrorCode = lastErrorCode;
+  out->errorMessageRegisterLine = errorMessageRegisterLine;
   out->temporaryInformation = temporaryInformation;
   out->returned = caseReturned;
   out->freeMemoryBlocks = getFreeRamMemory();
+  out->freeMemoryRegionCount = numberOfFreeMemoryRegions;
   memcpy(out->ram, ram, sizeof(out->ram));
 }
 
@@ -177,6 +182,11 @@ static int reportSnapshotMismatch(const char *caseName) {
     fail("%s: lastErrorCode z47=%u c43=%u", caseName, snapshotA.lastErrorCode, snapshotB.lastErrorCode);
     return 1;
   }
+  if(snapshotA.errorMessageRegisterLine != snapshotB.errorMessageRegisterLine) {
+    fail("%s: errorMessageRegisterLine z47=%d c43=%d", caseName,
+         snapshotA.errorMessageRegisterLine, snapshotB.errorMessageRegisterLine);
+    return 1;
+  }
   if(snapshotA.temporaryInformation != snapshotB.temporaryInformation) {
     fail("%s: temporaryInformation z47=%u c43=%u", caseName,
          snapshotA.temporaryInformation, snapshotB.temporaryInformation);
@@ -189,6 +199,11 @@ static int reportSnapshotMismatch(const char *caseName) {
   if(snapshotA.freeMemoryBlocks != snapshotB.freeMemoryBlocks) {
     fail("%s: free memory z47=%u c43=%u blocks", caseName,
          snapshotA.freeMemoryBlocks, snapshotB.freeMemoryBlocks);
+    return 1;
+  }
+  if(snapshotA.freeMemoryRegionCount != snapshotB.freeMemoryRegionCount) {
+    fail("%s: free memory regions z47=%d c43=%d", caseName,
+         snapshotA.freeMemoryRegionCount, snapshotB.freeMemoryRegionCount);
     return 1;
   }
   for(size_t i = 0; i < sizeof(snapshotA.ram); i++) {
@@ -717,6 +732,76 @@ static calcRegister_t caseOp1;
 static void zigAdjustResult(void) { adjustResult(caseRegister, caseDropY, caseSetCpxRes, caseOp1, -1, -1); }
 static void c43AdjustResult(void) { oracle_adjustResult(caseRegister, caseDropY, caseSetCpxRes, caseOp1, -1, -1); }
 
+// ---------------------------------------------------------------------------
+// A pool that is nearly used up, in its table of free regions or in its blocks.
+// Each side seeds it after the fixture, inside its own case body.
+// ---------------------------------------------------------------------------
+static int32_t caseFreeRegions;
+static uint16_t caseLargestRegion;
+
+// Splits the pool into caseFreeRegions free regions, by one-block holes with a
+// block that stays allocated after each.
+static void seedFreeRegions(void) {
+  void *holes[MAX_FREE_REGIONS];
+
+  for(int32_t i = 0; i < caseFreeRegions; i++) {
+    holes[i] = allocC47Blocks(1);
+    allocC47Blocks(1);
+  }
+  for(int32_t i = 0; i < caseFreeRegions && numberOfFreeMemoryRegions < caseFreeRegions; i++) {
+    freeC47Blocks(holes[i], 1);
+  }
+  if(numberOfFreeMemoryRegions != caseFreeRegions) {
+    fail("the pool has %d free regions, the case needs %d", numberOfFreeMemoryRegions, caseFreeRegions);
+  }
+}
+
+// Leaves no free region larger than caseLargestRegion, and one of that size.
+static void seedLargestRegion(void) {
+  for(int32_t i = 0; i < numberOfFreeMemoryRegions; i++) {
+    if(freeMemoryRegions[i].sizeInBlocks > caseLargestRegion) {
+      allocC47Blocks(freeMemoryRegions[i].sizeInBlocks - caseLargestRegion);
+    }
+  }
+  if(!isMemoryBlockAvailable(caseLargestRegion, 1, 0.0f) || isMemoryBlockAvailable(caseLargestRegion + 1, 1, 0.0f)) {
+    fail("the largest free region is not of %u blocks", caseLargestRegion);
+  }
+}
+
+static void zigReallocateFragmented(void) { seedFreeRegions(); zigReallocate(); }
+static void c43ReallocateFragmented(void) { seedFreeRegions(); c43Reallocate(); }
+static void zigAllocLocalFull(void)       { seedLargestRegion(); zigAllocLocal(); }
+static void c43AllocLocalFull(void)       { seedLargestRegion(); c43AllocLocal(); }
+
+static int runFullMemoryDifferential(void) {
+  int before = failures;
+  char label[96];
+
+  caseRegister = REGISTER_X;
+  caseDataType = dtComplex34;
+  caseSize = 0;
+  caseTag = amNone;
+  for(caseFreeRegions = MAX_FREE_REGIONS - FREE_REGIONS_RESERVE - 1; caseFreeRegions <= MAX_FREE_REGIONS - FREE_REGIONS_RESERVE; caseFreeRegions++) {
+    snprintf(label, sizeof(label), "reallocateRegister with %d free regions", caseFreeRegions);
+    diffCase(label, zigReallocateFragmented, c43ReallocateFragmented);
+  }
+  caseFreeRegions = MAX_FREE_REGIONS;
+  diffCase("reallocateRegister with a full table of free regions", zigReallocateFragmented, c43ReallocateFragmented);
+
+  // The level takes its own blocks before the reserve is asked for: a region of
+  // the reserve's size is the boundary, and one of twice that has room for both.
+  caseSize = 5;
+  for(caseLargestRegion = RAM_RESERVE_IN_BLOCKS; caseLargestRegion <= 2 * RAM_RESERVE_IN_BLOCKS; caseLargestRegion += RAM_RESERVE_IN_BLOCKS) {
+    snprintf(label, sizeof(label), "allocateLocalRegisters(5) in a region of %u blocks", caseLargestRegion);
+    diffCase(label, zigAllocLocalFull, c43AllocLocalFull);
+  }
+
+  if(failures == before) {
+    printf("PASS: a pool near its limits is reported as c43 reports it\n");
+  }
+  return failures - before;
+}
+
 static int runRegistersEntryPointDifferential(void) {
   int before = failures;
   char label[128];
@@ -797,6 +882,7 @@ int main(void) {
   runMutatorDifferential();
   runFunctionPredicateDifferential();
   runRegistersEntryPointDifferential();
+  runFullMemoryDifferential();
 
   if(failures != 0) {
     printf("REGISTER-METADATA PARITY: %d check(s) FAILED\n", failures);
