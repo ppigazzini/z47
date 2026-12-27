@@ -238,7 +238,7 @@ static void buildState(void) {
   setSystemFlag(FLAG_FRACT); // exercise the SYSTEM_FLAGS section
   setSystemFlag(FLAG_POLAR);
   significantDigits = 16;
-  exponentLimit = 42;
+  exponentLimit = 142; // non-default and within fnRange's 99 to 6144: a load bounds any other value
   firstGregorianDay = 2299161; // non-default (a uint32 config field)
 }
 

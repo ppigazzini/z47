@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const std = @import("std");
 const frontier_config = @import("config.zig");
 const frontier_radio_button_catalog = @import("extensions/radio_button_catalog.zig");
 const frontier_screen_snap = @import("display/screen_snap.zig");
@@ -30,6 +31,7 @@ const MNU_GAP_R: i16 = 3065;
 
 const DF_DMX_MIN: i16 = 99;
 const DF_HIDE_MIN: i16 = 12;
+const DECQUAD_Emax: i16 = 6144; // the largest exponent of a real34
 
 const ConfirmedFunction = *const fn (u16) callconv(.c) void;
 
@@ -211,11 +213,8 @@ fn applyFractionType() void {
 
 fn applyRange(value: u16) void {
     // uint16_t into an int16_t global: the conversion is modular, so a request
-    // above 32767 lands negative and the clamp below raises it to the minimum.
-    exponentLimit = @bitCast(value);
-    if (exponentLimit < DF_DMX_MIN) {
-        exponentLimit = DF_DMX_MIN;
-    }
+    // above 32767 lands negative and the clamp raises it to the minimum.
+    exponentLimit = std.math.clamp(@as(i16, @bitCast(value)), DF_DMX_MIN, DECQUAD_Emax);
 }
 
 fn applyHide(value: u16) void {
@@ -244,13 +243,13 @@ fn applyConfirmationNo() void {
     }
 }
 
-// Both limits are int16_t and can be negative -- the state file restores them
-// raw and fnHide's clamp never removes a negative value. C sign-extends and
-// converts modularly to uint32_t, so -100 pushes 4294967196.
 fn applyGetRange() void {
     frontier_config.z47_frontier_push_u32_to_x(@bitCast(@as(i32, exponentLimit)));
 }
 
+// The limit is int16_t and can be negative -- the state file restores it raw and
+// fnHide's clamp never removes a negative value. C sign-extends and converts
+// modularly to uint32_t, so -100 pushes 4294967196.
 fn applyGetHide() void {
     frontier_config.z47_frontier_push_u32_to_x(@bitCast(@as(i32, exponentHideLimit)));
 }

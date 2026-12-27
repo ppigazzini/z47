@@ -34,6 +34,7 @@ const frontier_char_string = @import("display/text/char_string.zig");
 const frontier_config = @import("config.zig");
 const frontier_debug = @import("debug.zig");
 const frontier_error = @import("error.zig");
+const frontend_settings = @import("frontend_settings.zig");
 const frontier_next_step = @import("program/next_step.zig");
 const frontier_register_value_conversions = @import("register_value_conversions.zig");
 const frontier_screen = @import("display/screen.zig");
@@ -628,6 +629,7 @@ pub export fn fnRecallConfig(regist: u16) callconv(.c) void {
         significantDigits = configToRecall.significantDigits;
         pcg32_global = configToRecall.pcg32_global;
         exponentLimit = configToRecall.exponentLimit;
+        frontend_settings.run(.set_range, @bitCast(exponentLimit));
         exponentHideLimit = configToRecall.exponentHideLimit;
         lastIntegerBase = configToRecall.lastIntegerBase;
         lastIntegerBase = abi.config_bounds.boundLastIntegerBase(lastIntegerBase);

@@ -55,6 +55,7 @@ pub extern fn z47_calc_state_get_loaded_version() u32;
 pub extern fn z47_calc_state_restore_one_section(load_mode: u16, s: u16, n: u16, d: u16, allow_user_keys: bool) bool;
 pub extern fn ioFileRead(buffer: ?*anyopaque, size: u32) u32;
 pub extern fn ioEof() c_int;
+pub extern fn fnRange(r: u16) void; // config.c: bounds exponentLimit to what RNG accepts
 
 // The line helpers are the shared std-only core in abi/line_parse.zig -- see
 // there for why they take the caller's buffer rather than a pointer into it, and

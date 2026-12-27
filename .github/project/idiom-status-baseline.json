@@ -7,7 +7,7 @@
     "ptr_from_int_sites": 70,
     "inline_fn_sites": 24,
     "callconv_c_sites": 3335,
-    "extern_fn_sites": 3949,
+    "extern_fn_sites": 3950,
     "printf_family_files": 53,
     "anyopaque_files": 79,
     "off_offset_sites": 73,

@@ -8379,14 +8379,16 @@ void checkExpectedOutParameter(char *p) {
   }
 
   //Checking the text the X line shows for a real, angles included, or a time, compacted: ASCII kept, spaces dropped, degree D, minute M, second S, other glyphs dropped
-  else if(strcmp(l, "DSX") == 0) {
+  //DSX300 checks a D.MS angle on a line where a label leaves 300 pixels
+  else if(strncmp(l, "DSX", 3) == 0) {
+    const int16_t lineWidth = (l[3] == 0 ? SCREEN_WIDTH : atoi(l + 3));
     char shown[1000], compact[1000];
     int32_t n = 0;
     shown[0] = 0;
     if(getRegisterDataType(REGISTER_X) == dtReal34) {
       if(getRegisterAngularMode(REGISTER_X) == amDMS) {
-        const font_t *font = dmsToScreenLine(REGISTER_REAL34_DATA(REGISTER_X), amDMS, shown, SCREEN_WIDTH);
-        if(stringWidth(shown, font, true, true) > SCREEN_WIDTH) {   // wider than the screen: no text matches
+        const font_t *font = dmsToScreenLine(REGISTER_X, shown, lineWidth);
+        if(stringWidth(shown, font, true, true) > lineWidth) {   // wider than the line: no text matches
           shown[0] = 0;
         }
       }

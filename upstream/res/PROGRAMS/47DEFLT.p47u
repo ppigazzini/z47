@@ -11,7 +11,7 @@ LBL ‘47DEFLT’
   ALL 03
   SF ‘MyMb’
   CF ‘HOMEb’
-  RNG 6145
+  RNG 6144
   SDIGS 34
   dSTACK 04
   DEG

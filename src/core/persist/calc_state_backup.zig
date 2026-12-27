@@ -11,6 +11,7 @@ const progmem = @import("calc_state_progmem.zig");
 const build_options = @import("calc_state_build_options");
 const calc_state = @import("calc_state.zig");
 const calc_state_restore = @import("calc_state_restore.zig");
+const runtime = @import("calc_state_runtime.zig");
 const clampShortIntegerRegistersToWordSize = @import("calc_state_io_flow.zig").clampShortIntegerRegistersToWordSize;
 const state_old_hw: bool = build_options.state_old_hw;
 // OPTION_STRUCTURED_PGM: the running FOR structures are saved with the calculator,
@@ -1443,6 +1444,7 @@ pub fn restoreCalc() void {
     rv(std.mem.asBytes(&displayValueX[0]), 80, "displayValueX", "hexDump");
     rv(std.mem.asBytes(&pcg32_global[0]), 16, "pcg32_global", "hexDump");
     rv(std.mem.asBytes(&exponentLimit[0]), 2, "exponentLimit", "int16");
+    runtime.fnRange(rd(u16, &exponentLimit));
     rv(std.mem.asBytes(&exponentHideLimit[0]), 2, "exponentHideLimit", "int16");
     rv(std.mem.asBytes(&keyActionProcessed[0]), 1, "keyActionProcessed", "bool");
     rv(std.mem.asBytes(&systemFlags0[0]), 8, "systemFlags", "uint64");

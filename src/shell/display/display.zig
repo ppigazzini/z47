@@ -1225,13 +1225,19 @@ pub export fn real34ToDisplayString(real34: *const real34_t, tag_in: u32, displa
     engFixedActive = false;
 }
 
-// Formats a D.MS angle, real34 in degrees with its tag, for one screen line. The
-// degrees lose digits until the line fits maxWidth in the standard font. Returns
-// numericFont where the text fits in it, otherwise standardFont.
-pub export fn dmsToScreenLine(real34: *const real34_t, tag: u32, displayString: [*c]u8, maxWidth: i16) callconv(.c) *const font_t {
-    var digits: i16 = NUMBER_OF_DISPLAY_DIGITS;
+// Formats the D.MS angle in regist for one screen line. Where it does not fit
+// maxWidth in the standard font, the degrees are written with a ten exponent and
+// fewer digits, without the digits of the minutes and seconds. The text of any
+// other value stays as the caller wrote it. Returns standardFont for a D.MS angle
+// wider than the line in numericFont, otherwise numericFont.
+pub export fn dmsToScreenLine(regist: calcRegister_t, displayString: [*c]u8, maxWidth: i16) callconv(.c) *const font_t {
+    if (getRegisterDataType(regist) != dtReal34 or getRegisterAngularMode(regist) != amDMS) {
+        return &numericFont;
+    }
+
+    var digits: i16 = 34;
     while (true) {
-        real34ToDisplayString(real34, tag, displayString, &standardFont, maxWidth, digits, LIMITEXP, FRONTSPACE, FULLIRFRAC);
+        real34ToDisplayString(reg34(regist), amDMS, displayString, &standardFont, maxWidth, digits, LIMITEXP, FRONTSPACE, FULLIRFRAC);
         digits -= 1;
         if (digits < 2 or frontier_char_string.stringWidth(displayString, &standardFont, true, true) <= maxWidth) break;
     }
@@ -1269,7 +1275,12 @@ pub export fn angle34ToDisplayString2(angle34: *const real34_t, modeIn: u8, disp
         realSetPositiveSign(&angleDms);
 
         // Get the degrees
-        frontier_register_value_conversions.realToIntegralValue(&angleDms, &degrees, DEC_ROUND_DOWN, &ctxtReal39);
+        const degreesOnly = realGetExponent(&angleDms) >= displayHasNDigits; // written with a ten exponent: the fraction stays in the degrees, no minutes and seconds
+        if (degreesOnly) {
+            realCopy(&angleDms, &degrees);
+        } else {
+            frontier_register_value_conversions.realToIntegralValue(&angleDms, &degrees, DEC_ROUND_DOWN, &ctxtReal39);
+        }
 
         // Get the minutes
         realSubtract(&angleDms, &degrees, &angleDms, &ctxtReal39);
@@ -1335,7 +1346,13 @@ pub export fn angle34ToDisplayString2(angle34: *const real34_t, modeIn: u8, disp
         var tt: [4]u8 = undefined;
         radixMarkToString(&tt);
 
-        abi.fmtCStr(displayString, "{s}{s}" ++ STD_DEGREE ++ "{s}{d}" ++ STD_RIGHT_SINGLE_QUOTE ++ "{s}{d}{s}{d:0>2}" ++ STD_RIGHT_DOUBLE_QUOTE, .{ @as([*:0]const u8, @as([*c]const u8, if (sign != 0) "-" else " ")), @as([*:0]const u8, @as([*c]const u8, &degStr)), @as([*:0]const u8, @as([*c]const u8, if (m < 10) " " else "")), m, @as([*:0]const u8, @as([*c]const u8, if (s < 10) " " else "")), s, @as([*:0]const u8, @as([*c]const u8, &tt)), fs });
+        const degreesLength = abi.fmtCStrN(displayString, "{s}{s}" ++ STD_DEGREE, .{ if (sign != 0) "-" else " ", std.mem.sliceTo(&degStr, 0) });
+        const marks = displayString + degreesLength;
+        if (degreesOnly) {
+            abi.fmtCStr(marks, STD_RIGHT_SINGLE_QUOTE ++ STD_RIGHT_DOUBLE_QUOTE, .{});
+        } else {
+            abi.fmtCStr(marks, "{d: >2}" ++ STD_RIGHT_SINGLE_QUOTE ++ "{d: >2}{s}{d:0>2}" ++ STD_RIGHT_DOUBLE_QUOTE, .{ m, s, std.mem.sliceTo(&tt, 0), fs });
+        }
     } else if (mode == amMultPi) {
         real34ToDisplayString2(angle34, displayString, displayHasNDigits, limitExponent, @intFromBool(mode == amSecond), frontSpace, isReal, limitIrfrac);
         _ = strcat(displayString, STD_SUP_pir);

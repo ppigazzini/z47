@@ -433,6 +433,90 @@ static int runLoadPolicyDifferential(void) {
   return failures - before;
 }
 
+// ---------------------------------------------------------------------------
+// Check 5 -- an exponentLimit outside fnRange's bounds.
+//
+// The fixture's exponentLimit is within the bounds, so the restores above pass it
+// through unchanged. Here the reference names values on and past each bound. Both
+// sides call the one fnRange this binary links, so agreement alone would accept
+// any bounds: each case names the limit config.c's fnRange gives.
+// ---------------------------------------------------------------------------
+
+static const struct {
+  const char *saved;
+  int16_t limit;
+} exponentLimitCases[] = {
+  {"-1", 99},
+  {"42", 99},
+  {"99", 99},
+  {"6144", 6144},
+  {"6145", 6144},
+  {"32767", 6144},
+};
+
+static unsigned char staged[MAX_SAVE];
+
+// Copy the reference into `staged` with `value` as its exponentLimit. Return the
+// length, or -1 when the reference has no such field.
+static long stageExponentLimit(const char *value) {
+  static const char field[] = "\nexponentLimit\n";
+  const long fieldLength = (long)sizeof(field) - 1;
+  const long valueLength = (long)strlen(value);
+
+  long head = 0;
+  while(head + fieldLength <= c43SaveLen && memcmp(reference + head, field, (size_t)fieldLength) != 0) {
+    head++;
+  }
+  head += fieldLength;
+  if(head > c43SaveLen) {
+    return -1;
+  }
+
+  long tail = head;
+  while(tail < c43SaveLen && reference[tail] != '\n') {
+    tail++;
+  }
+  if(head + valueLength + c43SaveLen - tail > (long)MAX_SAVE) {
+    return -1;
+  }
+
+  memcpy(staged, reference, (size_t)head);
+  memcpy(staged + head, value, (size_t)valueLength);
+  memcpy(staged + head + valueLength, reference + tail, (size_t)(c43SaveLen - tail));
+  return head + valueLength + c43SaveLen - tail;
+}
+
+static int runExponentLimitDifferential(void) {
+  int before = failures;
+
+  for(size_t i = 0; i < sizeof(exponentLimitCases) / sizeof(exponentLimitCases[0]); i++) {
+    const char *saved = exponentLimitCases[i].saved;
+    const long length = stageExponentLimit(saved);
+    if(length < 0 || writeWholeFile(SAVE_FILE, staged, length) != length) {
+      fail("exponentLimit %s: could not stage the reference", saved);
+      continue;
+    }
+
+    fnReset(CONFIRMED);
+    doLoad(LM_ALL, 0, 0, 0, manualLoad);
+    const int16_t zigLimit = exponentLimit;
+
+    fnReset(CONFIRMED);
+    oracle_doLoad(LM_ALL, 0, 0, 0, manualLoad);
+    const int16_t c43Limit = exponentLimit;
+
+    if(zigLimit != c43Limit || zigLimit != exponentLimitCases[i].limit) {
+      fail("exponentLimit %s: restored as z47=%d c43=%d, fnRange gives %d", saved, zigLimit, c43Limit, exponentLimitCases[i].limit);
+    }
+  }
+
+  if(failures == before) {
+    printf("PASS: a restored exponentLimit is bounded as fnRange bounds it over %zu values\n",
+           sizeof(exponentLimitCases) / sizeof(exponentLimitCases[0]));
+  }
+  return failures - before;
+}
+
 int main(void) {
   harnessInstallResourceBudget("calc-state parity");
 
@@ -441,6 +525,7 @@ int main(void) {
   if(runSaveFormatDifferential() == 0) {
     runRestoreDifferential();
     runLoadPolicyDifferential();
+    runExponentLimitDifferential();
   }
   else {
     printf("SKIPPING the restore differentials: they read the c43 save this check produced.\n");

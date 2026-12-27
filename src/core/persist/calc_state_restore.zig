@@ -593,7 +593,6 @@ extern var grpGroupingBin: u8;
 extern var roundingMode: u8;
 extern var displayRoundingMode: u8;
 extern var displayStack: u8;
-extern var exponentLimit: i16;
 extern var exponentHideLimit: i16;
 extern var lrSelection: u16;
 extern var dispBase: u8;
@@ -1466,7 +1465,7 @@ fn applyConfigField(loaded_version: u32, allow_user_keys: bool, saved_calc_model
         const w = text.nextWord(tmpString);
         pcg32_global.inc = calc_state.stringToUint64(w);
     } else if (cmpName(ab, "exponentLimit")) {
-        exponentLimit = text.toInt16(tmpString);
+        runtime.fnRange(@bitCast(text.toInt16(tmpString)));
     } else if (cmpName(ab, "exponentHideLimit")) {
         exponentHideLimit = text.toInt16(tmpString);
     } else if (cmpName(ab, "notBestF")) {

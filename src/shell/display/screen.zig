@@ -5561,7 +5561,6 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
     }
 
     const maxWidth = SCREEN_WIDTH - prefixWidth_p.*;
-    var font = &numericFont;
     if (option_unit_algebra and getRegisterDataType(regist) == abi.units.dtUnitReal34) {
         unitValueToStackLine(regist, maxWidth);
     } else if (option_unit_algebra) {
@@ -5569,9 +5568,7 @@ fn refreshReal34(regist: calcRegister_t, origRegist: calcRegister_t, baseY: i16,
     } else {
         frontier_display.real34ToDisplayString(REGISTER_REAL34_DATA(regist), getRegisterTag(regist), tmpString, &numericFont, maxWidth, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC);
     }
-    if (getRegisterDataType(regist) == dtReal34 and getRegisterAngularMode(regist) == amDMS) {
-        font = frontier_display.dmsToScreenLine(REGISTER_REAL34_DATA(regist), getRegisterTag(regist), tmpString, maxWidth);
-    }
+    const font = frontier_display.dmsToScreenLine(regist, tmpString, maxWidth);
 
     w_p.* = frontier_char_string.stringWidth(tmpString, font, false, true);
     lineWidth_p.* = @intCast(w_p.*);
