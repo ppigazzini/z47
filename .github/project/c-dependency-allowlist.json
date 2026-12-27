@@ -22,5 +22,6 @@
     "generated/",
     "build/generated/"
   ],
+  "ignored_prefixes": [],
   "baseline_file": ".github/project/c-dependency-first-party-baseline.txt"
 }

@@ -18,11 +18,32 @@ MANIFEST_EMBED_RE = re.compile(r'@embedFile\("([^"]*sources\.txt)"\)')
 # lists test-lane oracle sources. Every other *sources.txt manifest feeds
 # addCSourceFile in the product build graph and must be counted.
 EXCLUDED_MANIFEST_MARKERS = ("replaced_core", "parity_oracle")
+# The keys of a config: each one required, and no other allowed. Read with a
+# default instead, a misspelled `scan_globs` scans nothing and the audit passes.
+CONFIG_KEYS = frozenset(
+    {
+        "description",
+        "scan_globs",
+        "allowed_external_prefixes",
+        "first_party_prefixes",
+        "generated_prefixes",
+        "ignored_prefixes",
+        "baseline_file",
+    }
+)
 
 
-def load_json(path: Path) -> dict:
+def load_config(path: Path) -> dict:
+    """Return the audit config at `path`, or exit naming each missing and unknown key."""
     with path.open("r", encoding="utf-8") as handle:
-        return json.load(handle)
+        cfg = json.load(handle)
+    missing = sorted(CONFIG_KEYS - cfg.keys())
+    unknown = sorted(cfg.keys() - CONFIG_KEYS)
+    if missing or unknown:
+        problems = [f"missing key {key!r}" for key in missing]
+        problems += [f"unknown key {key!r}" for key in unknown]
+        raise SystemExit(f"ERROR: {path}: {', '.join(problems)}")
+    return cfg
 
 
 def normalize_path(repo_root: Path, value: str) -> str:
@@ -103,10 +124,10 @@ def candidate_literals_from_file(repo_root: Path, path: Path) -> set[str]:
 
 
 def classify_entry(entry: str, cfg: dict) -> str:
-    external = tuple(cfg.get("allowed_external_prefixes", []))
-    first_party = tuple(cfg.get("first_party_prefixes", []))
-    generated = tuple(cfg.get("generated_prefixes", []))
-    ignored = tuple(cfg.get("ignored_prefixes", []))
+    external = tuple(cfg["allowed_external_prefixes"])
+    first_party = tuple(cfg["first_party_prefixes"])
+    generated = tuple(cfg["generated_prefixes"])
+    ignored = tuple(cfg["ignored_prefixes"])
 
     if entry.startswith(ignored):
         return "ignored"
@@ -122,14 +143,21 @@ def classify_entry(entry: str, cfg: dict) -> str:
 
 
 def resolve_scan_files(repo_root: Path, cfg: dict) -> list[Path]:
-    files: list[Path] = []
-    for pattern in cfg.get("scan_globs", []):
-        full_pattern = str(repo_root / pattern)
-        for match in glob.glob(full_pattern, recursive=True):
-            path = Path(match)
-            if path.is_file():
-                files.append(path)
-    return sorted(set(files))
+    """Return the files `scan_globs` names, or exit when a glob matches none.
+
+    Each glob is held on its own: with `build/` moved, `build.zig` still matches,
+    and a check on the total would pass over a scan of that one file.
+    """
+    if not cfg["scan_globs"]:
+        raise SystemExit("ERROR: scan_globs is empty, so the audit scans no file")
+    files: set[Path] = set()
+    for pattern in cfg["scan_globs"]:
+        matches = glob.glob(str(repo_root / pattern), recursive=True)
+        matched = {path for path in map(Path, matches) if path.is_file()}
+        if not matched:
+            raise SystemExit(f"ERROR: scan_globs: {pattern!r} matches no file under {repo_root}")
+        files |= matched
+    return sorted(files)
 
 
 def classify_entries(entries: set[str], cfg: dict) -> dict[str, set[str]]:

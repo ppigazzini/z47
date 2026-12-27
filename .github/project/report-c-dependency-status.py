@@ -7,7 +7,7 @@ import argparse
 import os
 from pathlib import Path
 
-from c_dependency_audit import load_json, nonblank_line_count, scan_classified_entries
+from c_dependency_audit import load_config, nonblank_line_count, scan_classified_entries
 
 
 def parse_args() -> argparse.Namespace:
@@ -52,8 +52,8 @@ def main() -> int:
     args = parse_args()
     repo_root = Path(args.repo_root).resolve()
 
-    full_cfg = load_json(resolve_config_path(repo_root, args.full_config))
-    product_cfg = load_json(resolve_config_path(repo_root, args.product_config))
+    full_cfg = load_config(resolve_config_path(repo_root, args.full_config))
+    product_cfg = load_config(resolve_config_path(repo_root, args.product_config))
 
     full_scan_files, full_classified = scan_classified_entries(repo_root, full_cfg)
     product_scan_files, product_classified = scan_classified_entries(repo_root, product_cfg)

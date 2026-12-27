@@ -233,7 +233,8 @@ Checked-in build defaults come from these tracked files:
   not carried (or patched), and the guard that holds every other imported path
   byte-identical to `UPSTREAM_COMMIT`
 - `../.github/project/c_dependency_audit.py`: shared path extraction and
-  classification logic for tracked first-party C telemetry
+  classification logic for tracked first-party C telemetry. It exits on a config
+  with a missing or unknown key, or with a `scan_globs` entry that matches no file
 - `../.github/project/c-dependency-first-party-baseline.txt` and
   `../.github/project/c-dependency-product-first-party-baseline.txt`: the tracked
   first-party C baselines the Phase I policy check compares against
