@@ -248,6 +248,7 @@ const STD_DOT = "\x80\xb7";
 // ---------------------------------------------------------------------------
 extern var calcMode: u8;
 extern var programRunStop: u8;
+extern var graphToRemainOnScreen: bool_t;
 extern var screenHoldsDrawnPixels: bool;
 extern var screenUpdatingMode: u8;
 extern var lastIntegerBase: u32;
@@ -965,7 +966,7 @@ pub export fn showHideAlphaMode() callconv(.c) void {
     const textModeIconDisplay: bool_t = plainTextMode() or calcMode == CM_EIM or frontier_bufferize.inNimUnitPart() or (catalog != 0 and catalog != CATALOG_MVAR) or (tam.mode != 0 and tam.alpha);
     const toSwitchOff: bool_t = !textModeIconDisplay and alphaOutput[0] != 0;
 
-    if (!true or graphMode()) { // SBARUPD_AlphaMode == 1
+    if (!true or graphMode() or graphToRemainOnScreen) { // SBARUPD_AlphaMode == 1
         return;
     }
     var SBchanged: bool_t = false;

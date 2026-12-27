@@ -28,6 +28,22 @@ pub export fn getFreeRamMemory() u32 {
     return debug_owned.getFreeRamMemory();
 }
 
+const ERROR_NONE: u8 = 0;
+const ERROR_RAM_FULL: u8 = 11;
+const ERROR_REPACK_RAM: u8 = 78;
+
+/// error.c's check that program memory can grow by sizeInBytes. Program memory
+/// grows into the last free region only. ERROR_NONE when the bytes fit,
+/// ERROR_REPACK_RAM when they fit in the free regions together, otherwise
+/// ERROR_RAM_FULL.
+pub export fn programMemoryError(sizeInBytes: u32) u8 {
+    const last_region = runtime.getFreeRegion(@intCast(runtime.numberOfFreeMemoryRegions - 1));
+    if (sizeInBytes <= toBytesU32(last_region.sizeInBlocks)) {
+        return ERROR_NONE;
+    }
+    return if (sizeInBytes <= getFreeRamMemory()) ERROR_REPACK_RAM else ERROR_RAM_FULL;
+}
+
 pub export fn isMemoryBlockAvailable(sizeInBlocks: usize, numBlocks: u16, extraFraction: f32) bool {
     const extra_size = runtime.scaleExtraSize(sizeInBlocks, extraFraction);
     var acc = availability_pure.Availability.init(sizeInBlocks, numBlocks, extra_size);

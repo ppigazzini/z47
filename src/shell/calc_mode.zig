@@ -303,7 +303,7 @@ pub export fn calcModeAim(unusedButMandatoryParameter: u16) callconv(.c) void {
 // ===========================================================================
 // enterAsmModeIfMenuIsACatalog
 // ===========================================================================
-pub export fn enterAsmModeIfMenuIsACatalog(id: i16) callconv(.c) void {
+pub export fn enterAsmModeIfMenuIsACatalog(id: i16, keepNumberEntry: bool) callconv(.c) void {
     switch (-id) {
         MNU_FCNS => catalog = CATALOG_FCNS,
         MNU_FCNS_EIM => catalog = CATALOG_FCNS_EIM,
@@ -337,7 +337,7 @@ pub export fn enterAsmModeIfMenuIsACatalog(id: i16) callconv(.c) void {
     }
 
     if (catalog != 0) {
-        if (calcMode == CM_NIM and !frontier_bufferize.inNimUnitPart()) {
+        if (calcMode == CM_NIM and !frontier_bufferize.inNimUnitPart() and !keepNumberEntry) {
             frontier_bufferize.closeNim();
         }
         if (calcMode != CM_PEM or !getSystemFlag(FLAG_ALPHA)) {

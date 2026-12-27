@@ -48,6 +48,7 @@ const progress_panel = @import("progress_panel.zig");
 const abi = @import("abi"); // shared ABI bindings
 const equation = @import("equation.zig");
 const solve = @import("solve.zig");
+const solve_owned = @import("solve_owned.zig");
 const real_t = abi.Real;
 const real34_t = abi.Real34;
 const realContext_t = abi.RealContext;
@@ -87,11 +88,6 @@ const dmcp_build: bool = solve_build_options.is_dmcp_build;
 // PC_BUILD: on for the host simulator and the testSuite, off on the firmware.
 const pc_build: bool = !dmcp_build;
 extern fn printf(fmt: [*:0]const u8, ...) c_int;
-const old_hw: bool = solve_build_options.is_old_hw;
-// Total PLOT, INT and SOLVE engines that may run at once, in any combination, counted by
-// engineNestingDepth (defines.h): OLD_HW (DM42) 1, NEW_HW (DM42n/DMCP5) 3, host 4.
-// The DM42's measured stack use leaves it the least room.
-const MAX_ENGINE_NESTING_DEPTH: u16 = if (dmcp_build and old_hw) 1 else if (dmcp_build) 3 else 4;
 
 const FLAG_ASLIFT: u32 = 0xc023;
 const FLAG_INTING: u32 = 0xc025;
@@ -145,9 +141,9 @@ extern var currentKeyCode: u8;
 extern var dynamicMenuItem: i16;
 extern var currentSolverNestingDepth: u16;
 extern var engineNestingDepth: u16;
+extern var engineNestingWasRefused: bool;
 extern var programRunStop: u8;
 extern var thereIsSomethingToUndo: bool;
-extern fn engineNestingRefused(isPlot: bool) callconv(.c) bool;
 extern var currentSolverStatus: u16;
 extern var currentSolverProgram: u16;
 extern var currentSolverVariable: u16;
@@ -362,13 +358,14 @@ fn _fnIntegrate(labelOrVariable: u16, XY: bool_t) linksection(runtime.code_secti
         var ulim: real_t = undefined;
         var llim: real_t = undefined;
         var res: real_t = undefined;
-        if (engineNestingRefused(false)) {
+        if (solve_owned.engineNestingRefused(false)) {
             return;
         }
         real34ToReal(registerReal34Ptr(@bitCast(RESERVED_VARIABLE_ACC)), &acc);
         real34ToReal(registerReal34Ptr(@bitCast(RESERVED_VARIABLE_ULIM)), &ulim);
         real34ToReal(registerReal34Ptr(@bitCast(RESERVED_VARIABLE_LLIM)), &llim);
         const regist: calcRegister_t = @bitCast(labelOrVariable); // at this point, it is a register variable
+        const outerImage = runtime.keepUndoImage();
         saveForUndo();
         realSetPositiveSign(&acc);
         if (real34CompareEqual(registerReal34Ptr(@bitCast(RESERVED_VARIABLE_ULIM)), registerReal34Ptr(@bitCast(RESERVED_VARIABLE_LLIM)))) {
@@ -430,7 +427,7 @@ fn _fnIntegrate(labelOrVariable: u16, XY: bool_t) linksection(runtime.code_secti
 
         convertRealToReal34ResultRegister(&res, REGISTER_X);
         convertRealToReal34ResultRegister(&acc, REGISTER_Y);
-        if (lastErrorCode != ERROR_SOLVER_ABORT) {
+        if (lastErrorCode != ERROR_SOLVER_ABORT and !engineNestingWasRefused) {
             temporaryInformation = TI_INTEGRAL;
         } else {
             // The abort halts the program; PGM_WAITING lets an outer engine stop
@@ -438,6 +435,7 @@ fn _fnIntegrate(labelOrVariable: u16, XY: bool_t) linksection(runtime.code_secti
             programRunStop = PGM_WAITING;
         }
         adjustResult(REGISTER_X, false, false, REGISTER_X, -1, -1);
+        runtime.restoreUndoImage(outerImage);
     } else {
         displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
         runtime.infoUnexpectedParameter("In function _fnIntegrate:", labelOrVariable);
@@ -1045,7 +1043,7 @@ pub export fn integrate(regist: calcRegister_t, a: *const real_t, b: *const real
     setSystemFlag(FLAG_INTING);
     clearSystemFlag(FLAG_SOLVING);
     engineNestingDepth += 1;
-    if (engineNestingDepth > MAX_ENGINE_NESTING_DEPTH) { // too deep: skip the heavy frame. _fnIntegrate refuses on the same terms at entry
+    if (runtime.MAX_ENGINE_NESTING_DEPTH > 1 and engineNestingDepth > runtime.MAX_ENGINE_NESTING_DEPTH) { // too deep: skip the heavy frame. _fnIntegrate refuses on the same terms at entry
         realSetZero(res);
         programRunStop = PGM_WAITING;
         thereIsSomethingToUndo = false;
@@ -1061,6 +1059,7 @@ pub export fn integrate(regist: calcRegister_t, a: *const real_t, b: *const real
     currentSolverNestingDepth -= 1;
     if (currentSolverNestingDepth == 0) {
         clearSystemFlag(FLAG_INTING);
+        clearSystemFlag(FLAG_SOLVING); // set where the function runs EIGVAL, a sum, a product or a solver
     } else if (was_solving) {
         clearSystemFlag(FLAG_INTING);
         setSystemFlag(FLAG_SOLVING);

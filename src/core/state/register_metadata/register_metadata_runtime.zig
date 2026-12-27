@@ -80,6 +80,7 @@ pub const ITM_M_DIM: u16 = 1526;
 pub const ITM_STOMAX: u16 = 1430;
 pub const ITM_STOMIN: u16 = 1545;
 pub const ITM_SOLVE: u16 = 1608;
+pub const ITM_CSOLVE: u16 = 2733;
 pub const ITM_STOCFG: u16 = 1611;
 pub const ITM_Tex: u16 = 1625;
 pub const ITM_XtoALPHA: u16 = 2785; // items.h: 2785 (fnXToAlpha). 1645 was fnXToAlphaOld, making isFunctionAllowingNewVariable match the deprecated x->alpha instead of the current one.

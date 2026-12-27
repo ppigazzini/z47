@@ -12,6 +12,12 @@ pub fn implementation(comptime runtime: type) type {
             return runtime.calcMode == runtime.CM_PLOT_STAT or runtime.calcMode == runtime.CM_GRAPH;
         }
 
+        // True while a program runs in a mode an engine sets: CM_GRAPH and CM_PLOT_STAT under a plot,
+        // CM_NO_UNDO under the complex solver. Its steps work as in CM_NORMAL.
+        fn programRunsInEngineMode() bool {
+            return (isGraphMode() or runtime.calcMode == runtime.CM_NO_UNDO) and runtime.programRunStop == runtime.PGM_RUNNING;
+        }
+
         fn itemIsUppercaseLetter(item: i32) bool {
             return item >= runtime.ITM_A and item <= runtime.ITM_Z;
         }
@@ -1927,7 +1933,7 @@ pub fn implementation(comptime runtime: type) type {
             // a programmed HPLOT) needs the normal ENTER dup, not the empty
             // interactive-graph case: both modes drop ENTER on the floor, so a program
             // that reached one of them lost every stack lift its steps asked for.
-            const effective_calc_mode: u8 = if (isGraphMode() and runtime.programRunStop == runtime.PGM_RUNNING) runtime.CM_NORMAL else runtime.calcMode;
+            const effective_calc_mode: u8 = if (programRunsInEngineMode()) runtime.CM_NORMAL else runtime.calcMode;
             if (effective_calc_mode != runtime.CM_NORMAL) { // in CM_NORMAL the softmenu isn't touched
                 runtime.doRefreshSoftMenu = true;
             }
@@ -2513,7 +2519,7 @@ pub fn implementation(comptime runtime: type) type {
                 runtime.addItemToNimBuffer(runtime.ITM_EXIT1); // Allow COMPLEX from NIM
             }
 
-            if (runtime.calcMode == runtime.CM_NORMAL or (isGraphMode() and runtime.programRunStop == runtime.PGM_RUNNING) or (runtime.calcMode == runtime.CM_NIM and complex_type == key_complex)) {
+            if (runtime.calcMode == runtime.CM_NORMAL or programRunsInEngineMode() or (runtime.calcMode == runtime.CM_NIM and complex_type == key_complex)) {
                 var sdataTypeX: u8 = @intCast(runtime.getRegisterDataType(runtime.REGISTER_X));
                 var sdataAtagX: u8 = @intCast(runtime.getRegisterAngularMode(runtime.REGISTER_X));
                 var sdataTypeY: u8 = @intCast(runtime.getRegisterDataType(runtime.REGISTER_Y));

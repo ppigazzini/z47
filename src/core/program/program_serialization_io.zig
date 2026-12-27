@@ -28,7 +28,6 @@ const ioModeWrite: c_int = 1;
 const ioModeRead: c_int = 0;
 
 const ERROR_OUT_OF_RANGE: u8 = 8;
-const ERROR_RAM_FULL: u8 = 11;
 const ERROR_INVALID_CORRUPTED_DATA: u8 = 18;
 const ERROR_CANNOT_READ_FILE: u8 = 35;
 const ERROR_CANNOT_WRITE_FILE: u8 = 55;
@@ -114,7 +113,7 @@ extern fn moreInfoOnError(m1: [*:0]const u8, m2: [*c]const u8, m3: ?[*:0]const u
 extern fn xcopy(dest: ?*anyopaque, source: ?*const anyopaque, n: u32) ?*anyopaque;
 extern fn readLine(line: [*c]u8, maxLen: usize) void;
 extern fn ioFileSeek(position: u32) void;
-extern fn getFreeRamMemory() u32;
+extern fn programMemoryError(sizeInBytes: u32) u8;
 
 // power_check_screen is a DMCP function-table entry, not a link symbol;
 // dmcp_rom's powerCheckScreen calls it on firmware and answers on host.
@@ -338,8 +337,9 @@ pub fn displayReadError() void {
     displayCalcErrorMessage(ERROR_CANNOT_READ_FILE, ERR_REGISTER_LINE);
 }
 
-pub fn displayRamFullError() void {
-    displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
+/// The error programMemoryError returned for a program that does not fit.
+pub fn displaySizeError(size_error: u8) void {
+    displayCalcErrorMessage(size_error, ERR_REGISTER_LINE);
 }
 
 pub fn displayCorruptedDataError() void {
@@ -365,8 +365,8 @@ pub fn displayStructureNotNumbered() void {
     displayCalcErrorMessage(ERROR_STRUCTURE_NOT_NUMBERED, ERR_REGISTER_LINE);
 }
 
-pub fn getFreeRamMemoryBytes() u32 {
-    return getFreeRamMemory();
+pub fn programMemoryErrorOf(size_in_bytes: u32) u8 {
+    return programMemoryError(size_in_bytes);
 }
 
 pub fn seekLoadFileStart() void {

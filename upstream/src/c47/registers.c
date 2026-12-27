@@ -2697,6 +2697,7 @@ bool_t isFunctionAllowingNewVariable(uint16_t op) {
     case ITM_M_DIM:
     case ITM_MVAR:
     case ITM_SOLVE:
+    case ITM_CSOLVE:
     case ITM_PLTf:
     case ITM_F1DRV:
     case ITM_F2DRV:

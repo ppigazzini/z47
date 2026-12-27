@@ -78,8 +78,8 @@ Out: EC=0 RX=Real:"22.36627204212922171066204252273301"
 ;Accurate          22.366272042129221710662042522284984608062778440744330059753   15 points at x/10^6
 
 In:  FL_ASLIFT=1 AM=RAD RX=Real:"0.999" PGM="Yd"
-Out: EC=0 RX=Real:"11177.54165587148198546944777947235"
-;Accurate          11177.541655871481985468424452107403513484099881092339034363   15 points at x/10^5
+Out: EC=0 RX=Real:"11177.54165587148198546842505633835"
+;Accurate          11177.541655871481985468424452107403513484099881092339034363   15 points at x/10^6
 
 ;=======================================================================================================================
 ; tan x at x = 1.5 radians, a twentieth from the pole at pi/2, where the function climbs through 200 per unit and
@@ -107,8 +107,8 @@ Out: EC=0 RX=Real:"-0.8268795405320025602558874291063580"
 
 ;=======================================================================================================================
 ; e^x + 1E20 at x = 1. Adding a constant changes no derivative, so both are still e, but the offset takes 21 of the 34
-; digits of every sample before they are differenced. 13 digits is all this function has left to give. No two steps
-; ever agree here, so this is the case the closest pair fallback answers, and the step it names is the coarsest one.
+; digits of every sample before they are differenced. 13 digits is all this function has left to give. The rounding
+; error of the samples is larger than the difference of the first two steps, so the coarsest step is the answer.
 ;=======================================================================================================================
 In:  FL_ASLIFT=1 RX=Real:"1" PGM="Xg"
 Out: EC=0 RX=Real:"2.718281828459351787101787101787102"
@@ -146,11 +146,39 @@ In:  FL_ASLIFT=1 RX=Real:"100" PGM="Xa"
 Out: EC=0 RX=Real:"2.688117141816135448412625551580077E+43"
 ;Accurate          2.6881171418161354484126255515800135873611118773741922415191E+43   15 points at x/10^4
 
-; a tiny point. h starts at 1E-31 and the answer, e^1E-30, differs from 1 only in its 31st digit. The engine returns
-; exactly 1, which is right to 30 digits and wrong in the 31st: the term the step cannot resolve.
+; a tiny point. The answer, e^1E-30, differs from 1 only in its 31st digit. A step relative to x is too small to show
+; that digit, so for a small x the first step is near 0.01.
 In:  FL_ASLIFT=1 RX=Real:"1E-30" PGM="Xa"
-Out: EC=0 RX=Real:"1"
-;Accurate          1.0000000000000000000000000000010000000000000000000000000000   15 points at x/10
+Out: EC=0 RX=Real:"1.000000000000000000000000000000988"
+;Accurate          1.0000000000000000000000000000010000000000000000000000000000   15 points at 1/100
+
+; the second derivative of e^x at small points. Samples taken with a step relative to x differ only in their last
+; digits there, and two such estimates can agree by chance.
+In:  FL_ASLIFT=1 RX=Real:"0.1" PGM="Ya"
+Out: EC=0 RX=Real:"1.105170918075647624811707826481830"
+;Accurate          1.1051709180756476248117078264902466682245471947375187187929   15 points at 1/100
+
+In:  FL_ASLIFT=1 RX=Real:"0.02" PGM="Ya"
+Out: EC=0 RX=Real:"1.020201340026755810160143920491906"
+;Accurate          1.0202013400267558101601439204831514353035089911939255772742   15 points at 2/100
+
+In:  FL_ASLIFT=1 RX=Real:"0.0001" PGM="Ya"
+Out: EC=0 RX=Real:"1.000100005000166670833416668071812"
+;Accurate          1.0001000050001666708334166680555753970734154541721783810346   15 points at 1/100
+
+In:  FL_ASLIFT=1 RX=Real:"1E-30" PGM="Ya"
+Out: EC=0 RX=Real:"0.9999999999999999999999999999984444"
+;Accurate          1.0000000000000000000000000000010000000000000000000000000000   15 points at 1/100
+
+; the second derivative of sin x, -sin x, at a small point
+In:  FL_ASLIFT=1 AM=RAD RX=Real:"0.01" PGM="Yf"
+Out: EC=0 RX=Real:"-0.009999833334166664682542438269022506"
+;Accurate          -0.009999833334166664682542438269099729038964385360169151033   15 points at 1/100
+
+; ln x varies over a range near x, so the ladder takes the points closer in than the first step
+In:  FL_ASLIFT=1 RX=Real:"0.01" PGM="Yb"
+Out: EC=0 RX=Real:"-10000.00000000000000000000001245870"
+;Accurate          -10000                                                         15 points at x/1000
 
 ; sin at 0, where the relative step collapses again and the samples run over two whole periods. Pairing symmetric
 ; samples makes the exactly zero second derivative cancel before coefficient accumulation.

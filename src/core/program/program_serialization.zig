@@ -35,8 +35,9 @@ pub fn loadProgram() void {
     }
     const loaded_version = header.loaded_version;
     const program_size_in_bytes = header.program_size_in_bytes;
-    if (programTooLarge(program_size_in_bytes)) {
-        runtime.displayRamFullError();
+    const size_error = programTooLarge(program_size_in_bytes);
+    if (size_error != runtime.ERROR_NONE) {
+        runtime.displaySizeError(size_error);
         return;
     }
     // First pass: screen the file before loading anything, so a refusal needs no rollback.
@@ -62,9 +63,11 @@ pub fn loadProgram() void {
 
 // Refuse what cannot fit, before reserving anything. The second bound is the program area's own accounting: freeProgramBytes is a uint16_t,
 // and addSpaceAfterPrograms() takes a uint16_t size, so a larger claim would reserve only its low 16 bits while the read loop writes them all.
-fn programTooLarge(program_size_in_bytes: u32) bool {
-    return @as(u64, program_size_in_bytes) + 2 > @as(u64, runtime.freeProgramBytes) + runtime.getFreeRamMemoryBytes() or
-        @as(u64, program_size_in_bytes) + 2 > 0xFFFF;
+fn programTooLarge(program_size_in_bytes: u32) u8 {
+    if (@as(u64, program_size_in_bytes) + 2 > 0xFFFF) {
+        return runtime.ERROR_RAM_FULL;
+    }
+    return runtime.programMemoryError(program_size_in_bytes + 2 -| runtime.freeProgramBytes);
 }
 
 fn programLoaded() void {
@@ -134,7 +137,7 @@ fn programMemoryMoved(old_begin_of_program_memory: usize) void {
 /// after the last one, and returns the free space where the bytes are received
 /// for loadProgramBytes, so the program needs no second copy in RAM.
 /// firstFreeProgramByte and the programs are not changed, so releaseProgramBytes
-/// can give the space back. Null, with ERROR_RAM_FULL shown and nothing changed,
+/// can give the space back. Null, with the error shown and nothing changed,
 /// when the program does not fit.
 pub export fn reserveProgramBytes(pgmSizeInByte: u32) callconv(.c) ?[*]u8 {
     const claim: u64 = @as(u64, pgmSizeInByte) + 2 * PROGRAM_ROOM_GAP;
@@ -142,8 +145,9 @@ pub export fn reserveProgramBytes(pgmSizeInByte: u32) callconv(.c) ?[*]u8 {
 
     // addSpaceAfterPrograms takes a u16 size, and freeProgramBytes, a u16 too,
     // must have room for the request plus up to one block of rounding.
-    if (claim > @as(u64, runtime.freeProgramBytes) + runtime.getFreeRamMemoryBytes() or claim + space_owned.toBytes(1) > 0xFFFF) {
-        runtime.displayRamFullError();
+    const size_error = if (claim + space_owned.toBytes(1) > 0xFFFF) runtime.ERROR_RAM_FULL else runtime.programMemoryError(@intCast(claim -| runtime.freeProgramBytes));
+    if (size_error != runtime.ERROR_NONE) {
+        runtime.displaySizeError(size_error);
         return null;
     }
     roomSavedBlocks = runtime.getRamSizeInBlocks() - runtime.toC47MemPtr(runtime.beginOfProgramMemory);
@@ -198,8 +202,9 @@ pub export fn loadProgramBytes(bytes: [*]const u8, pgmSizeInByte: u32, version: 
         runtime.moreInfo("In function loadProgramBytes:", "the program version is too old.");
         return false;
     }
-    if (programTooLarge(pgmSizeInByte)) {
-        runtime.displayRamFullError();
+    const size_error = programTooLarge(pgmSizeInByte);
+    if (size_error != runtime.ERROR_NONE) {
+        runtime.displaySizeError(size_error);
         return false;
     }
     runtime.programBytes = bytes;

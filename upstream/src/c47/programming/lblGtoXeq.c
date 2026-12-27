@@ -889,11 +889,12 @@ int16_t executeOneStep(uint8_t *step) {
       return 0;
     }
 
-    case ITM_SOLVE: {     //  1608
+    case ITM_SOLVE:       //  1608
+    case ITM_CSOLVE: {    //  2733
       currentSolverStatus &= ~SOLVER_STATUS_USES_FORMULA;
       _executeOp(step, op, PARAM_REGISTER);
       if(temporaryInformation == TI_SOLVER_FAILED) {
-        if(lastErrorCode == ERROR_SOLVER_ABORT) {   // abort: keep the error so the loop halts on the SOLVE step (like INT); no not-found skip
+        if(lastErrorCode == ERROR_SOLVER_ABORT || lastErrorCode == ERROR_NESTING_TOO_DEEP) {   // abort: keep the error so the loop halts on the SOLVE step (like INT); no not-found skip
           return 0;
         }
         lastErrorCode = ERROR_NONE;
@@ -1117,7 +1118,7 @@ stopProgram:
   if(programRunStop == PGM_RUNNING && !nestedEngine) {
     programRunStop = PGM_STOPPED;
   }
-  if(lastErrorCode != ERROR_NONE && !nestedEngine) {
+  if(lastErrorCode != ERROR_NONE && !nestedEngine && engineNestingDepth == 0) {
     thereIsSomethingToUndo = false;  // a top-level program stopped by an error leaves the stack at the error point; its launcher (XEQ, R/S) must not undo it to the pre-run state
   }
   if(programRunStop != PGM_RUNNING) {

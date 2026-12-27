@@ -156,8 +156,6 @@ const ITM_GD: u16 = 1478;
 const ITM_LOG2: u16 = 68;
 const ITM_LOG10: u16 = 71;
 const ITM_LN: u16 = 69;
-const ITM_Max: u16 = 2654;
-const ITM_Min: u16 = 2655;
 const ITM_WM1: u16 = 1637;
 const ITM_GAMMAX: u16 = 1664;
 const ITM_SQUAREROOTX: u16 = 61;
@@ -188,6 +186,7 @@ const ITM_Un: u16 = 1627;
 const ITM_RCL: i16 = 51;
 const ITM_MAX: u16 = 103;
 const ITM_MIN: u16 = 104;
+const ITM_EML: u16 = 2597;
 const ITM_CALC: u16 = 1767;
 const ITM_DRAW: u16 = 2372;
 const ITM_FPHERE: u16 = 2377;
@@ -477,8 +476,8 @@ const functionAlias = [_]functionAlias_t{
     .{ .name = "log10", .opCode = ITM_LOG10 },
     .{ .name = "log", .opCode = ITM_LOG10 },
     .{ .name = "log2", .opCode = ITM_LOG2 },
-    .{ .name = "MAX", .opCode = ITM_Max },
-    .{ .name = "MIN", .opCode = ITM_Min },
+    .{ .name = "MAX", .opCode = ITM_MAX },
+    .{ .name = "MIN", .opCode = ITM_MIN },
     .{ .name = "W" ++ "\xa1\x6b" ++ "\xa1\x61", .opCode = ITM_WM1 }, // W STD_SUP_MINUS STD_SUP_1
     .{ .name = "W^-1", .opCode = ITM_WM1 },
     .{ .name = "\x83\x93", .opCode = ITM_GAMMAX }, // STD_GAMMA
@@ -1293,7 +1292,7 @@ fn _runMonadicFunction(mvarBuffer: [*c]align(4) u8, item: u16) linksection(runti
 
 pub export fn isDyadicFunction(item: u16) linksection(runtime.code_section) callconv(.c) bool {
     switch (item) {
-        PARSER_OPERATOR_ITM_YX, ITM_COMB, ITM_PERM, ITM_YX, ITM_LOGXY, ITM_ADD, ITM_SUB, ITM_MULT, ITM_DIV, ITM_IDIV, ITM_MOD, ITM_MAX, ITM_MIN, ITM_RMD, ITM_HN, ITM_HNP, ITM_Lm, ITM_LmALPHA, ITM_Pn, ITM_Tn, ITM_Un, ITM_atan2, ITM_XTHROOT => {
+        PARSER_OPERATOR_ITM_YX, ITM_COMB, ITM_PERM, ITM_YX, ITM_LOGXY, ITM_ADD, ITM_SUB, ITM_MULT, ITM_DIV, ITM_IDIV, ITM_MOD, ITM_MAX, ITM_MIN, ITM_EML, ITM_RMD, ITM_HN, ITM_HNP, ITM_Lm, ITM_LmALPHA, ITM_Pn, ITM_Tn, ITM_Un, ITM_atan2, ITM_XTHROOT => {
             return true;
         },
         else => {
@@ -1421,6 +1420,12 @@ fn _processOperator(func: u16, mvarBuffer: [*c]align(4) u8) linksection(runtime.
             return;
         }
 
+        // factorial
+        if (func == PARSER_OPERATOR_ITM_XFACT) {
+            _runEqFunction(mvarBuffer, ITM_XFACT);
+            return;
+        }
+
         // stack is empty
         if (opStackTop == 0) {
             opStack[0] = func;
@@ -1430,13 +1435,8 @@ fn _processOperator(func: u16, mvarBuffer: [*c]align(4) u8) linksection(runtime.
         // other cases
         var i: u32 = opStackTop;
         while (i > 0) : (i -= 1) {
-            // factorial
-            if (func == PARSER_OPERATOR_ITM_XFACT) {
-                _runEqFunction(mvarBuffer, ITM_XFACT);
-                return;
-            }
             // push an operator
-            else if ((_operatorPriority(opStack[i - 1]) < 4) // parenthesis
+            if ((_operatorPriority(opStack[i - 1]) < 4) // parenthesis
             or (_operatorPriority(opStack[i - 1]) & (~@as(u32, 1))) > (_operatorPriority(func) & (~@as(u32, 1))) // higher priority
             or ((_operatorPriority(opStack[i - 1]) & (~@as(u32, 1))) == (_operatorPriority(func) & (~@as(u32, 1))) and (_operatorPriority(func) & 1) != 0)) { // same priority and right-associative
                 if (i < PARSER_OPERATOR_STACK_SIZE) {
@@ -1461,6 +1461,23 @@ fn _processOperator(func: u16, mvarBuffer: [*c]align(4) u8) linksection(runtime.
     } else {
         displayCalcErrorMessage(ERROR_EQUATION_TOO_COMPLEX, ERR_REGISTER_LINE);
         moreInfoOnError("In function _processOperator:", "operator stack overflow!", null, null);
+    }
+}
+
+// The end of the first argument of a function: the operators after the opening parenthesis are run, so that the argument is one value.
+fn _processSeparator(mvarBuffer: [*c]align(4) u8) linksection(runtime.code_section) void {
+    const opStack = PARSER_OPERATOR_STACK(mvarBuffer);
+    var i: usize = PARSER_OPERATOR_STACK_SIZE;
+    while (i > 0) {
+        i -= 1;
+        const func = opStack[i];
+        if (func != 0) {
+            if (_operatorPriority(func) < 4) { // the parenthesis, the vertical bar or the function itself
+                return;
+            }
+            _runEqFunction(mvarBuffer, if (func == PARSER_OPERATOR_ITM_YX) ITM_YX else func);
+            opStack[i] = 0;
+        }
     }
 }
 
@@ -1634,7 +1651,7 @@ fn _parseWord(strPtr: [*c]u8, parseMode: u16, parserHint: u16, mvarBuffer: [*c]a
                 } else if (compareString("=", strPtr, CMP_BINARY) == 0) {
                     _processOperator(PARSER_OPERATOR_ITM_EQUAL, mvarBuffer);
                 } else if (compareString(":", strPtr, CMP_BINARY) == 0) {
-                    // label or parameter separator will be skipped
+                    _processSeparator(mvarBuffer);
                 } else {
                     displayBugScreen(bugScreenUnknownOperator);
                 }
@@ -1738,6 +1755,9 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
         while (strPtr[0] == ' ') {
             afterSpace = true;
             strPtr += 1;
+        }
+        if (strPtr[0] == 0) { // spaces at the end
+            break;
         }
 
         sw: switch (strPtr[0]) {
@@ -1911,7 +1931,7 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
                     afterSpace = false;
                     inExponent = false;
                     exponentSignCanOccur = false;
-                } else if (afterClosingParenthesis and strPtr[0] != ':') {
+                } else if (afterClosingParenthesis) {
                     afterClosingParenthesis = false;
                     unaryMinusCanOccur = false;
                     afterSpace = false;
@@ -1929,6 +1949,10 @@ pub export fn parseEquation(equationId: u16, parseMode: u16, buffer: [*c]u8, mva
                     afterSpace = false;
                     inExponent = false;
                     exponentSignCanOccur = false;
+                } else if (strPtr[0] == ':') { // the second argument can start with a minus sign
+                    unaryMinusCanOccur = true;
+                } else if (strPtr[0] == '!') { // a factorial is a value, as a closing parenthesis is
+                    afterClosingParenthesis = true;
                 }
 
                 if (compareString("|)", buffer, CMP_BINARY) != 0) {

@@ -201,6 +201,7 @@ const ITM_REG_Z = 529;
 const ITM_RNORM = 1574;
 const ITM_SKIP = 1603;
 const ITM_SOLVE = 1608;
+const ITM_CSOLVE = 2733;
 const ITM_PLTf = 2734;
 const ITM_F1DRV = 2883;
 const ITM_F2DRV = 2884;
@@ -885,7 +886,7 @@ fn _tamProcessInput(item: u16) void {
             } else if (tam.mode == TM_LBLONLY) {
                 frontier_softmenus.showSoftmenu(-MNU_TAMLBLONLY);
             } else if (tam.mode == TM_SOLVE) {
-                if ((tam.function == ITM_SOLVE or tam.function == ITM_PLTf or tam.function == ITM_F1DRV or tam.function == ITM_F2DRV) and calcMode == CM_PEM) {
+                if ((tam.function == ITM_SOLVE or tam.function == ITM_CSOLVE or tam.function == ITM_PLTf or tam.function == ITM_F1DRV or tam.function == ITM_F2DRV) and calcMode == CM_PEM) {
                     frontier_softmenus.showSoftmenu(-MNU_TAMVARONLY);
                 } else {
                     frontier_softmenus.showSoftmenu(-MNU_TAMLBLONLY);
@@ -1172,7 +1173,7 @@ fn _tamProcessInput(item: u16) void {
             maxDigits = _tamMaxDigits(max2);
         }
     } else if (item == ITM_COLON) {
-        if ((tam.mode == TM_LABEL) or (tam.mode == TM_LBLONLY) or (tam.mode == TM_KEY) or ((tam.mode == TM_SOLVE) and ((tam.function != ITM_SOLVE and tam.function != ITM_F1DRV and tam.function != ITM_F2DRV) or calcMode != CM_PEM))) {
+        if ((tam.mode == TM_LABEL) or (tam.mode == TM_LBLONLY) or (tam.mode == TM_KEY) or ((tam.mode == TM_SOLVE) and ((tam.function != ITM_SOLVE and tam.function != ITM_CSOLVE and tam.function != ITM_F1DRV and tam.function != ITM_F2DRV) or calcMode != CM_PEM))) {
             if (!tam.colon) {
                 frontier_softmenus.showSoftmenu(-MNU_TAMLOCALLABEL);
             }
@@ -1639,7 +1640,7 @@ pub export fn tamEnterMode(funcIn: i16) callconv(.c) void {
             frontier_softmenus.showSoftmenu(-MNU_TAMMENU);
         },
         TM_SOLVE => {
-            if ((func == ITM_SOLVE or func == ITM_PLTf or func == ITM_F1DRV or func == ITM_F2DRV) and calcMode == CM_PEM) {
+            if ((func == ITM_SOLVE or func == ITM_CSOLVE or func == ITM_PLTf or func == ITM_F1DRV or func == ITM_F2DRV) and calcMode == CM_PEM) {
                 frontier_softmenus.showSoftmenu(-MNU_TAMVARONLY);
             } else {
                 frontier_softmenus.showSoftmenu(-MNU_TAMLBLONLY);

@@ -46,7 +46,7 @@ distributions/poisson	frontier	port	symbol
 distributions/t	frontier	port	symbol
 distributions/uniform	frontier	port	symbol
 distributions/weibull	frontier	port	symbol
-error	core/persist/calc_state_text;core/persist/word_scan;core/state/base/error_report;shell/distributions/distribution_runtime;shell/error	port	symbol
+error	core/memory/memory;core/persist/calc_state_text;core/persist/word_scan;core/program/program_serialization_io;core/state/base/error_report;shell/distributions/distribution_runtime;shell/error	port	symbol
 flags	core/state/flags	port	symbol
 fonts	core/text/fonts;core/text/glyph_font_search	port	symbol
 fractions	shell/convert/fractions	port	symbol
@@ -227,7 +227,7 @@ solver/solve	core/analysis/solve;core/analysis/solve_owned	port	symbol
 solver/sumprod	core/analysis/solve;core/analysis/sumprod	port	symbol
 solver/tvm	core/analysis/solve;core/analysis/tvm	port	symbol
 sort	abi/glyph_code;shell/display/sort	port	symbol
-stack	core/state/stack;core/state/stack/stack_descriptor;core/state/stack/stack_mutation;core/state/stack/stack_undo	port	symbol
+stack	core/analysis/solve_runtime;core/state/stack;core/state/stack/stack_descriptor;core/state/stack/stack_mutation;core/state/stack/stack_undo	port	symbol
 stats	shell/stats	port	symbol
 statusBar	shell/display/statusbar/status_bar	port	symbol
 store	shell/store;shell/store_register_range	port	symbol

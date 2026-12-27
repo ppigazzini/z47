@@ -146,6 +146,7 @@ pub const FLAG_PRTACT: i32 = 0xc020;
 pub const FLAG_AUTOVALID: i32 = 0x8070; // VALID runs by itself on leaving the program editor
 pub const NOPARAM: u16 = 9876;
 pub const ERROR_NONE: u8 = 0;
+pub const ERROR_RAM_FULL: u8 = 11;
 pub const ITM_PRINTERPROG: i16 = 1713;
 /// print.h's `list` argument: PROG lists a program, ALPHA lists the alpha register.
 pub const PROG: bool = false;
@@ -245,8 +246,8 @@ pub fn displayReadError() void {
     io_owned.displayReadError();
 }
 
-pub fn displayRamFullError() void {
-    io_owned.displayRamFullError();
+pub fn displaySizeError(size_error: u8) void {
+    io_owned.displaySizeError(size_error);
 }
 
 pub fn displayCorruptedDataError() void {
@@ -262,8 +263,9 @@ pub fn moreInfo(where: [*:0]const u8, what: [*:0]const u8) void {
 /// one per call, instead of from the open file.
 pub var programBytes: ?[*]const u8 = null;
 
-pub fn getFreeRamMemoryBytes() u32 {
-    return io_owned.getFreeRamMemoryBytes();
+/// memory.zig's check that program memory can grow by size_in_bytes.
+pub fn programMemoryError(size_in_bytes: u32) u8 {
+    return io_owned.programMemoryErrorOf(size_in_bytes);
 }
 
 pub fn seekLoadFileStart() void {

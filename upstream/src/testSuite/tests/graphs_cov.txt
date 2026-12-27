@@ -44,7 +44,21 @@ In:  FL_ASLIFT=1 RZ=Real:"-5" RY=Real:"5" RX=Stri:"SIN(X)" PGM="G1"
 Out: EC=0
 Func: fnHashBmpCov
 In:  FARG=1
-Out: EC=0 RX=Stri:"8AD86BE33DBF00F603ED1DA6B3F4823C09BFBE9205B8E49A7653ED953DBC8EB2"
+Out: EC=0 RX=Stri:"0CD3015F8F6E9FAF9D6C91F05FB79CC5A2076F24E5E7D1A46F90B4805E5EC464"
+
+; SIN(X) with the limits in the other sequence: the same curve and axes. Only the down-X and up-X keys differ, which show the two limits as entered
+Func: fnEqSetCov
+In:  FARG=0
+Out: EC=0
+Func: fnBmpNameCov
+In:  FARG=1
+Out: EC=0
+Func: fnExecute
+In:  FL_ASLIFT=1 RZ=Real:"5" RY=Real:"-5" RX=Stri:"SIN(X)" PGM="G1"
+Out: EC=0
+Func: fnHashBmpCov
+In:  FARG=1
+Out: EC=0 RX=Stri:"96206B02CE4F6882B7D0FD451414CBB6CE807FA61A146F6C6A4CE2F788719CD5"
 
 ; program plot (G2: PGMPLT ->00, PLTf 'x', SNAP): label name from R00, plot variable 'x' sacrificial, range [-5,5] from the stack
 Func: fnBmpNameCov

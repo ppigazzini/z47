@@ -26,6 +26,7 @@ void oracle_undo(void);
 #define fnShuffle oracle_fnShuffle
 #define fnFillStack oracle_fnFillStack
 #define fnGetStackSize oracle_fnGetStackSize
+#define undoImageInUse oracle_undoImageInUse
 #define saveForUndo oracle_saveForUndo
 #define fnUndo oracle_fnUndo
 #define undo oracle_undo

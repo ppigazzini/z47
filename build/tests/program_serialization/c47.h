@@ -135,7 +135,7 @@ void resizeProgramMemory(uint16_t newSizeInBlocks);
 bool_t isAtEndOfProgram(const uint8_t *step);
 bool_t isAtEndOfPrograms(const uint8_t *step); // .END.
 uint8_t *findNextStep(uint8_t *step);
-uint32_t getFreeRamMemory(void);
+uint8_t programMemoryError(uint32_t sizeInBytes);
 void displayCalcErrorMessage(uint8_t errorCode, calcRegister_t errMessageRegisterLine);
 void moreInfoOnError(const char *m1, const char *m2, const char *m3, const char *m4);
 void *xcopy(void *dest, const void *source, uint32_t n);

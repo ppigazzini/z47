@@ -1,0 +1,138 @@
+;*******************************************************************************************************************************
+;** Coverage: CSOLVE, the complex solver for a program. fnCSolve -> fnComplexSolver() in solver/graph.c, with the program run **
+;** at each trial value. The programs are loaded by fnLoadCsolvePgmsCov and run by XEQ. The two guesses are in Y and X, the   **
+;** root is in X. Each driver stores the root to R01 after CSOLVE, so R01 keeps the value of the case where an error stops    **
+;** the program. The expected roots are exact, or are calculated outside the calculator by Newton's method to 60 digits.      **
+;*******************************************************************************************************************************
+In: AM=RAD FL_SPCRES=0 FL_CPXRES=0 SD=0 RMODE=0 IM=2compl SS=8 WS=64
+
+Func: fnLoadCsolvePgmsCov
+In:  FARG=0
+Out: EC=0
+
+; z^2+4 has the roots +/-2i; the four values above the guesses stay on the stack above the results
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CD4" R01=Real:"-1" RB=Real:"74" RA=Real:"73" RT=Real:"72" RZ=Real:"71" RY=Real:"1" RX=Real:"5"
+Out: EC=0 RX=Cplx:"0 i -2" R01=Cplx:"0 i -2" RA=Real:"71" RB=Real:"72" RC=Real:"73" RD=Real:"74"
+
+; equal guesses: the solver adds 1 to the second
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CD4" RY=Real:"3" RX=Real:"3"
+Out: EC=0 RX=Cplx:"0 i -2"
+
+; z e^z + 1 = 0: z = W(-1) = -0.318... -/+ 1.337...i
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDE" RY=Real:"1" RX=Real:"5"
+Out: EC=0 RX=Cplx:"-0.3181315052047641353126542515876645 i -1.337235701430689408901162143193711"
+
+; sin z = 2: z = pi/2 -/+ i ln(2+sqrt(3)). The solve runs in radians, and DEG is the angular mode again after it
+Func: fnExecute
+In:  FL_ASLIFT=1 AM=DEG PGM="CDS" RY=Real:"1" RX=Real:"5"
+Out: EC=0 AM=DEG RX=Cplx:"1.570796326794896619231321691639751 i -1.316957896924816708625046347307968"
+
+; an integral inside the function: z^2 + INT(0..2) t dt = z^2 + 2 has the roots +/-i sqrt(2); the values above the guesses stay on the stack
+Func: fnExecute
+In:  FL_ASLIFT=1 AM=RAD PGM="CDI" RT=Real:"72" RZ=Real:"71" RY=Real:"1" RX=Real:"5"
+Out: EC=0 AM=RAD RX=Cplx:"0 i -1.414213562373095048801688724209698" RA=Real:"71" RB=Real:"72"
+
+; CSOLVE inside SOLVE: CMG(p) = |root of z^2+p| - 3 = sqrt(p) - 3 is zero at p = 9
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDG" RY=Real:"1" RX=Real:"20"
+Out: EC=0 RX=Real:"9"
+
+; CSOLVE and then SOLVE on one program, z^2 + p: z = +/-2i at p = 4, and p = -9 at z = 3
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDH"
+Out: EC=0 RX=Real:"-9" R01=Cplx:"0 i -2"
+
+; the same after CSOLVE is started from its menu: the status of that menu does not change the function SOLVE runs
+Func: fnCsolveMenuCov
+In:  FARG=0 FL_ASLIFT=1 R01=Real:"-1"
+Out: EC=0 RX=Real:"-9" R01=Cplx:"0 i -2"
+
+; the unknown is the variable of the operand, here the second MVAR of z^2 + p: z = +/-3i at p = 9
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDN" R01=Real:"-1"
+Out: EC=0 RX=Cplx:"0 i -3" R01=Cplx:"0 i -3"
+
+; a function with no root: the program skips the step after CSOLVE, as after SOLVE, and continues with 77 STO 02
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDK" R01=Real:"-1" R02=Real:"-1" RY=Real:"1" RX=Real:"5"
+Out: EC=0 R01=Real:"-1" R02=LonI:"77"
+
+; a guess that is not a number: ERROR_INVALID_DATA_TYPE_FOR_OP, with the stack unchanged
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CD4" R01=Real:"-1" RY=Real:"1" RX=Stri:"AB"
+Out: EC=24 R01=Real:"-1" RY=Real:"1" RX=Stri:"AB"
+
+; CSOLVE inside CSOLVE: the inner one gives sqrt(2), and z^2 + sqrt(2) has the roots +/-i 2^(1/4); the values above the outer guesses stay on the stack
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDC" R01=Real:"-1" RT=Real:"72" RZ=Real:"71" RY=Real:"1" RX=Real:"5"
+Out: EC=0 RX=Cplx:"0 i -1.189207115002721066717499970560476" R01=Cplx:"0 i -1.189207115002721066717499970560476" RA=Real:"71" RB=Real:"72"
+
+; a function that runs CSOLVE on itself exceeds MAX_ENGINE_NESTING_DEPTH: ERROR_NESTING_TOO_DEEP
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDR" R01=Real:"-1" RY=Real:"1" RX=Real:"5"
+Out: EC=66 R01=Real:"-1"
+
+; the same for SOLVE, and for an integral: ERROR_NESTING_TOO_DEEP
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDV" R01=Real:"-1" RY=Real:"1" RX=Real:"3"
+Out: EC=66 R01=Real:"-1"
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDW" R01=Real:"-1" RY=Real:"0" RX=Real:"2"
+Out: EC=66 R01=Real:"-1"
+
+; SOLVE of a program that runs a TVM key, which sets the solver variable and status: FV + 2000 = 0 for 10 periods at 5 %, PV = 1000 and the payment m in End mode.
+; The root is m = (2000 - 1000 1.05^10) 0.05 / (1.05^10 - 1), calculated outside the calculator
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="CDT" R01=Real:"-1"
+Out: EC=0 RX=Real:"29.50457496545669549980667425380775" R01=Real:"29.50457496545669549980667425380775"
+
+; after the errors the next solve runs, and the stack size of the other files is set again
+Func: fnExecute
+In:  FL_ASLIFT=1 SS=4 PGM="CD4" RY=Real:"1" RX=Real:"5"
+Out: EC=0 RX=Cplx:"0 i -2"
+
+; an integral and a derivative of 6 m, where the 6 is a sum: the engine flags are clear after each of them, which fnEngineFlagsCov checks. The integral from 0 to 2 is 12
+Func: fnEngineFlagsCov
+In:  FARG=0 FL_ASLIFT=1
+Out: EC=0 RX=Real:"12"
+
+; the derivative is 6, and the 333 above the point stays in Y
+Func: fnEngineFlagsCov
+In:  FARG=1 FL_ASLIFT=1 RY=Real:"333" RX=Real:"2"
+Out: EC=0 RX=Real:"6" RY=Real:"333"
+
+; SOLVE of 2 m - 4, where the 2 is a derivative that the function calculates: the root is 2, and the 11 and 22 above the guesses are above the four results
+Func: fnSolveStackCov
+In:  FARG=0 SS=8 FL_ASLIFT=1 RT=Real:"22" RZ=Real:"11" RY=Real:"0" RX=Real:"5"
+Out: EC=0 RX=Real:"2" RA=Real:"11" RB=Real:"22"
+
+; CSOLVE of the same function, with m on the stack below the derivative: the root is 2, and the 11 and 22 are above the four results
+Func: fnSolveStackCov
+In:  FARG=1 SS=8 FL_ASLIFT=1 RT=Real:"22" RZ=Real:"11" RY=Real:"1" RX=Real:"5"
+Out: EC=0 RX=Real:"2" RA=Real:"11" RB=Real:"22"
+
+; PLTf of z^2 + 4 from 0 to 2, a function with an ENTER: the limits and the 11 and 22 above them are the same after the plot
+Func: fnPlotStackCov
+In:  FARG=0 SS=8 FL_ASLIFT=1 RT=Real:"22" RZ=Real:"11" RY=Real:"0" RX=Real:"2"
+Out: EC=0 RX=Real:"2" RY=Real:"0" RZ=Real:"11" RT=Real:"22"
+
+; plot of a CSOLVE (PLTRTC of AN0022): the size of the imaginary part of the root of x^2 - p x + 2 against p from -2.5 to 2.5, the half ellipse sqrt(8 - p^2) / 2.
+; The display state the axis labels depend on is set first
+Func: fnPlotReset
+In:  FARG=0 AM=RAD SS=4 DSP=ALL3 FL_TRL0=1 FL_ENGOVR=0 FL_FRACT=0 GAP=3
+Out: EC=0
+Func: fnBmpNameCov
+In:  FARG=16
+Out: EC=0
+Func: fnExecute
+In:  FL_ASLIFT=1 PGM="PLTRTC"
+Out: EC=0
+Func: fnHashBmpCov
+In:  FARG=16
+Out: EC=0 RX=Stri:"A2823E12DA12B5B8A256C1529D930BC29E8CE875AC7263ABEB0C58125792CD2E"
+Func: fnPlotReset
+In:  FARG=0
+Out: EC=0

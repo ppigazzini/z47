@@ -246,6 +246,7 @@ extern uint8_t currentNumberOfLocalRegisters;
 extern uint16_t currentInputVariable;
 extern uint8_t displayStack;
 extern bool_t thereIsSomethingToUndo;
+extern uint16_t engineNestingDepth;
 extern uint8_t calcMode;
 void calcModeNormal(void);
 extern uint8_t temporaryInformation;

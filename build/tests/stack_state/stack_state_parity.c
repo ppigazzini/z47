@@ -105,6 +105,16 @@ static void setupSaveForUndoCase(void) {
   stackParitySeedCurrentStats(0xa0);
 }
 
+static void setupSaveForUndoInsideEngineCase(void) {
+  setupSaveForUndoCase();
+  engineNestingDepth = 1;
+}
+
+static void setupSaveForUndoOverEngineImageCase(void) {
+  setupSaveForUndoInsideEngineCase();
+  thereIsSomethingToUndo = true;
+}
+
 static void mutateAfterSave(void) {
   seedRegister(REGISTER_X, 0xb0);
   seedRegister(REGISTER_Y, 0xc0);
@@ -237,6 +247,8 @@ int main(void) {
   failures += runU16Case("fnFillStack", oracle_fnFillStack, fnFillStack, setupDropCase, 0);
 
   failures += runVoidCase("saveForUndo", oracle_saveForUndo, saveForUndo, setupSaveForUndoCase);
+  failures += runVoidCase("saveForUndo inside an engine", oracle_saveForUndo, saveForUndo, setupSaveForUndoInsideEngineCase);
+  failures += runVoidCase("saveForUndo over an engine's image", oracle_saveForUndo, saveForUndo, setupSaveForUndoOverEngineImageCase);
   failures += runSaveUndoRoundTripCase();
 
   if(failures != 0) {

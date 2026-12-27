@@ -64,6 +64,7 @@ pub const CM_MIM: u8 = 12;
 pub const CM_EIM: u8 = 13;
 pub const CM_TIMER: u8 = 14;
 pub const CM_GRAPH: u8 = 15;
+pub const CM_NO_UNDO: u8 = 16;
 pub const CM_ASN_BROWSER: u8 = 17;
 pub const CM_LISTXY: u8 = 18;
 

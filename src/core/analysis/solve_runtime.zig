@@ -27,6 +27,15 @@ pub const option_tvm_newton = solve_build_options.option_tvm_newton;
 /// defines.h's OPTION_TVM_AMORT: the AMORT half of tvm.c. Without it the five
 /// AMORT commands are empty.
 pub const option_tvm_amort = solve_build_options.option_tvm_amort;
+/// defines.h's OPTION_CSOLVE: CSOLVE, a complex root of a program.
+pub const option_csolve = solve_build_options.option_csolve;
+
+/// defines.h's MAX_ENGINE_NESTING_DEPTH: the PLOT, INT and SOLVE engines that may
+/// run at once, in any combination, counted by engineNestingDepth. 1 on OLD_HW
+/// (DM42), whose measured stack use leaves it the least room, 3 on NEW_HW and 4 on
+/// the host. At 1 no engine runs inside another one.
+pub const MAX_ENGINE_NESTING_DEPTH: u16 = if (!solve_build_options.is_dmcp_build) 4 else if (solve_build_options.is_old_hw) 1 else 3;
+
 pub const code_section = abi.codeSection(dm42_pkg_xip);
 pub const code_data_section = abi.codeDataSection(dm42_pkg_xip);
 
@@ -61,6 +70,7 @@ pub const SOLVER_STATUS_USES_FORMULA: u16 = 0x0100;
 pub const SOLVER_STATUS_INTERACTIVE: u16 = 0x0002;
 pub const SOLVER_STATUS_EQUATION_GRAPHER: u16 = 0x2000;
 pub const SOLVER_STATUS_RPN_GRAPHER: u16 = 0x4000;
+pub const SOLVER_STATUS_COMPLEX: u16 = 0x8000; // the MVAR menu runs CSOLVE
 pub const SCRUPD_MANUAL_MENU: u8 = 4;
 
 pub extern var currentSolverProgram: u16;
@@ -75,9 +85,21 @@ pub extern fn getRegisterAsReal34Quiet(reg: calcRegister_t, val: *real34_t) bool
 pub extern fn convertReal34ToReal34Register(real34: *const real34_t, dest: calcRegister_t) void;
 pub extern fn convertReal34ToComplex34Register(real34: *const real34_t, imag34: *const real34_t, dest: calcRegister_t) void;
 pub extern fn saveForUndo() void;
+// stack.c's undo image of an engine one level out. The two functions exist only
+// where engines can nest, and an engine that cannot be nested keeps nothing.
+pub const undoImage_t = opaque {};
+const nested_undo = struct {
+    extern fn keepUndoImage() ?*undoImage_t;
+    extern fn restoreUndoImage(image: ?*undoImage_t) void;
+};
+pub fn keepUndoImage() ?*undoImage_t {
+    return if (MAX_ENGINE_NESTING_DEPTH > 1) nested_undo.keepUndoImage() else null;
+}
+pub fn restoreUndoImage(image: ?*undoImage_t) void {
+    if (MAX_ENGINE_NESTING_DEPTH > 1) nested_undo.restoreUndoImage(image);
+}
 pub extern fn fnUndo(unused_but_mandatory_parameter: u16) void;
 pub extern fn fnPlotf(unused_but_mandatory_parameter: u16) void;
-pub extern fn engineNestingRefused(isPlot: bool) callconv(.c) bool;
 pub const refreshScreen = abi.host.requestRefresh; // routed through the host-callback boundary
 pub extern fn adjustResult(res: calcRegister_t, drop_y: bool, set_cpx_res: bool, error_reg: calcRegister_t, op1: calcRegister_t, op2: calcRegister_t) void;
 
@@ -182,6 +204,12 @@ pub fn infoUnexpectedParameter(fnName: [*:0]const u8, label: u16) void {
 pub fn infoLabelNotFound(fnName: [*:0]const u8, labelOrVariable: u16) void {
     var buffer: [40]u8 = undefined;
     const message = bufPrintZ(&buffer, "label {d} not found", .{labelOrVariable}) catch "label not found";
+    moreInfoOnError(fnName, message, null, null);
+}
+
+pub fn infoNoProgramForVariable(fnName: [*:0]const u8, variable: u16) void {
+    var buffer: [40]u8 = undefined;
+    const message = bufPrintZ(&buffer, "no program for variable {d}", .{variable}) catch "no program for the variable";
     moreInfoOnError(fnName, message, null, null);
 }
 

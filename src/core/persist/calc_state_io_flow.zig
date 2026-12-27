@@ -32,6 +32,7 @@ const TI_DATA_LOADED: u16 = 143;
 const ERROR_CANNOT_READ_FILE: u8 = 35;
 const ERROR_INVALID_CORRUPTED_DATA: u8 = 18;
 const ERROR_RAM_FULL: u8 = 11;
+const ERROR_REPACK_RAM: u8 = 78;
 const ERROR_INVALID_INTEGER_INPUT: u8 = 9;
 const ERROR_OUT_OF_RANGE: u8 = 8;
 extern fn serialConsoleApply() void;
@@ -106,6 +107,7 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
     // An entry that did not fit the pool is skipped. The RAM full it raised is
     // reported once the load ends, since NAMED_VARIABLES clears lastErrorCode.
     var ramFull = false;
+    var repackRam = false;
     if (enable_load) {
         const allow_user_keys = runtime.allowUserKeys(header.saved_calc_model);
         // restoreOneSection() only returns false at END_CONFIG, which a file that
@@ -114,6 +116,10 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
         // nothing and returns true. Loop on ioEof() as well, as doLoadDataFile() does.
         while (runtime.ioEof() == 0 and runtime.restoreOneSection(load_mode, s, n, d, allow_user_keys)) {
             ramFull = ramFull or runtime.lastErrorCode == ERROR_RAM_FULL;
+            repackRam = repackRam or runtime.lastErrorCode == ERROR_REPACK_RAM;
+            if ((ramFull or repackRam) and load_mode == runtime.LM_PROGRAMS) { // the programs did not fit: the equations in memory are not replaced
+                break;
+            }
         }
 
         // Menu items renumbered into one block: move the stored menu links. This
@@ -134,7 +140,9 @@ pub fn doLoad(load_mode: u16, s: u16, n: u16, d: u16, load_type: u16) void {
 
     runtime.lastErrorCode = runtime.ERROR_NONE;
     runtime.previousErrorCode = runtime.lastErrorCode;
-    if (ramFull) {
+    if (repackRam) {
+        displayCalcErrorMessage(ERROR_REPACK_RAM, ERR_REGISTER_LINE);
+    } else if (ramFull) {
         displayCalcErrorMessage(ERROR_RAM_FULL, ERR_REGISTER_LINE);
     } else if (calc_state.shortIntegerRefused) {
         displayCalcErrorMessage(ERROR_INVALID_INTEGER_INPUT, ERR_REGISTER_LINE);

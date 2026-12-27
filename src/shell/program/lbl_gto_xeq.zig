@@ -193,6 +193,7 @@ const ITM_REPEAT: u16 = 2935;
 const ITM_UNTIL: u16 = 2936;
 const ITM_FORTOP: u16 = 2938;
 const ITM_SOLVE: u16 = 1608;
+const ITM_CSOLVE: u16 = 2733;
 const ITM_42STRING: u16 = 2775;
 const ITM_42APPEND: u16 = 2776;
 const ITM_FINISH: u16 = 1912;
@@ -235,6 +236,7 @@ const ERROR_UNDEFINED_OPCODE: u8 = 3;
 const ERROR_NON_PROGRAMMABLE_COMMAND: u8 = 50;
 const ERROR_UNDEF_MENU: u8 = 59;
 const ERROR_SOLVER_ABORT: u8 = 60;
+const ERROR_NESTING_TOO_DEEP: u8 = 66;
 const ERROR_NO_STRING_IN_ALPHA_REGISTER: u8 = 64;
 
 const PGM_STOPPED: u8 = 0;
@@ -301,6 +303,7 @@ extern var firstDisplayedLocalStepNumber: u16;
 extern var programRunStop: u8;
 extern var lastErrorCode: u8;
 extern var thereIsSomethingToUndo: bool_t;
+extern var engineNestingDepth: u16;
 extern var previousErrorCode: u8;
 extern var graphAccActive: bool;
 extern var graphToRemainOnScreen: bool_t;
@@ -1292,11 +1295,11 @@ pub export fn executeOneStep(step_arg: [*c]u8) callconv(.c) i16 {
             return 0;
         },
 
-        ITM_SOLVE => {
+        ITM_SOLVE, ITM_CSOLVE => {
             currentSolverStatus &= ~SOLVER_STATUS_USES_FORMULA;
             _executeOp(step, op, PARAM_REGISTER);
             if (temporaryInformation == TI_SOLVER_FAILED) {
-                if (lastErrorCode == ERROR_SOLVER_ABORT) {
+                if (lastErrorCode == ERROR_SOLVER_ABORT or lastErrorCode == ERROR_NESTING_TOO_DEEP) {
                     // Keep the error so the loop halts on the SOLVE step, as INT
                     // does; this is an abort, not a root that was not found.
                     return 0;
@@ -1519,7 +1522,7 @@ pub export fn runProgram(singleStep: bool_t, menuLabel: u16) callconv(.c) void {
     if (programRunStop == PGM_RUNNING and nestedEngine == 0) {
         programRunStop = PGM_STOPPED;
     }
-    if (lastErrorCode != ERROR_NONE and nestedEngine == 0) {
+    if (lastErrorCode != ERROR_NONE and nestedEngine == 0 and engineNestingDepth == 0) {
         thereIsSomethingToUndo = 0; // a top-level program stopped by an error leaves the stack at the error point; its launcher (XEQ, R/S) must not undo it to the pre-run state
     }
     if (programRunStop != PGM_RUNNING) {

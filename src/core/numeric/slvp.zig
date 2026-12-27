@@ -349,10 +349,12 @@ pub export fn fnSlvp(unused_but_mandatory_parameter: u16) linksection(runtime.co
                         } else if (pureImaginaryPair and !realIsZero(im)) {
                             realSetZero(re);
                         } else if (realContent and finiteCoefs and d > 3) {
-                            // The QR iteration stops at a diagonal change of 1E-37: a real part 36 orders below the imaginary part is residue of the
+                            // The QR iteration stops at a diagonal change of 1E-37: a part 36 orders below the other part is residue of the
                             // iteration, not a feature of the root.
                             if (!realIsZero(im) and realGetExponent(re) < realGetExponent(im) - 36) {
                                 realSetZero(re);
+                            } else if (!realIsZero(re) and realGetExponent(im) < realGetExponent(re) - 36) {
+                                realSetZero(im);
                             }
                         }
                     }

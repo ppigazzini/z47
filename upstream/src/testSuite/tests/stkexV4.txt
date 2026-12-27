@@ -69,6 +69,26 @@ Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=ReMa:"M1,4[1,-6,11,-6]" RT=Real:"1" RZ=Real
 In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RX=ReMa:"M1,3[1,2,3]"
 Out: EC=21 FL_CPXRES=0 FL_ASLIFT=0 RL=LonI:"852" RX=ReMa:"M1,3[1,2,3]"
 
+;=======================================================================================================================
+; zyx<>v3 and yx<>v2: a real or a complex vector in X unpacks, real and complex numbers pack
+;=======================================================================================================================
+Item: ITM_stkexV3
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RT=LonI:"7" RZ=LonI:"8" RY=LonI:"9" RX=CxMa:"M1,3[1i1,2i0,3i0]"
+Out: EC=0 FL_ASLIFT=1 RL=CxMa:"M1,3[1i1,2i0,3i0]" RT=LonI:"9" RZ=Cplx:"1 i 1" RY=Cplx:"2 i 0" RX=Cplx:"3 i 0"
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RT=LonI:"7" RZ=LonI:"8" RY=LonI:"9" RX=ReMa:"M1,3[1,2,3]"
+Out: EC=0 FL_ASLIFT=1 RL=ReMa:"M1,3[1,2,3]" RT=LonI:"9" RZ=Real:"1" RY=Real:"2" RX=Real:"3"
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RT=LonI:"7" RZ=Cplx:"1 i 1" RY=LonI:"2" RX=Real:"3"
+Out: EC=0 FL_ASLIFT=1 RX=CxMa:"M1,3[1i1,2i0,3i0]"
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RX=ReMa:"M2,2[1,2,3,4]"
+Out: EC=21 FL_CPXRES=0 FL_ASLIFT=0 RL=LonI:"852" RX=ReMa:"M2,2[1,2,3,4]"
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RZ=LonI:"1" RY=LonI:"2" RX=Stri:"AB"
+Out: EC=24 FL_CPXRES=0 FL_ASLIFT=0 RL=LonI:"852" RZ=LonI:"1" RY=LonI:"2" RX=Stri:"AB"
+Item: ITM_stkexV2
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RT=LonI:"7" RZ=LonI:"8" RY=LonI:"9" RX=CxMa:"M1,2[1i1,2i0]"
+Out: EC=0 FL_ASLIFT=1 RL=CxMa:"M1,2[1i1,2i0]" RT=LonI:"8" RZ=LonI:"9" RY=Cplx:"1 i 1" RX=Cplx:"2 i 0"
+In:  FL_ASLIFT=0 FL_CPXRES=0 RL=LonI:"852" RY=Real:"1" RX=Cplx:"2 i 3"
+Out: EC=0 FL_ASLIFT=1 RX=CxMa:"M1,2[1i0,2i3]"
+
 Item: ITM_STKtoV3
 
 ;=======================================================================================================================

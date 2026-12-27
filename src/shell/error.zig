@@ -277,7 +277,7 @@ const errorMessageTexts = [NUMBER_OF_ERROR_CODES][]const u8{
     "Data not initialized", // 75  ERROR_NOT_INITIALIZED
     "Any value satisfies these inputs", // 76  ERROR_MULTIPLE_SOLUTIONS
     "Invalid unit expression", // 77  ERROR_INVALID_UNIT
-    "", // 78
+    "Repack RAM: SAVEST RESET LOADST", // 78  ERROR_REPACK_RAM
     "", // 79
     "", // 80
     "", // 81

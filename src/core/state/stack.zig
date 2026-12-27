@@ -164,6 +164,26 @@ pub export fn fnGetStackSize(unused_but_mandatory_parameter: u16) void {
     mutation_owned.getStackSize();
 }
 
+// stack.c compiles these two only where MAX_ENGINE_NESTING_DEPTH is above 1.
+comptime {
+    if (build_options.nested_engines) {
+        @export(&keepUndoImage, .{ .name = "keepUndoImage" });
+        @export(&restoreUndoImage, .{ .name = "restoreUndoImage" });
+    }
+}
+
+fn keepUndoImage() callconv(.c) ?*align(4) undo_owned.UndoImage {
+    return undo_owned.keepUndoImage();
+}
+
+fn restoreUndoImage(image: ?*align(4) undo_owned.UndoImage) callconv(.c) void {
+    undo_owned.restoreUndoImage(image);
+}
+
+pub export fn undoImageInUse() bool {
+    return undo_owned.undoImageInUse();
+}
+
 pub export fn saveForUndo() void {
     undo_owned.saveForUndo();
 }

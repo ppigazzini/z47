@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const abi = @import("abi");
 const runtime = @import("../runtime/stack_runtime.zig");
 
 fn savedRegisterFor(reg: runtime.calcRegister_t) runtime.calcRegister_t {
@@ -17,9 +18,66 @@ fn clearSavedStackRegisters() void {
     }
 }
 
+// stack.c's struct undoImage: the undo image of an engine, kept while an engine
+// inside its function takes an image too. It lives in the calculator's RAM, whose
+// blocks are 4-byte aligned, so a snapshot is copied through a local rather than
+// handed out by address.
+pub const UndoImage = struct {
+    stack: [runtime.NUMBER_OF_SAVED_STACK_REGISTERS]runtime.snap_t,
+    systemFlags0: u64,
+    systemFlags1: u64,
+    statisticalSums: ?*anyopaque,
+    lrSelection: u16,
+    lrChosen: u16,
+};
+const undo_image_blocks = (@sizeOf(UndoImage) + 3) >> 2;
+
+/// Null where no engine has an image, and where the memory is not sufficient.
+pub fn keepUndoImage() ?*align(4) UndoImage {
+    if (!undoImageInUse()) {
+        return null;
+    }
+    const image = abi.allocC47BlocksFor(UndoImage, undo_image_blocks) orelse return null;
+    for (&image.stack, 0..) |*saved, i| {
+        var snapshot: runtime.snap_t = undefined;
+        runtime.saveRegisterSnapshot(runtime.SAVED_REGISTER_X + @as(runtime.calcRegister_t, @intCast(i)), &snapshot);
+        saved.* = snapshot;
+    }
+    image.systemFlags0 = runtime.savedSystemFlags0;
+    image.systemFlags1 = runtime.savedSystemFlags1;
+    image.statisticalSums = runtime.savedStatisticalSumsPointer;
+    image.lrSelection = runtime.lrSelectionUndo;
+    image.lrChosen = runtime.lrChosenUndo;
+    runtime.savedStatisticalSumsPointer = null;
+    runtime.thereIsSomethingToUndo = false;
+    return image;
+}
+
+pub fn restoreUndoImage(kept: ?*align(4) UndoImage) void {
+    const image = kept orelse return;
+    for (&image.stack, 0..) |*saved, i| {
+        var snapshot = saved.*;
+        runtime.restoreRegisterSnapshot(runtime.SAVED_REGISTER_X + @as(runtime.calcRegister_t, @intCast(i)), &snapshot);
+    }
+    runtime.freeC47Blocks(runtime.savedStatisticalSumsPointer, runtime.statisticalSumsBlocks());
+    runtime.savedSystemFlags0 = image.systemFlags0;
+    runtime.savedSystemFlags1 = image.systemFlags1;
+    runtime.savedStatisticalSumsPointer = image.statisticalSums;
+    runtime.lrSelectionUndo = image.lrSelection;
+    runtime.lrChosenUndo = image.lrChosen;
+    runtime.thereIsSomethingToUndo = true;
+    runtime.freeC47Blocks(image, undo_image_blocks);
+}
+
+/// True while an engine runs and has an undo image. A step of its function takes
+/// no image then.
+pub fn undoImageInUse() bool {
+    return runtime.thereIsSomethingToUndo and runtime.engineNestingDepth != 0;
+}
+
 pub fn saveForUndo() void {
     const mode_blocks_undo = runtime.calcMode == runtime.CM_NIM or runtime.calcMode == runtime.CM_AIM or runtime.calcMode == runtime.CM_MIM;
-    if ((mode_blocks_undo and runtime.thereIsSomethingToUndo) or runtime.calcMode == runtime.CM_NO_UNDO) {
+    if ((mode_blocks_undo and runtime.thereIsSomethingToUndo) or undoImageInUse()) {
         return;
     }
 

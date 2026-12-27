@@ -199,8 +199,8 @@ extern fn setUserKeyArgument(position: u16, name: [*c]const u8) void;
 extern fn compareString(a: [*c]const u8, b: [*c]const u8, cmp: i32) i32;
 extern fn createMenu(name: [*c]const u8) void;
 extern fn resizeProgramMemory(new_size_in_blocks: u16) void;
+extern fn programMemoryError(sizeInBytes: u32) u8;
 extern fn scanLabelsAndPrograms() void;
-extern fn xcopy(dst: ?*anyopaque, src: ?*const anyopaque, nbytes: u32) ?*anyopaque;
 extern fn deleteEquation(equation_id: u16) void;
 extern fn setEquation(equation_id: u16, str: [*c]const u8) void;
 extern fn configCommon(idx: u16) void;
@@ -1214,36 +1214,26 @@ fn restoreProgramsSection(load_mode: u16) void {
     // a mode that matches neither LM_ALL nor LM_PROGRAMS. The readLine() calls still
     // run, so the parser stays aligned with the stream, and program memory keeps
     // what it already had.
-    // A LM_PROGRAMS load APPENDS, so upstream saveRestoreCalcState.c:2080 resizes
-    // to `oldSizeInBlocks + numberOfBlocks` through a uint16_t parameter
-    // (memory.c:158): C promotes to int and truncates on the way back in. Both
-    // operands can be large -- numberOfBlocks is toUint16 of a line the file
-    // supplies, and oldSizeInBlocks reaches RAM_SIZE_IN_BLOCKS (65534) -- so a
-    // crafted count pushes the sum past 65535 and program memory ends up sized by
-    // the truncated total while the block loop below still writes numberOfBlocks
-    // blocks, straight past the end of the pool. That is an out-of-bounds WRITE,
-    // and state_load_fuzz reaches it: count_programs_65535.sav under LM_PROGRAMS
-    // is the input that pins this guard.
-    //
-    // Upstream's own comment on that loop states the invariant it relies on --
-    // "this loop writes into memory resizeProgramMemory() sized from the same
-    // count" -- so refusing a section whose sum cannot hold restores that
-    // invariant rather than inventing a new rule.
-    // Neutralise it exactly as a zero count is neutralised above: a mode matching
-    // neither LM_ALL nor LM_PROGRAMS leaves program memory untouched while the
-    // readLine() calls keep the parser aligned with the stream.
-    const appendedBlocks: u32 = @as(u32, oldSizeInBlocks) + numberOfBlocks;
-    const programsLoadMode: u16 = if (numberOfBlocks == 0 or
-        (load_mode == LM_PROGRAMS and appendedBlocks > std.math.maxInt(u16)))
-        LM_SYSTEM_STATE
-    else
-        load_mode;
+    const programsLoadMode: u16 = if (numberOfBlocks == 0) LM_SYSTEM_STATE else load_mode;
+    var blocksToAdd: u32 = 0;
+    if (programsLoadMode == LM_PROGRAMS) {
+        blocksToAdd = @as(u32, numberOfBlocks) + 1; // + 1: the block the END below can need
+    } else if (programsLoadMode == LM_ALL and numberOfBlocks > oldSizeInBlocks) {
+        blocksToAdd = numberOfBlocks - oldSizeInBlocks;
+    }
+    const sizeError = programMemoryError(TO_BYTES(blocksToAdd));
+    if (sizeError != ERROR_NONE) {
+        lastErrorCode = sizeError; // doLoad() displays it
+        for (0..@as(usize, numberOfBlocks) + 5) |_| { // the 5 position lines and the blocks
+            calc_state.readLine(tmpString, TMP_STR_LENGTH);
+        }
+        return;
+    }
     if (programsLoadMode == LM_ALL) {
         resizeProgramMemory(numberOfBlocks);
     } else if (programsLoadMode == LM_PROGRAMS) {
-        // No cast at all, where upstream needs one: the guard above refused every
-        // sum that does not fit, so this u16 addition provably cannot overflow.
-        // Zig's checked add stays as the backstop if that guard is ever weakened.
+        // The blocks to add fit the last free region, so neither this u16 sum nor the
+        // one for the END below passes the size of the pool.
         resizeProgramMemory(oldSizeInBlocks + numberOfBlocks);
         oldFirstFreeProgramByte = beginOfProgramMemory + TO_BYTES(oldSizeInBlocks) - oldFreeProgramBytes - 2;
     }
@@ -1300,9 +1290,7 @@ fn restoreProgramsSection(load_mode: u16) void {
         if (!at_end) {
             if (oldFreeProgramBytes + freeProgramBytes < 2) {
                 const tmpFreeProgramBytes = freeProgramBytes;
-                // Same narrowing as the LM_PROGRAMS resize above; upstream
-                // saveRestoreCalcState.c:2138.
-                resizeProgramMemory(@truncate(@as(u32, oldSizeInBlocks) + numberOfBlocks + 1));
+                resizeProgramMemory(oldSizeInBlocks + numberOfBlocks + 1);
                 oldFirstFreeProgramByte -= 4;
                 freeProgramBytes = tmpFreeProgramBytes + 4;
                 currentStep -= 4;
@@ -1317,24 +1305,15 @@ fn restoreProgramsSection(load_mode: u16) void {
         }
     }
 
-    // i32, where upstream's loop counter is the enclosing function's `int16_t i`
-    // (saveRestoreCalcState.c:1602). numberOfBlocks is a uint16_t and program
-    // memory legitimately reaches RAM_SIZE_IN_BLOCKS (65534), so an int16_t
-    // counter cannot express the loop's own bound: past 32767 upstream's `i++`
-    // overflows and the comparison against a uint16_t never comes true, leaving a
-    // state file with a large program area spinning forever. This is not
-    // malformed-input hardening -- a file a real calculator SAVED can carry such
-    // a count. Widening terminates the loop after exactly numberOfBlocks
-    // iterations, which is what every line of the body already assumes; for the
-    // counts upstream can actually finish, the two are identical.
-    var i: i32 = 0;
-    while (i < numberOfBlocks) : (i += 1) {
+    // No end-of-file break here: this loop writes into memory resizeProgramMemory()
+    // sized from the same count, and the empty reads past the end of the file zero the
+    // tail of program memory, which stopping short would leave as the resize left it.
+    for (0..numberOfBlocks) |b| {
         calc_state.readLine(tmpString, TMP_STR_LENGTH);
         if (programsLoadMode == LM_ALL) {
-            std.mem.writeInt(u32, beginOfProgramMemory[@as(usize, @intCast(i)) * 4 ..][0..4], text.toUint32(tmpString), .native);
+            std.mem.writeInt(u32, beginOfProgramMemory[b * 4 ..][0..4], text.toUint32(tmpString), .native);
         } else if (programsLoadMode == LM_PROGRAMS) {
-            var tmpBlock: u32 = text.toUint32(tmpString);
-            _ = xcopy(oldFirstFreeProgramByte + TO_BYTES(i), &tmpBlock, 4);
+            std.mem.writeInt(u32, oldFirstFreeProgramByte[b * 4 ..][0..4], text.toUint32(tmpString), .native);
         }
     }
 

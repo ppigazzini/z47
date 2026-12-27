@@ -32,6 +32,8 @@ pub const SAVED_REGISTER_X: calcRegister_t = 126;
 pub const SAVED_REGISTER_L: calcRegister_t = 134;
 pub const TEMP_REGISTER_2_SAVED_STATS: calcRegister_t = 136;
 pub const LAST_GLOBAL_REGISTER: calcRegister_t = 136;
+/// The saved X, Y, Z, T, A, B, C, D and L, SAVED_REGISTER_X to SAVED_REGISTER_L.
+pub const NUMBER_OF_SAVED_STACK_REGISTERS = 9;
 
 pub const FIRST_LOCAL_REGISTER: calcRegister_t = 7000;
 pub const LAST_LOCAL_REGISTER: calcRegister_t = 7098;
@@ -103,7 +105,6 @@ else
 pub const CM_AIM: u8 = 1;
 pub const CM_NIM: u8 = 2;
 pub const CM_MIM: u8 = 12;
-pub const CM_NO_UNDO: u8 = 16;
 
 const longIntegerValue_t = long_integer_owned.longIntegerValueType(use_fake_stack_state_harness_surface);
 
@@ -144,6 +145,9 @@ pub extern fn getRegisterDataType(reg: calcRegister_t) u32;
 pub extern fn getRegisterTag(reg: calcRegister_t) u32;
 pub extern fn setRegisterDataType(reg: calcRegister_t, data_type: u16, tag: u32) void;
 pub extern fn xcopy(dest: ?*anyopaque, source: ?*const anyopaque, n: u32) ?*anyopaque;
+pub const snap_t = abi.RegisterSnapshot;
+pub extern fn saveRegisterSnapshot(reg: calcRegister_t, s: *snap_t) void;
+pub extern fn restoreRegisterSnapshot(reg: calcRegister_t, s: *snap_t) void;
 pub extern fn copySourceRegisterToDestRegister(source_register: calcRegister_t, dest_register: calcRegister_t) void;
 pub extern fn fnRecall(reg: u16) void;
 pub extern fn recallStatsMatrix() bool;
@@ -155,6 +159,7 @@ pub extern var currentInputVariable: u16;
 pub extern var displayStack: u8;
 pub extern var calcMode: u8;
 pub extern var thereIsSomethingToUndo: bool;
+pub extern var engineNestingDepth: u16;
 pub extern var lastErrorCode: u8;
 pub extern var entryStatus: u8;
 pub extern var programRunStop: u8;

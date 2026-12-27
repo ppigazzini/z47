@@ -220,8 +220,10 @@ void resizeProgramMemory(uint16_t newSizeInBlocks) {
   (void)newSizeInBlocks;
 }
 
-uint32_t getFreeRamMemory(void) {
-  return freeRamMemoryBytes;
+// The fake pool is one region, so ERROR_REPACK_RAM, the answer for a program that
+// fits only in several free regions together, cannot occur in this lane.
+uint8_t programMemoryError(uint32_t sizeInBytes) {
+  return sizeInBytes <= freeRamMemoryBytes ? ERROR_NONE : ERROR_RAM_FULL;
 }
 
 // --- calculator surface ----------------------------------------------------

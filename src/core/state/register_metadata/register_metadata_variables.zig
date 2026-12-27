@@ -578,6 +578,7 @@ pub fn isFunctionAllowingNewVariable(op: u16) bool {
         runtime.ITM_M_DIM,
         runtime.ITM_MVAR,
         runtime.ITM_SOLVE,
+        runtime.ITM_CSOLVE,
         runtime.ITM_PLTf,
         runtime.ITM_F1DRV,
         runtime.ITM_F2DRV,

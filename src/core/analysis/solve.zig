@@ -4,12 +4,12 @@ const runtime = @import("solve_runtime.zig");
 // graph rather than a new exported symbol: the compiler checks the call, and z47's
 // authored ABI does not grow for a dispatch inside one object.
 const sumprod = @import("sumprod.zig");
+const solve_owned = @import("solve_owned.zig");
 
 comptime {
     _ = @import("tvm.zig");
     _ = @import("isumprod.zig");
     _ = @import("differentiate.zig");
-    _ = @import("solve_owned.zig");
     _ = @import("integrate.zig");
     _ = @import("equation.zig");
     _ = @import("graph.zig");
@@ -35,21 +35,11 @@ pub export fn fnPgmPlt(label: u16) callconv(.c) void {
 }
 
 pub export fn fnMvarPlot(labelOrVariable: u16) callconv(.c) void {
-    if (runtime.isLocalLabelOrLabelOrStackRegister(labelOrVariable)) {
-        // Interactive mode: arm the RPN grapher over the selected program.
-        fnPgmSlv(labelOrVariable);
-        if (runtime.lastErrorCode == runtime.ERROR_NONE) {
-            runtime.currentSolverStatus = runtime.SOLVER_STATUS_INTERACTIVE | runtime.SOLVER_STATUS_RPN_GRAPHER;
-        }
-    } else if ((runtime.currentSolverStatus & runtime.SOLVER_STATUS_USES_FORMULA) == 0 and runtime.isNamedVariable(labelOrVariable) and runtime.currentSolverProgram >= runtime.numberOfLabels) {
-        runtime.displayCalcErrorMessage(runtime.ERROR_NO_PROGRAM_SPECIFIED, runtime.ERR_REGISTER_LINE);
-        runtime.infoLabelNotFound("In function fnMvarPlot:", labelOrVariable);
-        runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, -1, -1);
-    } else if (runtime.isNamedVariable(labelOrVariable)) {
+    if (solve_owned.solverOperandIsVariable(labelOrVariable, runtime.SOLVER_STATUS_INTERACTIVE | runtime.SOLVER_STATUS_RPN_GRAPHER)) {
         // Execute: plot the program over labelOrVariable across [Y, X].
         var xl: runtime.real34_t = undefined;
         var xh: runtime.real34_t = undefined;
-        if (runtime.engineNestingRefused(true)) {
+        if (solve_owned.engineNestingRefused(true)) {
             return;
         }
         if (runtime.getRegisterAsReal34Quiet(runtime.REGISTER_Y, &xl) and runtime.getRegisterAsReal34Quiet(runtime.REGISTER_X, &xh)) {
@@ -66,9 +56,7 @@ pub export fn fnMvarPlot(labelOrVariable: u16) callconv(.c) void {
             runtime.infoNotARealNumber("In function fnMvarPlot:", runtime.getRegisterDataType(runtime.REGISTER_X));
             runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, -1, -1);
         }
-    } else {
-        runtime.displayCalcErrorMessage(runtime.ERROR_OUT_OF_RANGE, runtime.ERR_REGISTER_LINE);
-        runtime.infoUnexpectedParameter("In function fnMvarPlot:", labelOrVariable);
+    } else if (runtime.lastErrorCode != runtime.ERROR_NONE) {
         runtime.adjustResult(runtime.REGISTER_X, false, false, runtime.REGISTER_X, -1, -1);
     }
 }

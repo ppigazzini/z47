@@ -161,6 +161,11 @@ void covRestoreShortIntBase(uint16_t which);
 void covLoadUndoErrPgms(uint16_t unusedButMandatoryParameter);
 void covErrThenUndo(uint16_t unusedButMandatoryParameter);
 void covLoadNestedPgms(uint16_t unusedButMandatoryParameter);
+void covLoadCsolvePgms(uint16_t unusedButMandatoryParameter);
+void covCsolveMenu(uint16_t unusedButMandatoryParameter);
+void covEngineFlags(uint16_t which);
+void covSolveKeepsStack(uint16_t which);
+void covPlotKeepsStack(uint16_t unusedButMandatoryParameter);
 void covLoadNestedFastPgms(uint16_t unusedButMandatoryParameter);
 void covShowShortInteger(uint16_t unusedButMandatoryParameter);
 void covBmpName(uint16_t which);
@@ -379,6 +384,11 @@ const funcTest_t funcTestNoParam[] = {
   {"fnLoadGraphPgmsCov",         covLoadGraphPgms,            1 },
   {"fnRestoreIntBaseCov",        covRestoreShortIntBase,      1 },
   {"fnLoadNestedPgmsCov",        covLoadNestedPgms,           1 },
+  {"fnLoadCsolvePgmsCov",        covLoadCsolvePgms,           1 },
+  {"fnCsolveMenuCov",            covCsolveMenu,               1 },
+  {"fnEngineFlagsCov",           covEngineFlags,              1 },
+  {"fnSolveStackCov",            covSolveKeepsStack,          1 },
+  {"fnPlotStackCov",             covPlotKeepsStack,           1 },
   {"fnLoadNestedFastPgmsCov",    covLoadNestedFastPgms,       1 },
   {"fnShowShortIntCov",          covShowShortInteger,         1 },
   {"fnBmpNameCov",               covBmpName,                  1 },
@@ -1707,6 +1717,16 @@ void covEqCalc(uint16_t formulaIndex) {
     "1=",                     // 23 equality requires a right operand
     "1 2",                    // 24 adjacent values cannot leave two numeric results
     "1E34+1-1E34",            // 25 every formula operation has Real34 result semantics
+    "3!" STD_CROSS "2",       // 26 factorial as the first operator
+    "3!+2",                   // 27 an operator after a factorial
+    "3!!",                    // 28 a factorial of a factorial, 6! = 720
+    "2^3!-4",                 // 29 a factorial binds tighter than ^, 64 - 4
+    "MOD(10-3:4)",            // 30 an expression as the first argument, 7 mod 4
+    "MOD((2+5):2^2)",         // 31 a parenthesis as the first argument
+    "MOD(7:-4)",              // 32 a minus sign in the second argument, the sign of the divisor
+    "MAX(1:2)+MIN(3:4)",      // 33 maximum and minimum, 2 + 3
+    "A^2 ",                   // 34 a space at the end
+    "2" STD_CROSS "MOD(MOD(9:5)+3:4)",// 35 one function in the argument of another, 2 (7 mod 4)
   };
   const uint16_t n = sizeof(covFormulae) / sizeof(covFormulae[0]);
   if(formulaIndex >= n) {
@@ -1796,7 +1816,14 @@ void covSolveRoot(uint16_t which) {
     "X^3-4" STD_CROSS "X",
     "X^2",
     "LN(X^2)-1",
-    "X+"
+    "X+",
+    "TAN(X)",
+    "LN(X)",
+    "LN(X)-1",
+    STD_SQUARE_ROOT "(X)-2",
+    STD_SQUARE_ROOT "(X)+1",
+    "0" STD_CROSS "X+5",
+    "X-1E200"
   };
   if(which >= sizeof(formulae) / sizeof(formulae[0])) {
     return;
@@ -1831,11 +1858,13 @@ void covCpxSolveRoot(uint16_t which) {
   const uint16_t var = findOrAllocateNamedVariable("X");
   currentSolverVariable = var;
   currentSolverStatus = SOLVER_STATUS_USES_FORMULA;
-  // Restore the angular mode: complexSolver runs ITM_RAD and never puts it back, so the solve returns in RAD whatever mode it was called in. FLAG_CPXRES is set there
-  // too, but undo restores the system flags, so it is clear on return and needs no restore.
+  // complexSolver runs ITM_RAD and sets FLAG_CPXRES. The angular mode is the same after the solve as before, and undo restores the system flags.
   const angularMode_t savedAngularMode = currentAngularMode;
   fnEqSolvGraph(EQ_CPXSOLVE);
-  currentAngularMode = savedAngularMode;
+  if(currentAngularMode != savedAngularMode) {
+    printf("\nThe complex solver changed the angular mode\n");
+    abortTest();
+  }
 }
 
 // Put back the cursor a case states in I and J. fnEditMatrix and fnIndexMatrix both home it to (1,1). Both accessors take the 1-based value the user sees.
@@ -1956,7 +1985,7 @@ void covEqSolveDispatch(uint16_t which) {
   //   0  EQ_REALSOLVE     X^2-4, roots +/-2       guesses off the stack
   //   1  EQ_CPXSOLVE_LU   X^4+4, roots +/-1+/-i   guesses from LEST/UEST
   //   2  EQ_REALSOLVE_LU  X^2-4, roots +/-2       guesses from LEST/UEST
-  //   3  EQ_REALSOLVE     5, no root              ERROR_NO_ROOT_FOUND
+  //   3  EQ_REALSOLVE     5, no root              ERROR_FUNCTION_VALUES_LOOK_CONSTANT
   // The _LU arms read RESERVED_VARIABLE_LEST/UEST and ignore the stack, so the stack pair and the estimate pair reach different roots: -5 and -1 on the stack reach
   // -2 and -1-i, 1 and 5 in the estimates reach +2 and 1+i. A build reading the stack returns the wrong root.
   const bool_t isLu = (which == 1 || which == 2);
@@ -4415,7 +4444,7 @@ static int16_t covMvarKeyClass(uint16_t key) {
 void covMvarKey(uint16_t which) {
   // Classify one softkey of the integrator's MVAR menu into X. which 1..6: the menu of a 6-MVAR program armed by the interactive integrator, where every key selects
   // its variable. which 11..16: the same keys over the formula A+B+C, where parseEquation reserves items 4 and 5 for the TOOL and integral-y-to-x action keys and pads
-  // the slots between with empty names.
+  // the slots between with empty names. which 21: over the menu of A+B+C the exponent menu opens and closes during number entry, and X is 1 where the entry continues.
   static const uint8_t pgmV[] = {
     ITM_LBL, STRING_LABEL_VARIABLE, 1, 'V',            // LBL "V"
     (uint8_t)((ITM_MVAR >> 8) | 0x80), (uint8_t)(ITM_MVAR & 0xff), STRING_LABEL_VARIABLE, 1, 'A', // MVAR "A"
@@ -4453,7 +4482,20 @@ void covMvarKey(uint16_t which) {
     setEquation(currentFormula, "A+B+C");
     showSoftmenu(-MNU_Sf);         // the formula integrator opens its MVAR menu through here
     showSoftmenuCurrentPart();
-    keyClass = covMvarKeyClass(which - 10);
+    if(which == 21) {
+      const uint8_t savedCalcMode = calcMode;
+      const int16_t variableMenu = currentMenu();
+      calcMode = CM_NIM;
+      strcpy(aimBuffer, "+1");
+      showSoftmenu(-MNU_EEXPFX);
+      popSoftmenu();
+      keyClass = (calcMode == CM_NIM && currentMenu() == variableMenu) ? 1 : 0;
+      calcMode = savedCalcMode;
+      aimBuffer[0] = 0;
+    }
+    else {
+      keyClass = covMvarKeyClass(which - 10);
+    }
   }
   popSoftmenu();
   currentSolverStatus = 0;
@@ -5749,6 +5791,457 @@ void covLoadNestedPgms(uint16_t unusedButMandatoryParameter) {
   covWriteAndLoadPgm(pgmPLTINTG, sizeof(pgmPLTINTG));
   covWriteAndLoadPgm(pgmPLTINT3, sizeof(pgmPLTINT3));
   covWriteAndLoadPgm(pgmPLTDBL, sizeof(pgmPLTDBL));
+}
+
+void covLoadCsolvePgms(uint16_t unusedButMandatoryParameter) {
+  // Programs for csolve_cov.txt. CF<x> is a function of z, and CD<x> selects it with PGMSLV, runs CSOLVE 'z' and then stores to R01, a step an error leaves out. CFN
+  // declares z after p. CDG solves CMG, a real function with a CSOLVE inside, and CDH runs CSOLVE and then SOLVE on the two variables of one program.
+  // CDT solves CFT, a real function that runs the FV key. FXC, RTC and PLTRTC are the plot of a CSOLVE of AN0022, without the title and the PAUSE.
+  static const uint8_t pgmCF4[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', '4',                 // LBL "CF4"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // z^2
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '4',                         // 4
+    ITM_ADD,                                                          // z^2 + 4
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCF2[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', '2',                 // LBL "CF2"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // z^2
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    ITM_SUB,                                                          // z^2 - 2
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFE[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'E',                 // LBL "CFE"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_EXP,                                                          // e^z
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_MULT,                                                         // z e^z
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_ADD,                                                          // z e^z + 1
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFS[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'S',                 // LBL "CFS"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_sin,                                                          // sin z
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    ITM_SUB,                                                          // sin z - 2
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFK[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'K',                 // LBL "CFK"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFN[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'N',                 // LBL "CFN"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'p',                     // MVAR 'p'
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // z^2
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'p',                           // RCL 'p'
+    ITM_ADD,                                                          // z^2 + p
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFP[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'P',                 // LBL "CFP"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'p',                     // MVAR 'p'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // z^2
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'p',                           // RCL 'p'
+    ITM_ADD,                                                          // z^2 + p
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCHT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'H', 'T',                 // LBL "CHT"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 't',                     // MVAR 't'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 't',                           // RCL 't'
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFI[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'I',                 // LBL "CFI"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // z^2
+    ITM_STO, STRING_LABEL_VARIABLE, 1, 'q',                           // STO 'q'
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 3, 'C', 'H', 'T',         // PGMINT 'CHT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',                         // 0
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 't',              // INT(0..2) t dt = 2, variable 't'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'q',                           // RCL 'q'
+    ITM_ADD,                                                          // z^2 + 2
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFC[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'C',                 // LBL "CFC"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'z',                           // RCL 'z'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // z^2
+    ITM_STO, STRING_LABEL_VARIABLE, 1, 'q',                           // STO 'q'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', '2',         // PGMSLV 'CF2'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'q',                           // RCL 'q'
+    ITM_ADD,                                                          // z^2 + sqrt(2)
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFR[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'R',                 // LBL "CFR"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'z',                     // MVAR 'z'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'R',         // PGMSLV 'CFR', this program
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z', refused at the first level past the limit
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCMG[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'M', 'G',                 // LBL "CMG"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'p',                     // MVAR 'p'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'P',         // PGMSLV 'CFP'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_MAGNITUDE,                                                    // |z| = sqrt(p)
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '3',                         // 3
+    ITM_SUB,                                                          // sqrt(p) - 3
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'T',                 // LBL "CFT"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'm',                     // MVAR 'm'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'm',                           // RCL 'm'
+    ITM_STO, STRING_LABEL_VARIABLE, 3, 'P', 'M', 'T',                 // STO 'PMT'
+    OP2(VAR_FV),                                                      // FV, solved: -(1000 1.05^10 + m (1.05^10 - 1) / 0.05)
+    ITM_LITERAL, STRING_LONG_INTEGER, 4, '2', '0', '0', '0',          // 2000
+    ITM_ADD,                                                          // FV + 2000
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFU[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'U',                 // LBL "CFU", the number in X
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCFJ[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'F', 'J',                 // LBL "CFJ"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'm',                     // MVAR 'm'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '3',                         // 3
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    OP2(ITM_SIGMAn), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'U',         // the sum of CFU from 1 to 3, 6
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'm',                           // RCL 'm'
+    ITM_MULT,                                                         // 6 m
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCGV[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'G', 'V',                 // LBL "CGV"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'm',                     // MVAR 'm'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '3',                         // 3
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'G', 'V',         // PGMSLV 'CGV', this program
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'm',                    // SOLVE 'm', refused at the first level past the limit
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDV[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'V',                 // LBL "CDV"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'G', 'V',         // PGMSLV 'CGV'
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'm',                    // SOLVE 'm'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCGW[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'G', 'W',                 // LBL "CGW"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 't',                     // MVAR 't'
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 3, 'C', 'G', 'W',         // PGMINT 'CGW', this program
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',                         // 0
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 't',              // the integral from 0 to 2, refused at the first level past the limit
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDW[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'W',                 // LBL "CDW"
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 3, 'C', 'G', 'W',         // PGMINT 'CGW'
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 't',              // the integral, variable 't'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCGN[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'G', 'N',                 // LBL "CGN"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'n',                     // MVAR 'n'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'n',                           // RCL 'n'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    ITM_MULT,                                                         // 2 n
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCGO[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'G', 'O',                 // LBL "CGO"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'm',                     // MVAR 'm'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'm',                           // RCL 'm', on the stack below the derivative
+    OP2(ITM_PGMDRV), STRING_LABEL_VARIABLE, 3, 'C', 'G', 'N',         // PGMDRV 'CGN'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '3',                         // 3
+    OP2(ITM_F1DRV), STRING_LABEL_VARIABLE, 1, 'n',                    // f' of CGN at 3, 2
+    ITM_MULT,                                                         // 2 m
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '4',                         // 4
+    ITM_SUB,                                                          // 2 m - 4
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCGM[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'G', 'M',                 // LBL "CGM"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'm',                     // MVAR 'm'
+    OP2(ITM_PGMDRV), STRING_LABEL_VARIABLE, 3, 'C', 'G', 'N',         // PGMDRV 'CGN'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '3',                         // 3
+    OP2(ITM_F1DRV), STRING_LABEL_VARIABLE, 1, 'n',                    // f' of CGN at 3, 2
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'm',                           // RCL 'm'
+    ITM_MULT,                                                         // 2 m
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '4',                         // 4
+    ITM_SUB,                                                          // 2 m - 4
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCD4[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', '4',                 // LBL "CD4"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', '4',         // PGMSLV 'CF4'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDE[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'E',                 // LBL "CDE"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'E',         // PGMSLV 'CFE'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDS[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'S',                 // LBL "CDS"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'S',         // PGMSLV 'CFS'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDK[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'K',                 // LBL "CDK"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'K',         // PGMSLV 'CFK'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, skipped after an error
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '7', '7',                    // 77
+    ITM_STO, 2,                                                       // STO 02
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDN[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'N',                 // LBL "CDN"
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '9',                         // 9
+    ITM_STO, STRING_LABEL_VARIABLE, 1, 'p',                           // STO 'p'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'N',         // PGMSLV 'CFN'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDI[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'I',                 // LBL "CDI"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'I',         // PGMSLV 'CFI'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDC[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'C',                 // LBL "CDC"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'C',         // PGMSLV 'CFC'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDR[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'R',                 // LBL "CDR"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'R',         // PGMSLV 'CFR'
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDT[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'T',                 // LBL "CDT"
+    OP2(ITM_ENDP),                                                    // End mode
+    ITM_LITERAL, STRING_LONG_INTEGER, 2, '1', '0',                    // 10
+    ITM_STO, STRING_LABEL_VARIABLE, 5, 'N', 'P', 'P', 'E', 'R',       // STO 'NPPER'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    ITM_STO, STRING_LABEL_VARIABLE, 4, 'I', '%', '/', 'a',            // STO 'I%/a'
+    ITM_LITERAL, STRING_LONG_INTEGER, 4, '1', '0', '0', '0',          // 1000
+    ITM_STO, STRING_LABEL_VARIABLE, 2, 'P', 'V',                      // STO 'PV'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_STO, STRING_LABEL_VARIABLE, 6, 'P', 'P', 'E', 'R', '/', 'a',  // STO 'PPER/a'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_STO, STRING_LABEL_VARIABLE, 6, 'C', 'P', 'E', 'R', '/', 'a',  // STO 'CPER/a'
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'T',         // PGMSLV 'CFT'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',                         // 0
+    ITM_LITERAL, STRING_LONG_INTEGER, 3, '1', '0', '0',               // 100
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'm',                    // SOLVE 'm'
+    ITM_STO, 1,                                                       // STO 01
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDJ[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'J',                 // LBL "CDJ"
+    OP2(ITM_PGMINT), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'J',         // PGMINT 'CFJ'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',                         // 0
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    OP2(ITM_INTEGRAL_YX), STRING_LABEL_VARIABLE, 1, 'm',              // the integral of 6 m from 0 to 2
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDG[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'G',                 // LBL "CDG"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'M', 'G',         // PGMSLV 'CMG'
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'p',                    // SOLVE 'p'
+    ITM_STO, 1,                                                       // STO 01, not run after an error
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmCDH[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'C', 'D', 'H',                 // LBL "CDH"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'C', 'F', 'P',         // PGMSLV 'CFP'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '4',                         // 4
+    ITM_STO, STRING_LABEL_VARIABLE, 1, 'p',                           // STO 'p'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '5',                         // 5
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'z',                   // CSOLVE 'z'
+    ITM_STO, 1,                                                       // STO 01
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '3',                         // 3
+    ITM_STO, STRING_LABEL_VARIABLE, 1, 'z',                           // STO 'z'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '0',                         // 0
+    ITM_LITERAL, STRING_LONG_INTEGER, 3, '-', '2', '0',               // -20
+    OP2(ITM_SOLVE), STRING_LABEL_VARIABLE, 1, 'p',                    // SOLVE 'p'
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmFXC[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'F', 'X', 'C',                 // LBL "FXC"
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'x',                     // MVAR 'x'
+    OP2(ITM_MVAR), STRING_LABEL_VARIABLE, 1, 'p',                     // MVAR 'p'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',                           // RCL 'x'
+    ITM_ENTER,                                                        // ENTER
+    ITM_MULT,                                                         // x^2
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'x',                           // RCL 'x'
+    ITM_RCL, STRING_LABEL_VARIABLE, 1, 'p',                           // RCL 'p'
+    ITM_MULT,                                                         // p x
+    ITM_SUB,                                                          // x^2 - p x
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    ITM_ADD,                                                          // x^2 - p x + 2
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmRTC[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 3, 'R', 'T', 'C',                 // LBL "RTC"
+    OP2(ITM_PGMSLV), STRING_LABEL_VARIABLE, 3, 'F', 'X', 'C',         // PGMSLV 'FXC'
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '1',                         // 1
+    ITM_LITERAL, STRING_LONG_INTEGER, 1, '2',                         // 2
+    OP2(ITM_CSOLVE), STRING_LABEL_VARIABLE, 1, 'x',                   // CSOLVE 'x'
+    OP2(ITM_IM),                                                      // Im
+    ITM_MAGNITUDE,                                                    // |Im x| = sqrt(8 - p^2) / 2
+    OP2(ITM_END),                                                     // END
+  };
+  static const uint8_t pgmPLTRTC[] = {
+    ITM_LBL, STRING_LABEL_VARIABLE, 6, 'P', 'L', 'T', 'R', 'T', 'C',  // LBL "PLTRTC"
+    OP2(ITM_PGMPLT), STRING_LABEL_VARIABLE, 3, 'R', 'T', 'C',         // PGMPLT 'RTC'
+    ITM_LITERAL, STRING_REAL34, 4, '-', '2', '.', '5',                // -2.5
+    ITM_LITERAL, STRING_REAL34, 3, '2', '.', '5',                     // 2.5
+    OP2(ITM_PLTf), STRING_LABEL_VARIABLE, 1, 'p',                     // PLTf 'p'
+    OP2(ITM_SNAP),                                                    // SNAP
+    OP2(ITM_END),                                                     // END
+  };
+  covWriteAndLoadPgm(pgmCF4, sizeof(pgmCF4));
+  covWriteAndLoadPgm(pgmCF2, sizeof(pgmCF2));
+  covWriteAndLoadPgm(pgmCFE, sizeof(pgmCFE));
+  covWriteAndLoadPgm(pgmCFS, sizeof(pgmCFS));
+  covWriteAndLoadPgm(pgmCFK, sizeof(pgmCFK));
+  covWriteAndLoadPgm(pgmCFN, sizeof(pgmCFN));
+  covWriteAndLoadPgm(pgmCFP, sizeof(pgmCFP));
+  covWriteAndLoadPgm(pgmCHT, sizeof(pgmCHT));
+  covWriteAndLoadPgm(pgmCFI, sizeof(pgmCFI));
+  covWriteAndLoadPgm(pgmCFC, sizeof(pgmCFC));
+  covWriteAndLoadPgm(pgmCFR, sizeof(pgmCFR));
+  covWriteAndLoadPgm(pgmCMG, sizeof(pgmCMG));
+  covWriteAndLoadPgm(pgmCFT, sizeof(pgmCFT));
+  covWriteAndLoadPgm(pgmCFU, sizeof(pgmCFU));
+  covWriteAndLoadPgm(pgmCFJ, sizeof(pgmCFJ));
+  covWriteAndLoadPgm(pgmCGV, sizeof(pgmCGV));
+  covWriteAndLoadPgm(pgmCDV, sizeof(pgmCDV));
+  covWriteAndLoadPgm(pgmCGW, sizeof(pgmCGW));
+  covWriteAndLoadPgm(pgmCDW, sizeof(pgmCDW));
+  covWriteAndLoadPgm(pgmCGN, sizeof(pgmCGN));
+  covWriteAndLoadPgm(pgmCGM, sizeof(pgmCGM));
+  covWriteAndLoadPgm(pgmCGO, sizeof(pgmCGO));
+  covWriteAndLoadPgm(pgmCD4, sizeof(pgmCD4));
+  covWriteAndLoadPgm(pgmCDE, sizeof(pgmCDE));
+  covWriteAndLoadPgm(pgmCDS, sizeof(pgmCDS));
+  covWriteAndLoadPgm(pgmCDK, sizeof(pgmCDK));
+  covWriteAndLoadPgm(pgmCDN, sizeof(pgmCDN));
+  covWriteAndLoadPgm(pgmCDI, sizeof(pgmCDI));
+  covWriteAndLoadPgm(pgmCDC, sizeof(pgmCDC));
+  covWriteAndLoadPgm(pgmCDR, sizeof(pgmCDR));
+  covWriteAndLoadPgm(pgmCDT, sizeof(pgmCDT));
+  covWriteAndLoadPgm(pgmCDJ, sizeof(pgmCDJ));
+  covWriteAndLoadPgm(pgmCDG, sizeof(pgmCDG));
+  covWriteAndLoadPgm(pgmCDH, sizeof(pgmCDH));
+  covWriteAndLoadPgm(pgmFXC, sizeof(pgmFXC));
+  covWriteAndLoadPgm(pgmRTC, sizeof(pgmRTC));
+  covWriteAndLoadPgm(pgmPLTRTC, sizeof(pgmPLTRTC));
+}
+
+// CSOLVE with a program label, as from the keyboard, leaves SOLVER_STATUS_COMPLEX set for the MVAR menu. CDH then runs CSOLVE and SOLVE with that status, so a bit that
+// also selects another objective of SOLVE gives a wrong root.
+void covCsolveMenu(uint16_t unusedButMandatoryParameter) {
+  fnCSolve(findNamedLabel("CF4", GLOBAL_LABELS));
+  fnExecute(findNamedLabel("CDH", GLOBAL_LABELS));
+  currentSolverStatus = 0;
+}
+
+
+// The integral (which = 0) and the derivative (which = 1) of CFJ, a function that runs a sum. A sum sets and clears FLAG_SOLVING. Both engine flags are clear at the end.
+void covEngineFlags(uint16_t which) {
+  if(which == 0) {
+    fnExecute(findNamedLabel("CDJ", GLOBAL_LABELS));
+  }
+  else {
+    currentSolverStatus = 0;
+    fnPgmDrv(findNamedLabel("CFJ", GLOBAL_LABELS));
+    fn1stDerivVar(findOrAllocateNamedVariable("m"));
+  }
+  if(getSystemFlag(FLAG_SOLVING) || getSystemFlag(FLAG_INTING)) {
+    printf("\nAn engine flag is set after the engine\n");
+    abortTest();
+  }
+}
+
+// SOLVE of CGM (which = 0) and CSOLVE of CGO (which = 1), both 2 m - 4, functions that run a derivative. CGO has m on the stack below the derivative. The guesses are in Y
+// and X. The stack above them is the same after the solve.
+void covSolveKeepsStack(uint16_t which) {
+  currentSolverStatus = 0;
+  if(which == 0) {
+    fnPgmSlv(findNamedLabel("CGM", GLOBAL_LABELS));
+    fnSolve(findOrAllocateNamedVariable("m"));
+  }
+  else {
+    fnPgmSlv(findNamedLabel("CGO", GLOBAL_LABELS));
+    fnCSolve(findOrAllocateNamedVariable("m"));
+  }
+}
+
+// PLTf of CF4, z^2 + 4, a function with an ENTER, which saves the stack for UNDO. The limits are in Y and X. The stack is the same after the plot.
+void covPlotKeepsStack(uint16_t unusedButMandatoryParameter) {
+  currentSolverStatus = 0;
+  fnPgmSlv(findNamedLabel("CF4", GLOBAL_LABELS));
+  fnMvarPlot(findOrAllocateNamedVariable("z"));
+  calcMode = CM_NORMAL;
 }
 
 // Reduced-accuracy copies of the nested drivers for nested_fast_cov.txt. Same helper programs and same outer structure as covLoadNestedPgms; each driver first

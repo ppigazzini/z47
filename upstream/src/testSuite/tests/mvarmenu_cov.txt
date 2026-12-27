@@ -44,3 +44,8 @@ Out: EC=0 RX=Real:"2"
 Func: fnMvarKeyCov
 In:  FARG=16 RX=Real:"0"
 Out: EC=0 RX=Real:"3"
+
+; the exponent menu closes over the variable menu and the number entry continues -> 1
+Func: fnMvarKeyCov
+In:  FARG=21 RX=Real:"0"
+Out: EC=0 RX=Real:"1"

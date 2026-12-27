@@ -7714,8 +7714,8 @@
    "10018"
   ],
   "2733": [
-   "&itemToBeCoded",
-   "9876"
+   "if (option_csolve) ext_fnCSolve else &itemToBeCoded",
+   "if (option_csolve) 10010 else 9876"
   ],
   "2734": [
    "ext_fnMvarPlot",

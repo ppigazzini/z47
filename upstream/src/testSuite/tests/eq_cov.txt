@@ -117,3 +117,35 @@ Out: EC=0 RX=Real:"7"
 Func: fnEqCheckCov
 In:  FARG=2 RX=Real:"7"
 Out: EC=45 RX=Real:"7"
+
+; a factorial as the first operator, functions of two arguments whose arguments are expressions, and a space at the end
+Func: fnEqCalcCov
+In:  FARG=26 RX=Real:"3"
+Out: EC=0 RX=Real:"12"
+Func: fnEqCalcCov
+In:  FARG=27 RX=Real:"3"
+Out: EC=0 RX=Real:"8"
+Func: fnEqCalcCov
+In:  FARG=28 RX=Real:"3"
+Out: EC=0 RX=Real:"720"
+Func: fnEqCalcCov
+In:  FARG=29 RX=Real:"3"
+Out: EC=0 RX=Real:"60"
+Func: fnEqCalcCov
+In:  FARG=30 RX=Real:"3"
+Out: EC=0 RX=Real:"3"
+Func: fnEqCalcCov
+In:  FARG=31 RX=Real:"3"
+Out: EC=0 RX=Real:"3"
+Func: fnEqCalcCov
+In:  FARG=32 RX=Real:"3"
+Out: EC=0 RX=Real:"-1"
+Func: fnEqCalcCov
+In:  FARG=33 RX=Real:"3"
+Out: EC=0 RX=Real:"5"
+Func: fnEqCalcCov
+In:  FARG=34 RX=Real:"3"
+Out: EC=0 RX=Real:"9"
+Func: fnEqCalcCov
+In:  FARG=35 RX=Real:"3"
+Out: EC=0 RX=Real:"6"

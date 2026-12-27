@@ -41,6 +41,9 @@ pub const RuntimeObjectOptions = struct {
     // plain programmable sum and product stay either way. Every target z47
     // builds defines it: the block common to the DM42 packages keeps it.
     option_infsums: bool = true,
+    // OPTION_CSOLVE is CSOLVE, a complex root of a program, which runs graph.c's
+    // complex solver. Every target z47 builds defines it, as OPTION_INFSUMS.
+    option_csolve: bool = true,
     // OPTION_SLVP_POLY is the general polynomial-roots command and, with it,
     // equation.c's V->EQ rendering of a coefficient vector.
     option_slvp_poly: bool = true,
@@ -106,6 +109,7 @@ fn addRuntimeObject(
     // and HARDWARE_MODEL == HWM_DM42 selects TVM's working precision.
     build_options.addOption(bool, "is_old_hw", options.board.isOldHw());
     build_options.addOption(bool, "option_infsums", options.option_infsums);
+    build_options.addOption(bool, "option_csolve", options.option_csolve);
     build_options.addOption(bool, "option_slvp_poly", options.option_slvp_poly);
     build_options.addOption(bool, "option_tvm_formulas", options.option_tvm_formulas);
     build_options.addOption(bool, "option_tvm_newton", options.option_tvm_newton);

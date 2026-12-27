@@ -2301,37 +2301,24 @@ fn processDefaultVector(regist: calcRegister_t, p: u8, d: u8, xarr: [*]cplx_t, c
 // stack tuple with a vector, so none of it is reachable on a build without vectors.
 pub export fn fnExchangeStkToMx(opType: u16) callconv(.c) void {
     if (comptime !option_vector) return;
+    const isMatrix = getRegisterDataType(REGISTER_X) == dtReal34Matrix or getRegisterDataType(REGISTER_X) == dtComplex34Matrix; // a matrix in X unpacks, anything else packs
     switch (opType) {
-        ITM_stkexV2 => if (comptime option_vector) {
-            if (isRegisterMatrix2dVector(REGISTER_X)) {
+        ITM_stkexV2 => {
+            if (isMatrix) {
                 fnConvertMxToStk(indexOfItems[ITM_V2toSTK].param);
-            } else if ((getRegisterDataType(REGISTER_X) == dtReal34 or getRegisterDataType(REGISTER_X) == dtLongInteger) and (getRegisterDataType(REGISTER_Y) == dtReal34 or getRegisterDataType(REGISTER_Y) == dtLongInteger)) {
+            } else {
                 fnConvertStkToMx(indexOfItems[ITM_STKtoV2].param);
-            } else {
-                if (comptime !testsuite_build) {
-                    frontier_error.displayCalcErrorMessage(ERROR_INVALID_DATA_TYPE_FOR_OP, ERR_REGISTER_LINE);
-                    invalidDataTypeHint("In function fnExchangeStkToMx:");
-                }
             }
         },
-        ITM_stkexV3 => if (comptime option_vector) {
-            if (isRegisterMatrix3dVector(REGISTER_X)) {
+        ITM_stkexV3 => {
+            if (isMatrix) {
                 fnConvertMxToStk(VECT_CR_AUT);
-            } else if ((getRegisterDataType(REGISTER_X) == dtReal34 or getRegisterDataType(REGISTER_X) == dtLongInteger) and
-                (getRegisterDataType(REGISTER_Y) == dtReal34 or getRegisterDataType(REGISTER_Y) == dtLongInteger) and
-                (getRegisterDataType(REGISTER_Z) == dtReal34 or getRegisterDataType(REGISTER_Z) == dtLongInteger))
-            {
-                fnConvertStkToMx(VECT_CR_AUT);
             } else {
-                if (comptime !testsuite_build) {
-                    frontier_error.displayCalcErrorMessage(ERROR_INVALID_DATA_TYPE_FOR_OP, ERR_REGISTER_LINE);
-                    invalidDataTypeHint("In function fnExchangeStkToMx:");
-                }
+                fnConvertStkToMx(VECT_CR_AUT);
             }
         },
-        // a matrix in X unpacks; anything else packs and the register read raises the type error
         ITM_stkexV4 => {
-            if (getRegisterDataType(REGISTER_X) == dtReal34Matrix or getRegisterDataType(REGISTER_X) == dtComplex34Matrix) {
+            if (isMatrix) {
                 fnConvertMxToStk(VECT_CR_tzyx);
             } else {
                 fnConvertStkToMx(VECT_CR_tzyx);

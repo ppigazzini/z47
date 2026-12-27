@@ -52,6 +52,7 @@ uint8_t currentNumberOfLocalRegisters = 0;
 uint16_t currentInputVariable = INVALID_VARIABLE;
 uint8_t displayStack = 0;
 bool_t thereIsSomethingToUndo = false;
+uint16_t engineNestingDepth = 0;
 uint8_t calcMode = 0;
 uint8_t temporaryInformation = TI_NO_INFO;
 uint8_t programRunStop = 0;
@@ -221,6 +222,7 @@ void stackParityReset(void) {
   currentInputVariable = INVALID_VARIABLE;
   displayStack = 0;
   thereIsSomethingToUndo = false;
+  engineNestingDepth = 0;
   calcMode = 0;
   temporaryInformation = TI_NO_INFO;
   programRunStop = 0;
@@ -986,72 +988,6 @@ void z47_stack_runtime_restore_saved_sigma_last_xy_and_add(void) {
   convertRealToResultRegister(&SAVED_SIGMA_LASTX, REGISTER_X, amNone);
   convertRealToResultRegister(&SAVED_SIGMA_LASTY, REGISTER_Y, amNone);
   fnSigmaAddRem(SIGMA_PLUS);
-}
-
-void z47_stack_runtime_save_for_undo(void) {
-  calcRegister_t regist;
-
-  if(((calcMode == CM_NIM || calcMode == CM_AIM || calcMode == CM_MIM) && thereIsSomethingToUndo) || calcMode == CM_NO_UNDO) {
-    return;
-  }
-
-  clearRegister(TEMP_REGISTER_2_SAVED_STATS);
-  SAVED_SIGMA_lastAddRem = SIGMA_NONE;
-
-  savedSystemFlags0 = systemFlags0;
-  savedSystemFlags1 = systemFlags1;
-
-  if(currentInputVariable != INVALID_VARIABLE) {
-    if(currentInputVariable & 0x8000) {
-      currentInputVariable |= 0x4000;
-    }
-    else {
-      currentInputVariable &= 0xbfff;
-    }
-  }
-
-  if(entryStatus & 0x01) {
-    entryStatus |= 0x02;
-  }
-  else {
-    entryStatus &= 0xfd;
-  }
-
-  for(regist = getStackTop(); regist >= REGISTER_X; regist--) {
-    copySourceRegisterToDestRegister(regist, SAVED_REGISTER_X - REGISTER_X + regist);
-    if(lastErrorCode == ERROR_RAM_FULL) {
-      goto failed;
-    }
-  }
-
-  copySourceRegisterToDestRegister(REGISTER_L, SAVED_REGISTER_L);
-  if(lastErrorCode == ERROR_RAM_FULL) {
-    goto failed;
-  }
-
-  lrSelectionUndo = lrSelection;
-  if(statisticalSumsPointer == NULL) {
-    freeC47Blocks(savedStatisticalSumsPointer, NUMBER_OF_STATISTICAL_SUMS * REAL_SIZE_IN_BLOCKS(75));
-    savedStatisticalSumsPointer = NULL;
-  }
-  else {
-    lrChosenUndo = lrChosen;
-    if(savedStatisticalSumsPointer == NULL) {
-      savedStatisticalSumsPointer = allocC47Blocks(NUMBER_OF_STATISTICAL_SUMS * REAL_SIZE_IN_BLOCKS(75));
-    }
-    xcopy(savedStatisticalSumsPointer, statisticalSumsPointer, NUMBER_OF_STATISTICAL_SUMS * REAL_SIZE_IN_BYTES(75));
-  }
-
-  thereIsSomethingToUndo = true;
-  return;
-
-failed:
-  for(regist = getStackTop(); regist >= REGISTER_X; regist--) {
-    clearRegister(SAVED_REGISTER_X - REGISTER_X + regist);
-  }
-  clearRegister(SAVED_REGISTER_L);
-  thereIsSomethingToUndo = false;
-  lastErrorCode = ERROR_RAM_FULL;
 }
 
 void z47_stack_runtime_undo(void) {

@@ -126,7 +126,7 @@ bool_t isFunctionOldParam16(uint16_t func) {
         return INDPM_MENU;
       }
       case TM_SOLVE: {
-        if(func == ITM_SOLVE) {
+        if(func == ITM_SOLVE || func == ITM_CSOLVE) {
           return (programRunStop == PGM_RUNNING ? INDPM_REGISTER : INDPM_LABEL);
         }
         else if(func == ITM_PGMSLV) {
@@ -291,6 +291,7 @@ bool_t isFunctionOldParam16(uint16_t func) {
       DRG_Cycling = 0;  //JM
     }
 
+    const bool_t undoArmed = undoImageInUse();   // a step inside an engine leaves the undo image of the engine as it is
     if((indexOfItems[func].status & US_STATUS) == US_ENABLED || (indexOfItems[func].status & US_STATUS) == US_ENABL_XEQ) {
       if((programRunStop != PGM_RUNNING || getSystemFlag(FLAG_IGN1ER))  && calcMode != CM_GRAPH && calcMode != CM_NO_UNDO && !getSystemFlag(FLAG_SOLVING) && !getSystemFlag(FLAG_INTING)) {
         #if defined(DEBUGUNDO)
@@ -317,7 +318,7 @@ bool_t isFunctionOldParam16(uint16_t func) {
         }
       }
     }
-    else if(((indexOfItems[func].status & US_STATUS) == US_CANCEL) && calcMode != CM_NO_UNDO){
+    else if(((indexOfItems[func].status & US_STATUS) == US_CANCEL) && calcMode != CM_NO_UNDO && !undoArmed){
       thereIsSomethingToUndo = false;
     }
 
@@ -402,6 +403,14 @@ bool_t isFunctionOldParam16(uint16_t func) {
       stackWatermarkBeforeDispatch();
       indexOfItems[func].func(param);
       stackWatermarkAfterDispatch();
+      if(undoArmed) {
+        thereIsSomethingToUndo = true;
+      }
+      if(engineNestingWasRefused && (currentSolverNestingDepth | engineNestingDepth) == 0) {   // the outermost engine or derivative reports the refusal of an inner one
+        engineNestingWasRefused = false;
+        temporaryInformation = TI_NO_INFO;
+        displayCalcErrorMessage(ERROR_NESTING_TOO_DEEP, ERR_REGISTER_LINE);
+      }
       doRefreshSoftMenu = true;                                 // a function can move a marker or a value on any softkey, not only its own
 
       #if defined(OPTION_IR_PRINTING)
@@ -1395,6 +1404,7 @@ bool_t isFunctionOldParam16(uint16_t func) {
   void fnPgmSlv                    (uint16_t unusedButMandatoryParameter) {}
   void fnSolve                     (uint16_t unusedButMandatoryParameter) {}
   void fnPgmPlt                    (uint16_t unusedButMandatoryParameter) {}
+  void fnCSolve                    (uint16_t unusedButMandatoryParameter) {}
   void fnMvarPlot                  (uint16_t unusedButMandatoryParameter) {}
   void fnSolveVar                  (uint16_t unusedButMandatoryParameter) {}
   void fnPgmInt                    (uint16_t unusedButMandatoryParameter) {}
@@ -1959,6 +1969,16 @@ bool_t isFunctionOldParam16(uint16_t func) {
   #define T47_CAT            CAT_NONE
   #define T47_FNCT           CAT_NONE
 #endif //OPTION_T47REMOTE
+
+#if defined(OPTION_CSOLVE)
+  #define CSV_fnCSolve       fnCSolve
+  #define CSV_FNCT           CAT_FNCT
+  #define CSV_TM             TM_SOLVE
+#else //OPTION_CSOLVE
+  #define CSV_fnCSolve       itemToBeCoded
+  #define CSV_FNCT           CAT_NONE
+  #define CSV_TM             NOPARAM
+#endif //OPTION_CSOLVE
 
 #if defined(OPTION_EML)
   #define EML_fnEML          fnEML
@@ -4838,7 +4858,7 @@ TO_QSPI const item_t indexOfItems[] = {
 /* 2730 */  { SetSetting,                      FLAG_M_ALL,                  "M.ALL",                                       "M.ALL",                                       (0 << TAM_MAX_BITS) |     0, CAT_FNCT | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
 /* 2731 */  { fnP2line,                        NOPARAM,                     "2LINE",                                       "2LINE",                                       (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
 /* 2732 */  { fnPgmPlt,                        TM_LBLONLY,                  "PGMPLT",                                      "PGMPLT",                                      (0 << TAM_MAX_BITS) |    99, CAT_FNCT | SLS_ENABLED   | US_ENABLED   | EIM_DISABLED | PTP_LABEL        | HG_ENABLED         },
-/* 2733 */  { itemToBeCoded,                   NOPARAM,                     "2733",                                        "2733",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
+/* 2733 */  { CSV_fnCSolve,                    CSV_TM,                      "CSOLVE",                                      "CSOLVE",                                      (0 << TAM_MAX_BITS) |    99, CSV_FNCT | SLS_ENABLED   | US_UNCHANGED | EIM_DISABLED | PTP_REGISTER     | HG_ENABLED         | RESULT_IN_X },
 /* 2734 */  { fnMvarPlot,                      TM_SOLVE,                    "PLT" STD_SPACE_4_PER_EM "f",                  "PLT" STD_SPACE_4_PER_EM "f",                  (0 << TAM_MAX_BITS) |    99, CAT_FNCT | SLS_ENABLED   | US_UNCHANGED | EIM_DISABLED | PTP_REGISTER     | HG_ENABLED         },
 /* 2735 */  { fnComplexPlot,                   ITM_IMPLOT,                  "IMPLT",                                       "IMPLT",                                       (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },//GRAPH
 /* 2736 */  { itemToBeCoded,                   NOPARAM,                     "2736",                                        "2736",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
@@ -5276,9 +5296,9 @@ TO_QSPI const item_t indexOfItems[] = {
 /* 3155 */  { itemToBeCoded,                   NOPARAM,                     "KEYSETS",                                     "KEYSETS",                                     (0 << TAM_MAX_BITS) |     0, CAT_MENU | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, //KEYSETS submenu name (reuses ITM_3155)
 /* 3156 */  { itemToBeCoded,                   NOPARAM,                     "DRMODE",                                      "DRMODE",                                      (0 << TAM_MAX_BITS) |     0, CAT_MENU | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
 /* 3157 */  { itemToBeCoded,                   NOPARAM,                     "RMODES",                                      "RMODES",                                      (0 << TAM_MAX_BITS) |     0, CAT_MENU | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
-/* 3158 */  { itemToBeCoded,                   NOPARAM,                     "3158",                                        "3158",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: Menus
-/* 3159 */  { itemToBeCoded,                   NOPARAM,                     "3159",                                        "3159",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: Menus
-/* 3160 */  { itemToBeCoded,                   NOPARAM,                     "3160",                                        "3160",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: Menus
+/* 3158 */  { itemToBeCoded,                   NOPARAM,                     "Time:",                                       "Time:",                                       (0 << TAM_MAX_BITS) |     0, CAT_MENU | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
+/* 3159 */  { itemToBeCoded,                   NOPARAM,                     "Force:",                                      "Force:",                                      (0 << TAM_MAX_BITS) |     0, CAT_MENU | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
+/* 3160 */  { itemToBeCoded,                   NOPARAM,                     "Press:",                                      "Press:",                                      (0 << TAM_MAX_BITS) |     0, CAT_MENU | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         },
 /* 3161 */  { itemToBeCoded,                   NOPARAM,                     "3161",                                        "3161",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: Menus
 /* 3162 */  { itemToBeCoded,                   NOPARAM,                     "3162",                                        "3162",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: Menus
 /* 3163 */  { itemToBeCoded,                   NOPARAM,                     "3163",                                        "3163",                                        (0 << TAM_MAX_BITS) |     0, CAT_FREE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // reserved: Menus

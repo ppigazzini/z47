@@ -514,6 +514,7 @@ display_cov
 tag_expfixed_cov
 serialize_state_cov
 pgm_solve_cov
+csolve_cov
 mvarmenu_cov
 figlabel_cov
 

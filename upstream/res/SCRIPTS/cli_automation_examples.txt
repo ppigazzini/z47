@@ -56,6 +56,12 @@ Encode the listing with  ./rejig listing.txt -o eqndemo.p47 . rejig takes a whol
   ./t47 --reset --exec 'readp eqndemo.p47; xeq CSLV; puts "X=[reg X]"'   (root 0 - ix2)
   ./t47 --reset --exec 'readp eqndemo.p47; xeq DRW; snap'                (parabola, roots -2 and 2)
 
+Complex root of a program (CSOLVE, no formula; the operand is the unknown, as for SOLVE):
+    LBL 'QUINT' MVAR 'xx' RCL 'xx' 5 𝑦ˣ RCL 'xx' - 1 + RTN
+  (PGMSLV selects the program and CSOLVE takes the two guesses from Y and X. A listing with a CSOLVE step needs a rejig that has the CSOLVE patch of tools/rejig.)
+  ./t47 --reset --exec 'readp quint.p47; pgmslv QUINT; nim 1; nim 2; csolve xx; puts "X=[reg X] code=[reg T]"'
+  (0.7648844336005847260298231877085417 - ix0.3524715460317262493179470914025810, its conjugate in Y, code 200 in T for a pair of conjugate roots)
+
 Loading a formula from the command line, with no program at all:
   Put the text in X as a string, make an empty formula with EQ.NEW, then swap the two: ./t47 --reset --exec 'reg X "aa+bb+cc+dd"; eq.new; x.swap; enter; openm EQN; snap'
   The swap leaves the old formula in X, an empty string for a formula just created, which is why the line ends with a fresh ENTER.

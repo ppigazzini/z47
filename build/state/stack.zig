@@ -73,6 +73,9 @@ fn addRuntimeObject(
     build_options.addOption(bool, "extra_info_on_calc_error", build_common.extraInfoOnCalcError(options.board, options.linkage));
     build_options.addOption(bool, "option_unit_algebra", build_common.unitAlgebra(options.board, options.linkage));
     build_options.addOption(bool, "is_testsuite_build", options.linkage == .testsuite);
+    // MAX_ENGINE_NESTING_DEPTH > 1 (defines.h): 1 on OLD_HW. The fake harness has no
+    // engine that keeps an undo image.
+    build_options.addOption(bool, "nested_engines", !options.board.isOldHw() and options.linkage != .fake_harness);
     module.addOptions("stack_state_build_options", build_options);
 
     const descriptor_storage_options = b.addOptions();

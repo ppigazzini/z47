@@ -271,6 +271,27 @@ Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"567" RX=Real:"0.021870314032338051778
 
 
 
+; An order near an integer, and a large order that is not an integer. References from mpmath at 1000 digits
+In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RY=Real:"1.00000000000000000000001" RX=Real:"58"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"58" RX=Real:"-0.08196720928963296576714321715824406"
+
+In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RY=Real:"-200.3" RX=Real:"250"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"250" RX=Real:"0.04351729010566325895043678053458291"
+
+; Limits: a result outside the range of the 75 digit context, the sign of cos(1.3 pi), and cos(pi/2) = 0
+In:  AM=DEG FL_SPCRES=1 FL_ASLIFT=0 FL_CPXRES=0 RY=Real:"500" RX=Real:"1e-3000"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"1e-3000" RX=Real:"-inf"
+
+In:  AM=DEG FL_SPCRES=1 FL_ASLIFT=0 FL_CPXRES=0 RY=Real:"-1.3" RX=Real:"0"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0" RX=Real:"inf"
+
+In:  AM=DEG FL_ASLIFT=0 FL_CPXRES=0 RY=Real:"-0.5" RX=Real:"0"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0" RX=Real:"0"
+
+; Y has no limit for order -infinity
+In:  AM=DEG FL_SPCRES=1 FL_ASLIFT=0 FL_CPXRES=0 RY=Real:"-inf" RX=Real:"0"
+Out: EC=0 FL_CPXRES=0 FL_ASLIFT=1 RL=Real:"0" RX=Real:"nan"
+
 ;=======================================
 ; Integer-order identities and context discriminator
 ;=======================================

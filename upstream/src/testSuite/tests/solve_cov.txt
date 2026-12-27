@@ -108,3 +108,39 @@ Out: EC=0 RX=Real:"0"
 Func: fnSolveRootCov
 In:  FARG=11 RY=Real:"-1" RX=Real:"3"
 Out: EC=0 RX=Real:"1.648721270700128146848650787814164"
+
+; the sign of TAN(X) changes at the pole between the guesses 1 and 2, in radians: a pole is not a root. The root from 3 and 4 is pi
+Func: fnSolveRootCov
+In:  AM=RAD FARG=13 RY=Real:"1" RX=Real:"2"
+Out: EC=41
+Func: fnSolveRootCov
+In:  AM=RAD FARG=13 RY=Real:"3" RX=Real:"4"
+Out: EC=0 RX=Real:"3.141592653589793238462643383279503"
+
+; the search from 2 and 3 for the root of LN(X) extends past 0, where the function has no value, and comes back -> 1
+Func: fnSolveRootCov
+In:  FARG=14 RY=Real:"2" RX=Real:"3"
+Out: EC=0 RX=Real:"1"
+; LN(X)-1 from 10 and 20 -> e
+Func: fnSolveRootCov
+In:  FARG=15 RY=Real:"10" RX=Real:"20"
+Out: EC=0 RX=Real:"2.718281828459045235360287471352662"
+; the square root of X, less 2, from 10 and 20, and from 100 and 120 -> 4
+Func: fnSolveRootCov
+In:  FARG=16 RY=Real:"10" RX=Real:"20"
+Out: EC=0 RX=Real:"4"
+Func: fnSolveRootCov
+In:  FARG=16 RY=Real:"100" RX=Real:"120"
+Out: EC=0 RX=Real:"4"
+; the square root of X, plus 1, has no root, and its lowest value is at the edge of the domain, not at an extremum
+Func: fnSolveRootCov
+In:  FARG=17 RY=Real:"1" RX=Real:"4"
+Out: EC=20
+; a constant is reported as one
+Func: fnSolveRootCov
+In:  FARG=18 RY=Real:"1" RX=Real:"2"
+Out: EC=44
+; X-1E200 has one value to 34 digits at 1 and at 2, and is not a constant -> 1E200
+Func: fnSolveRootCov
+In:  FARG=19 RY=Real:"1" RX=Real:"2"
+Out: EC=0 RX=Real:"1E200"
