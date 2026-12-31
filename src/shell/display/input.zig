@@ -19,6 +19,7 @@ const dmcp_build: bool = frontier_build_options.dmcp_build;
 const old_hw: bool = frontier_build_options.old_hw;
 const extra_info: bool = frontier_build_options.extra_info_on_calc_error;
 const ir_printing: bool = frontier_build_options.ir_printing;
+const code_data_section = abi.codeDataSection(dmcp_build and old_hw);
 const printInputPrompt = if (ir_printing) @extern(*const fn (func: u16, regist: u16) callconv(.c) void, .{ .name = "printInputPrompt" }) else {};
 const ITM_INPUT: u16 = 43;
 // CALCMODEL == USER_R47 (66); the C47 family is 46.
@@ -125,6 +126,9 @@ extern fn standardScreenDump() void;
 extern fn resetShiftState() void;
 extern fn resetKeytimers() void;
 extern fn emptyKeyBuffer() bool_t;
+extern fn interruptKeyInBuffer() bool_t;
+extern fn inKeyBuffer(byte: u8) u8;
+extern const keyCodeOfKey: [43]u8; // row and column of the keys 1 to 43
 // Returns BUFFER_FAIL (0) or BUFFER_SUCCESS (1); the definition types it u8,
 // and any other value read as a Zig bool would be illegal behaviour.
 extern fn outKeyBuffer(outKey: *u8) u8;
@@ -462,43 +466,50 @@ pub export fn fnKey(regist: u16) callconv(.c) void {
     }
 }
 
+/// Index of a key code in keyCodeOfKey: 0 to 36 for the keys, 37 to 42 for F1 to F6;
+/// null for a number that is not a key code.
+fn keyOfKeyCode(keyCode: u16) ?usize {
+    return for (keyCodeOfKey, 0..) |code, key| {
+        if (code == keyCode) break key;
+    } else null;
+}
+
+fn keyCodeOutOfRange(comptime where: [*:0]const u8, keyCode: u16) void {
+    frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
+    if (comptime extra_info) {
+        abi.fmtBufZ(errorMessage[0..512], "keycode {d} is out of range", .{@as(u32, keyCode)});
+        moreInfoOnErr(where, errorMessage);
+    }
+}
+
 // ===========================================================================
 // fnKeyType
 // ===========================================================================
+
+/// 0 to 9 digit, 10 number entry, 11 shift, 12 other keys, 13 F1 to F6. The two models
+/// have their shift keys in different places: R47 at key codes 35 and 36, C47 at 71.
+const keyTypeOfKey: [keyCodeOfKey.len]u8 linksection(code_data_section) = types: {
+    const r47_shift: u8 = if (is_r47) 11 else 12;
+    const c47_shift: u8 = if (is_r47) 12 else 11;
+    break :types [_]u8{ 12, 12, 12, 12, 12, 12 } ++
+        [_]u8{ 12, 12, 12, 12, r47_shift, r47_shift } ++
+        [_]u8{ 12, 12, 10, 10, 12 } ++
+        [_]u8{ 12, 7, 8, 9, 12 } ++
+        [_]u8{ 12, 4, 5, 6, 12 } ++
+        [_]u8{ c47_shift, 1, 2, 3, 12 } ++
+        [_]u8{ 12, 0, 10, 12, 12 } ++
+        [_]u8{ 13, 13, 13, 13, 13, 13 };
+};
+
 pub export fn fnKeyType(regist: u16) callconv(.c) void {
     const keyCode: u16 = getKeyArg(regist);
+    const key = keyOfKeyCode(keyCode) orelse {
+        keyCodeOutOfRange("In function fnKeyType:", keyCode);
+        return;
+    };
     var kt: longInteger_t = undefined;
     __gmpz_init(&kt[0]);
-    var ok = true;
-    switch (keyCode) {
-        82 => __gmpz_set_ui(&kt[0], 0),
-        72 => __gmpz_set_ui(&kt[0], 1),
-        73 => __gmpz_set_ui(&kt[0], 2),
-        74 => __gmpz_set_ui(&kt[0], 3),
-        62 => __gmpz_set_ui(&kt[0], 4),
-        63 => __gmpz_set_ui(&kt[0], 5),
-        64 => __gmpz_set_ui(&kt[0], 6),
-        52 => __gmpz_set_ui(&kt[0], 7),
-        53 => __gmpz_set_ui(&kt[0], 8),
-        54 => __gmpz_set_ui(&kt[0], 9),
-        43, 44, 83 => __gmpz_set_ui(&kt[0], 10),
-        // The two models disagree about these three keys: R47 reads 35/36 as 11
-        // and 71 as 12, C47 the other way round.
-        35, 36 => __gmpz_set_ui(&kt[0], if (comptime is_r47) 11 else 12),
-        71 => __gmpz_set_ui(&kt[0], if (comptime is_r47) 12 else 11),
-        11, 12, 13, 14, 15, 16 => __gmpz_set_ui(&kt[0], 13),
-        21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 41, 42, 45, 51, 55, 61, 65, 75, 81, 84, 85 => __gmpz_set_ui(&kt[0], 12),
-        else => {
-            frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
-            if (comptime extra_info) {
-                abi.fmtBufZ(errorMessage[0..512], "keycode {d} is out of range", .{@as(u32, keyCode)});
-                moreInfoOnErr("In function fnKeyType:", errorMessage);
-            }
-            __gmpz_clear(&kt[0]);
-            ok = false;
-        },
-    }
-    if (!ok) return;
+    __gmpz_set_ui(&kt[0], keyTypeOfKey[key]);
     liftStack();
     frontier_register_value_conversions.convertLongIntegerToLongIntegerRegister(&kt[0], REGISTER_X);
     __gmpz_clear(&kt[0]);
@@ -508,55 +519,18 @@ pub export fn fnKeyType(regist: u16) callconv(.c) void {
 // fnPutKey
 // ===========================================================================
 pub export fn fnPutKey(regist: u16) callconv(.c) void {
-    var kc: [4]u8 = undefined;
     const keyCode: u16 = getKeyArg(regist);
 
     programRunStop = PGM_WAITING;
 
-    switch (keyCode) {
-        11, 12, 13, 14, 15, 16 => {
-            kc[0] = @intCast(keyCode - 10 + '0');
-            kc[1] = 0;
-            btnFnClicked(null, &kc);
-        },
-        21, 22, 23, 24, 25, 26 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 21 + 0)});
-            btnClicked(null, &kc);
-        },
-        31, 32, 33, 34, 35, 36 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 31 + 6)});
-            btnClicked(null, &kc);
-        },
-        41, 42, 43, 44, 45 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 41 + 12)});
-            btnClicked(null, &kc);
-        },
-        51, 52, 53, 54, 55 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 51 + 17)});
-            btnClicked(null, &kc);
-        },
-        61, 62, 63, 64, 65 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 61 + 22)});
-            btnClicked(null, &kc);
-        },
-        71, 72, 73, 74, 75 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 71 + 27)});
-            btnClicked(null, &kc);
-        },
-        81, 82, 83, 84, 85 => {
-            abi.fmtBufZ(&kc, "{d:0>2}", .{@as(u32, keyCode - 81 + 32)});
-            btnClicked(null, &kc);
-        },
-        else => {
-            frontier_error.displayCalcErrorMessage(ERROR_OUT_OF_RANGE, ERR_REGISTER_LINE);
-            if (comptime extra_info) {
-                abi.fmtBufZ(errorMessage[0..512], "keycode {d} is out of range", .{@as(u32, keyCode)});
-                moreInfoOnErr("In function fnPutKey:", errorMessage);
-            }
-        },
-    }
-
-    programRunStop = PGM_WAITING;
+    const key = keyOfKeyCode(keyCode) orelse {
+        keyCodeOutOfRange("In function fnPutKey:", keyCode);
+        return;
+    };
+    if (interruptKeyInBuffer()) return; // an EXIT or R/S that already waits stops a program that repeats PUTK
+    _ = inKeyBuffer(0); // inKeyBuffer refuses a byte equal to the one before it, so a release goes first
+    _ = inKeyBuffer(@intCast(key + 1)); // the main loop runs the key after the program has stopped at the step after PUTK
+    _ = inKeyBuffer(0);
 }
 
 // ===========================================================================
@@ -570,9 +544,3 @@ pub export fn fnEntryQ(unusedButMandatoryParameter: u16) callconv(.c) void {
         temporaryInformation = TI_FALSE;
     }
 }
-
-// btnFnClicked / btnClicked are GTK callbacks (host). fnPutKey is reached only on
-// the host (it dispatches through the GTK button handlers); on firmware these are
-// never referenced, but the C symbol is declared GtkWidget*/gpointer.
-extern fn btnFnClicked(notUsed: ?*anyopaque, data: ?*anyopaque) void;
-extern fn btnClicked(notUsed: ?*anyopaque, data: [*c]const u8) void;

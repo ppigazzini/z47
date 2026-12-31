@@ -89,11 +89,7 @@ bool_t isFunctionOldParam16(uint16_t func) {
         #if defined(PC_BUILD) && (VERBOSE_LEVEL >= 0)
           printf("Item %i Printer softkey item not available, not executing and/or struck through.\n", itemNr);
         #endif
-        #if defined( DMCP_BUILD)  //Only supported for Martel printer on HW - not supported on simulator
-          return (printerState.printer_model != PRINTER_MARTEL);
-        #else
-          return true;
-        #endif
+        return (printerState.printer_model != PRINTER_MARTEL && printerState.printer_model != PRINTER_HP);
       }
     #endif //OPTION_IR_PRINTING
     if(itemERRTIVal(itemNr) != _TO_ITM_NONE) {
@@ -584,6 +580,11 @@ bool_t isFunctionOldParam16(uint16_t func) {
           expandAbbreviations(errorMessage);
         }
       }
+      #if defined(OPTION_UNIT_ALGEBRA)
+      if(temporaryInformation == TI_CONV_MENU_STR && getRegisterDataType(REGISTER_X) == dtUnitReal34) {  // X is displayed with its unit
+        temporaryInformation = TI_NO_INFO;
+      }
+      #endif // OPTION_UNIT_ALGEBRA
     }
 
 
@@ -5742,8 +5743,8 @@ TO_QSPI const item_t indexOfItems[] = {
 /* 3594 */  { addItemToBuffer,        ITM_SPADE_WHITE,                        STD_SPADE_WHITE,                               STD_SPADE_WHITE,                               (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2661 White Spade SPADE_WHITE
 /* 3595 */  { addItemToBuffer,        ITM_CLUB_WHITE,                         STD_CLUB_WHITE,                                STD_CLUB_WHITE,                                (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2662 White Club CLUB_WHITE
 /* 3596 */  { addItemToBuffer,        ITM_CLUB_BLACK,                         STD_CLUB_BLACK,                                STD_CLUB_BLACK,                                (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2663 Black Club CLUB_BLACK
-/* 3597 */  { addItemToBuffer,        ITM_HEAR_WHITE,                         STD_HEAR_WHITE,                                STD_HEAR_WHITE,                                (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2664 White Heart HEAR_WHITE
-/* 3598 */  { addItemToBuffer,        ITM_HEAR_BLACK,                         STD_HEAR_BLACK,                                STD_HEAR_BLACK,                                (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2665 Black Heart HEAR_BLACK
+/* 3597 */  { addItemToBuffer,        ITM_HEART_WHITE,                        STD_HEART_WHITE,                               STD_HEART_WHITE,                               (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2664 White Heart HEART_WHITE
+/* 3598 */  { addItemToBuffer,        ITM_HEART_BLACK,                        STD_HEART_BLACK,                               STD_HEART_BLACK,                               (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2665 Black Heart HEART_BLACK
 /* 3599 */  { addItemToBuffer,        ITM_DIAMOND_BLACK,                      STD_DIAMOND_BLACK,                             STD_DIAMOND_BLACK,                             (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2666 Black Diamond DIAMOND_BLACK
 /* 3600 */  { addItemToBuffer,        ITM_DIAMOND_WHITE,                      STD_DIAMOND_WHITE,                             STD_DIAMOND_WHITE,                             (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2667 White Diamond DIAMOND_WHITE
 /* 3601 */  { addItemToBuffer,        ITM_DIE_FACE_1,                         STD_DIE_FACE_1,                                STD_DIE_FACE_1,                                (0 << TAM_MAX_BITS) |     0, CAT_NONE | SLS_UNCHANGED | US_UNCHANGED | EIM_DISABLED | PTP_DISABLED     | HG_ENABLED         }, // 2680 Die Face 1 DIE_FACE_1

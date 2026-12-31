@@ -391,11 +391,25 @@ static int remoteSnapData(Jim_Interp *interp, unsigned eightLevels, const char *
 // Helper functions not worth extracting to a separate module
 // =====================================================================
 
+static void configureKeyTimers(void);
+
+/**
+ * The key a PUTK step leaves in the key buffer for the main loop. A script runs without the main loop and processes the key here.
+ */
+static void dslProcessKeyBuffer(void) {
+  if(!emptyKeyBuffer()) {
+    configureKeyTimers();
+    keyDispatchNow();
+  }
+  fnTimerExec(TO_FN_EXEC);                // the single press of a softkey waits for a second one; it runs now
+}
+
 /**
  * What the main loop does after a key: a calculator that OFF switched off, or that left for the system, saves its state, as the simulator does when it
  * closes, and the screen is pushed.
  */
 static void dslEndOfCommand(void) {
+  dslProcessKeyBuffer();
   if(ST(STAT_PGM_END) || backToDMCP) {
     CLR_ST(STAT_PGM_END);
     backToDMCP = false;
@@ -2326,6 +2340,7 @@ static int serveCmd(Jim_Interp *interp, int argc, Jim_Obj *const *argv) {
   while(g_get_monotonic_time() < end) {
     usbconPoll();
     serialConsoleRequestPoll();
+    dslProcessKeyBuffer();
     g_usleep(1000);
   }
   return JIM_OK;

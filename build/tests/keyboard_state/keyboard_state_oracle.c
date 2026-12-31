@@ -77,6 +77,7 @@
 #define fnKeyEnter oracle_fnKeyEnter
 #define fnKeyExit oracle_fnKeyExit
 #define fnKeyUp oracle_fnKeyUp
+#define keyCodeOfKey oracle_keyCodeOfKey
 #define setLastKeyCode oracle_setLastKeyCode
 
 #include "../../../upstream/src/c47/keyboard.c"

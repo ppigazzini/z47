@@ -81,6 +81,7 @@ extern var hourGlassIconEnabled: bool_t;
 extern var userKeyLabel: [*c]u8;
 // assign.c's NULL-tolerant reader for userKeyLabel.
 extern fn getUserKeyLabelString(n: i16) [*c]const u8;
+extern fn alphaLongpress(item: i16) i16;
 extern var tam: tamState_t;
 extern var Norm_Key_00: normKey_t;
 
@@ -159,6 +160,12 @@ fn showStr(str: [*:0]const u8, x: u32, y: u32, videoMode: videoMode_t, showLeadi
 const kbdStd = frontier_assign.kbdStd;
 const normKey00Key = frontier_assign.getNormKey00Key;
 
+/// The gShiftedAim item the g-shifted key gives in the mode the browser was opened from:
+/// the function words belong to an equation, the other alpha modes take a character.
+fn gShiftedAimShown(item: i16) i16 {
+    return if (previousCalcMode == CM_EIM) item else alphaLongpress(item);
+}
+
 fn asnDispShortForm() bool {
     return previousCalcMode == CM_AIM or previousCalcMode == CM_EIM or tam.alpha;
 }
@@ -230,7 +237,7 @@ fn fnAsnDisplay(page: u8) void {
                 3 => kk = kbd_usr[@intCast(key)].gShifted,
                 4 => kk = kbd_usr[@intCast(key)].primaryAim,
                 5 => kk = kbd_usr[@intCast(key)].fShiftedAim,
-                6 => kk = kbd_usr[@intCast(key)].gShiftedAim,
+                6 => kk = gShiftedAimShown(kbd_usr[@intCast(key)].gShiftedAim),
                 else => {},
             }
         } else {
@@ -247,7 +254,7 @@ fn fnAsnDisplay(page: u8) void {
                 3 => kk = kbd_std[@intCast(key)].gShifted,
                 4 => kk = kbd_std[@intCast(key)].primaryAim,
                 5 => kk = kbd_std[@intCast(key)].fShiftedAim,
-                6 => kk = kbd_std[@intCast(key)].gShiftedAim,
+                6 => kk = gShiftedAimShown(kbd_std[@intCast(key)].gShiftedAim),
                 else => {},
             }
         }

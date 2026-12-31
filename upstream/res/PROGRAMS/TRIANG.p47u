@@ -3,7 +3,7 @@
 @ Source:  https://forum.swissmicros.com/viewtopic.php?p=38746#p38746
 @ Version: 1.14
 @
-@ Compared to the straight port in TRI∡.p47u, this is greatly extended.
+@ Compared to the straight port in TRI42S.p47u, this is greatly extended.
 @
 @ DEG RAD setting of calc ignored
 @ untagged angles assumed DEG
@@ -15,12 +15,12 @@
 @ echo off
 @ echo Formats the *.utf8 file in place, then compiles it to P47.
 @ echo If needed, run this first to create the editable file
-@ echo rejig TRI∠.p47 -o TRIv(edit).utf8
+@ echo rejig TRIANG.p47 -o TRIv(edit).utf8
 @ pause
 @ echo on
 @ :Begin
 @ rejig --fmt TRIv(edit).utf8
-@ rejig TRIv(edit).utf8 -o TRI∠.p47
+@ rejig TRIv(edit).utf8 -o TRIANG.p47
 @ pause
 @ goto Begin
 @ ------------------------------------

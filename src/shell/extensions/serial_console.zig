@@ -256,6 +256,7 @@ extern fn closeNim() void;
 extern fn regInRange(regist: u16) bool;
 extern fn copySourceRegisterToDestRegister(rSource: calcRegister_t, rDest: calcRegister_t) void;
 extern fn doFnReset(confirmation: u16, autoSav: bool) void;
+extern fn clearKeyBuffer() void;
 extern fn btnClicked(unused: ?*anyopaque, data: [*c]const u8) void;
 extern fn btnPressed(data: [*c]const u8) void;
 extern fn btnReleased(data: [*c]const u8) void;
@@ -1743,6 +1744,9 @@ fn t47Press(number: i32, argumentsIn: [*]u8) void {
         requestAnswer(number, "ERR K takes F1 to F6, f, g, or a key number 00 to 36");
         return;
     };
+    if (std.mem.eql(u8, &t47PressedKey, "32")) {
+        clearKeyBuffer(); // else an R/S that PUTK left in the key buffer starts the program again after this EXIT
+    }
     lastErrorCode = ERROR_NONE;
     switch (key) {
         .function => btnFnClicked(null, &t47PressedKey),

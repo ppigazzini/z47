@@ -1,0 +1,79 @@
+@ Program: ZONES
+@ Index:   Heart rate training zones from age
+@ Title: Heart rate training zones from age
+@ Author: Nick Apostolakis
+@ Version: 1.1
+@
+@ WHAT IT DOES
+@ Estimates your maximum heart rate from your age, then returns the
+@ heart rate at 60%, 70%, 80%, 90% and 100% of that maximum. These are the
+@ boundaries commonly used for fitness training zones.
+@ Maximum heart rate = 205.8 - 0.685 x age (beats per minute).
+@ Results are rounded down to whole beats per minute.
+@
+@ HOW TO USE
+@ 1. Type your age in years.
+@ 2. Run the program: XEQ ZONES.
+@ 3. A 1x5 matrix is returned in X.
+@
+@ INPUT
+@ X register = age in years.
+@
+@ OUTPUT
+@ A 1x5 matrix of beats per minute in X:
+@   Element 1 = 60% of maximum
+@   Element 2 = 70% of maximum
+@   Element 3 = 80% of maximum
+@   Element 4 = 90% of maximum
+@   Element 5 = 100% of maximum (your estimated maximum heart rate)
+@
+@ EXAMPLE
+@ Age 40: maximum is 178.4, so the result is 107, 124, 142, 160, 178.
+@
+@ SIDE EFFECTS
+@ Uses one local register (.00) for the age, released on exit.
+@ Creates no named variables. Your age is left in Y on the stack.
+@
+@ NOTES
+@ The formula is an estimate and varies between people. It is not
+@ medical advice. Check with a professional before starting hard exercise.
+
+LBL 'ZONES'
+  LocR 01
+
+  # .00 = age
+  STO .00
+
+  # Create an empty 1x5 matrix
+  1
+  ENTER
+  5
+  M.NEW
+
+  # Fill with 6, 7, 8, 9, 10 (tenths of maximum)
+  6
+  STOVEL 001
+  INCR X
+  STOVEL 002
+  INCR X
+  STOVEL 003
+  INCR X
+  STOVEL 004
+  INCR X
+  STOVEL 005
+
+  # Convert to fractions: 0.6 to 1.0
+  ÷
+
+  # Maximum heart rate = 205.8 - 0.685 x age
+  205.8
+  0.685
+  RCL× .00
+  -
+
+  # Scale the fractions by the maximum and drop the decimals
+  ×
+  IP
+  RTN
+  END
+.END.

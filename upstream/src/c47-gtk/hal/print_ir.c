@@ -45,7 +45,12 @@ void sendByteIR(uint8_t c) {
   gssize size_sent;
   gchar buffer[8];
 
-  printerWindowByte(c);
+  if(printerState.printer_model == PRINTER_MARTEL) {
+    martelWindowByte(c);
+  }
+  else {
+    printerWindowByte(c);
+  }
   serialConsoleIrByte(c);
 
   buffer[0] = c;
@@ -113,3 +118,26 @@ uint8_t *lcd_line_addr(int y) {
   return 0;
 }
 */
+
+
+static void showPrinterWindow(void *model) {
+  if(GPOINTER_TO_UINT(model) == PRINTER_MARTEL) {
+    printerWindowHide();
+    martelWindowShow();
+  }
+  else if(GPOINTER_TO_UINT(model) == PRINTER_HP) {
+    martelWindowHide();
+    printerWindowShow();
+  }
+}
+
+
+//
+//  Printer model selected, or printing turned on: its print-out window is shown, the HP 82240 print-out window or the Martel print-out window, and the
+//  print-out window of the other model is hidden
+//
+void printerModelSelected(uint16_t model) {
+  if(!headlessMode) {
+    guiRunSync(showPrinterWindow, GUINT_TO_POINTER(model));
+  }
+}

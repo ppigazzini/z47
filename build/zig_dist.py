@@ -250,6 +250,7 @@ def stage_host_resources(stage_dir: Path, c47_bin: Path, r47_bin: Path | None = 
     if r47_bin is not None:
         copy_file(r47_bin, stage_dir / r47_bin.name)
     copy_tree(UPSTREAM_SOURCE_ROOT / "res/PROGRAMS", stage_dir / "res/PROGRAMS")
+    copy_tree(UPSTREAM_SOURCE_ROOT / "res/DATA", stage_dir / "DATA")
     copy_tree(UPSTREAM_SOURCE_ROOT / "res/SCRIPTS", stage_dir / "res/SCRIPTS")
     copy_tree(UPSTREAM_SOURCE_ROOT / "res/STATE", stage_dir / "res/STATE")
     copy_file(UPSTREAM_SOURCE_ROOT / "res/c47_pre.css", stage_dir / "res/c47_pre.css")
@@ -351,6 +352,7 @@ def prepare_dm_base(
     for offimg_source in OFFIMG_DIRS:
         copy_tree_contents(offimg_source, offimg_dir)
     copy_tree(UPSTREAM_SOURCE_ROOT / "res/PROGRAMS", stage_dir / "PROGRAMS")
+    copy_tree(UPSTREAM_SOURCE_ROOT / "res/DATA", stage_dir / "DATA")
     copy_tree(UPSTREAM_SOURCE_ROOT / "res/STATE", stage_dir / "STATE")
     copy_file(
         UPSTREAM_SOURCE_ROOT / "res/keymaps/keymap_DM42.bin", resources_dir / "keymap_DM42.bin"

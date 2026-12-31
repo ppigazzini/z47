@@ -133,7 +133,7 @@ pub fn keyPressed(widget: ?*anyopaque, event: *const GdkEventKey, data: ?*anyopa
         // window takes the focus, so a Control press often goes to it and
         // CTRL_State stays 0
         _ = printf("key pressed: CTRL+p Print-out window\n");
-        printer_window.printerWindowToggle();
+        printer_window.toggleModelWindow();
     }
     keyPushPcEvent(event, true);
     return 0;

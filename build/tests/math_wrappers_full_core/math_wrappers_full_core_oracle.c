@@ -651,6 +651,7 @@
 #define unitDisplayMovePrefix oracle_unitDisplayMovePrefix
 #define unitDyadicCore oracle_unitDyadicCore
 #define unitDyadicCoreFor oracle_unitDyadicCoreFor
+#define unitEngClear oracle_unitEngClear
 #define unitEngStep oracle_unitEngStep
 #define unitMaterialize oracle_unitMaterialize
 #define unitMonadicPowerOp oracle_unitMonadicPowerOp
@@ -660,6 +661,7 @@
 #define unitParseAscii oracle_unitParseAscii
 #define unitParseTyped oracle_unitParseTyped
 #define unitPeelXthRoot oracle_unitPeelXthRoot
+#define unitPfxForm oracle_unitPfxForm
 #define unitPrefixLabelOfSlot oracle_unitPrefixLabelOfSlot
 #define unitPrefixMenuCount oracle_unitPrefixMenuCount
 #define unitPrefixSlotOfCell oracle_unitPrefixSlotOfCell

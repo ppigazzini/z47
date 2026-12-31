@@ -16,6 +16,7 @@ comptime {
     @export(&ringbuffer.c_clearKeyBuffer, .{ .name = "clearKeyBuffer" });
     @export(&ringbuffer.c_interruptKeyInBuffer, .{ .name = "interruptKeyInBuffer" });
     @export(&ringbuffer.c_keyBuffer_pop, .{ .name = "keyBuffer_pop" });
+    @export(&shared.keyCodeOfKey, .{ .name = "keyCodeOfKey" });
 }
 
 const is_dmcp_build = builtin.target.os.tag == .freestanding;
@@ -1214,22 +1215,8 @@ pub export fn FN_cancel() callconv(.c) void {
     runtime.fnTimerStop(runtime.TO_FN_LONG);
 }
 
-// keyboardTweak.c alphaLongpress: substitutes a character for a gShiftedAim
-// function word, for the alpha modes that are not EIM.
-// The gShiftedAim column takes the function words LOG, LN, SIN, COS and TAN,
-// which belong in an equation and not in a name. That one column serves every
-// alpha mode, so EIM takes it as it is and the others take a character in its
-// place. The key label in the GTK host calls this as well, so the label and the
-// long press are one table.
 pub export fn alphaLongpress(item: i16) callconv(.c) i16 {
-    return switch (item) {
-        runtime.ITM_LG_SIGN => runtime.ITM_INFINITY,
-        runtime.ITM_LN_SIGN => runtime.ITM_EulerE,
-        runtime.ITM_SIN_SIGN => runtime.ITM_op_i_char,
-        runtime.ITM_COS_SIGN => runtime.ITM_op_j_char,
-        runtime.ITM_TAN_SIGN => runtime.ITM_omega,
-        else => item,
-    };
+    return shared.alphaLongpress(item);
 }
 
 // keyboardTweak.c Check_MultiPresses (351-639): build the longpress key cycle

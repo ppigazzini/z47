@@ -23,11 +23,12 @@ const print_register = @import("print_register.zig");
 // packages `#undef` it and the others `#define` it again (build/firmware.zig's
 // dm42Package table). That is a per-package answer no target-shape expression
 // can restate, so it is read from the build option.
-// On the dead branch print.c's `#else` stubs are reproduced. The DMCP-ROM functions (printer_advance_buf / printer_busy_for /
-// sys_timer_* / sys_sleep / lcd_line_addr / start_buzzer_freq / stop_buzzer /
-// sys_delay) are entries of the DMCP ROM function table, only referenced
-// under `if (comptime dmcp_build)`. sendByteIR / getLineDelay / setLineDelay are
-// provided by the firmware/host runtime layer and are externed here.
+// On the dead branch print.c's `#else` stubs are reproduced. The DMCP ROM functions
+// (printer_advance_buf / printer_busy_for / sys_timer_* / sys_sleep /
+// start_buzzer_freq / stop_buzzer / sys_delay) are entries of the DMCP ROM function
+// table, only referenced under `if (comptime dmcp_build)`; lcd_line_addr is one too,
+// and dmcp_rom binds it to the LCD of the host build. sendByteIR / getLineDelay /
+// setLineDelay are provided by the firmware/host runtime layer and are externed here.
 //
 // VERBOSE_LEVEL is -1 for every z47 build, so the VERBOSE_LEVEL>=1
 // print_linestr diagnostic blocks are dead and omitted; INCLUDE_FONT_ESCAPE is
@@ -140,6 +141,8 @@ const subroutineLevelHeader_t = abi.SubroutineLevelHeader;
 // Constants (verified via C probe against the sim build)
 // ---------------------------------------------------------------------------
 const PAPER_WIDTH: c_int = 166;
+const LINE_LENGTH_HP: i32 = 24; // characters per line
+const Y_POSITION_OF_REGISTER_X_LINE: i32 = 132;
 const SCREEN_WIDTH: i32 = 400;
 const SCREEN_HEIGHT: i32 = 240;
 const ERROR_MESSAGE_LENGTH: usize = 512;
@@ -158,6 +161,8 @@ const FLAG_PRTEN: c_uint = 0x8067;
 const FLAG_NORM: c_uint = 0x8068;
 const FLAG_TRACE: c_int = 0x8013;
 const FLAG_MULTx: c_int = 0x801b;
+const FLAG_CPXj: c_int = 0x8005;
+const FLAG_CPXMULT: c_int = 0x8044;
 const FLAG_SSIZE8: c_int = 0x8018;
 const FLAG_2TO10: c_int = 0x803D;
 
@@ -238,6 +243,8 @@ const CM_AIM: u8 = 1;
 const CM_MIM: u8 = 12;
 const CM_NO_UNDO: u8 = 16;
 const DF_ALL: u8 = 0;
+const DF_FIX: u8 = 1;
+const DF_SCI: u8 = 2;
 const DF_ENG: u8 = 3;
 const DF_UN: u8 = 5;
 
@@ -413,6 +420,7 @@ extern fn resetShiftState() void;
 extern fn clearKeyBuffer() void;
 
 extern var screenUpdatingMode: u8;
+extern var screenHoldsDrawnPixels: bool_t;
 const SCRUPD_MANUAL_STATUSBAR: u8 = 0x01;
 
 extern fn fnTimerStart(nr: u8, param: u16, time: u32) void;
@@ -1180,59 +1188,115 @@ fn _real34ToPrintString(real34: *const real34_t, amMode: u16, realString: [*c]u8
     realString[j] = 0;
 }
 
-fn _complex34ToPrintString(registReal34: *const real34_t, registImag34: *const real34_t, tagAngle_in: u16, tagPolar: u16, realString: [*c]u8) void {
+/// Formats a real for printing with as many digits as fit in max_len characters,
+/// rounded. maxWidth is the width given to _real34ToPrintString, in pixels.
+fn _real34ToPrintFit(real34: *const real34_t, amMode: u16, realString: [*c]u8, max_len: i16, maxWidth_in: i16) void {
+    const savedDisplayFormat = displayFormat;
+    const savedDisplayFormatDigits = displayFormatDigits;
+    defer {
+        displayFormat = savedDisplayFormat;
+        displayFormatDigits = savedDisplayFormatDigits;
+    }
+    var maxWidth = maxWidth_in;
+
+    _real34ToPrintString(real34, amMode, realString, maxWidth);
+    while (frontier_char_string.stringGlyphLength(realString) > max_len and (if (displayFormat == DF_ALL) maxWidth > 36 else (displayFormat == DF_FIX or displayFormatDigits > 0))) {
+        if (displayFormat == DF_ALL) {
+            maxWidth -= 4; // half a digit
+        } else if (displayFormatDigits > 0) {
+            displayFormatDigits -= 1;
+        } else { // the integer part in FIX is longer than max_len
+            displayFormat = DF_SCI;
+            displayFormatDigits = @intCast(max_len);
+        }
+        _real34ToPrintString(real34, amMode, realString, maxWidth);
+    }
+}
+
+/// Fits a complex in a string for printing. Returns the start of its second part: the
+/// sign, the imaginary part and its unit, or the angle.
+fn _complex34ToPrintString(registReal34: *const real34_t, registImag34: *const real34_t, tagAngle_in: u16, tagPolar: u16, realString: [*c]u8) [*c]u8 {
     const max_len: i16 = 17;
     var z: cplx_t = undefined;
     var real34: real34_t = undefined;
     var imag34: real34_t = undefined;
     var tagAngle = tagAngle_in;
+    var polarAt39 = frontier_display.polarDisplayAt39();
 
-    if (tagPolar != 0) {
-        temporaryFlagPolar = true;
-        real34ToReal(registReal34, &z.Real);
-        real34ToReal(registImag34, &z.Imag);
+    polarFormat: while (true) {
+        if (tagPolar != 0) {
+            temporaryFlagPolar = true;
+            real34ToReal(registReal34, &z.Real);
+            real34ToReal(registImag34, &z.Imag);
 
-        var c: realContext_t = ctxtReal39;
-        c.digits = PRINTER_POLAR_COMPUTE_DIGITS;
-        realRectangularToPolar(&z, z.mag(), z.arg(), &c); // the argument in radian
-        tagAngle = if (tagAngle == amNone) @intCast(currentAngularMode) else tagAngle;
-        frontier_conversion_angles.convertAngleFromTo(z.arg(), amRadian, tagAngle, &c);
+            var c: realContext_t = ctxtReal39;
+            c.digits = if (polarAt39) 39 else PRINTER_POLAR_COMPUTE_DIGITS;
+            frontier_display.polarTieStart(@intCast(c.digits));
+            realRectangularToPolar(&z, z.mag(), z.arg(), &c); // the argument in radian
+            tagAngle = if (tagAngle == amNone) @intCast(currentAngularMode) else tagAngle;
+            frontier_conversion_angles.convertAngleFromTo(z.arg(), amRadian, tagAngle, &c);
 
-        realToReal34(z.mag(), &real34);
-        realToReal34(z.arg(), &imag34);
-    } else {
-        real34Copy(registReal34, &real34);
-        real34Copy(registImag34, &imag34);
+            if (c.digits == 39) {
+                frontier_display.polarRound(z.mag());
+                frontier_display.polarRound(z.arg());
+            }
+            realToReal34(z.mag(), &real34);
+            realToReal34(z.arg(), &imag34);
+        } else {
+            real34Copy(registReal34, &real34);
+            real34Copy(registImag34, &imag34);
+        }
+
+        // Real part
+        _real34ToPrintFit(&real34, @intCast(amNone), realString, max_len, max_len * 9);
+        _realStringToPrint(realString, max_len); // Adjust the real part length (same as a standard real)
+
+        // Separator
+        const part2 = realString + strlen(realString);
+        const unitFirst = getSystemFlag(FLAG_CPXMULT);
+        const unit: [*:0]const u8 = if (getSystemFlag(FLAG_CPXj)) "j" else "i";
+        if (tagPolar != 0) {
+            _ = strcat(realString, STD_MEASURED_ANGLE);
+        } else {
+            _ = strcat(realString, "+");
+            if (unitFirst) {
+                _ = strcat(realString, unit);
+                _ = strcat(realString, PRODUCT_SIGN());
+            }
+            tagAngle = @intCast(amNone);
+        }
+
+        // Imaginary part
+        const imaginaryPart = realString + strlen(realString);
+        const imaginaryLength = max_len + @as(i16, @intFromBool(tagPolar != 0));
+        _real34ToPrintFit(&imag34, tagAngle, imaginaryPart, imaginaryLength, max_len * 9);
+        if (tagPolar != 0 and frontier_display.polarTieEnd()) {
+            polarAt39 = true;
+            continue :polarFormat;
+        }
+        _realStringToPrint(imaginaryPart, imaginaryLength); // Adjust the imaginary part length
+        if (tagPolar == 0) {
+            if (imaginaryPart[0] == '-') { // the minus sign replaces the + sign
+                part2[0] = '-';
+                _ = memmove(imaginaryPart, imaginaryPart + 1, strlen(imaginaryPart));
+            }
+            if (!unitFirst) {
+                _ = strcat(realString, unit);
+            }
+        }
+        return part2;
     }
-
-    // Real part
-    _real34ToPrintString(&real34, @intCast(amNone), realString, max_len * 9);
-    _realStringToPrint(realString, max_len); // Adjust the real part length (same as a standard real)
-
-    // Separator
-    if (tagPolar != 0) {
-        _ = strcat(realString, STD_MEASURED_ANGLE);
-    } else {
-        _ = strcat(realString, "+i");
-        _ = strcat(realString, PRODUCT_SIGN());
-        tagAngle = @intCast(amNone);
-    }
-
-    // Imaginary part
-    const imaginaryPart = realString + strlen(realString);
-    _real34ToPrintString(&imag34, tagAngle, imaginaryPart, max_len * 9);
-    _realStringToPrint(imaginaryPart, max_len + (if (tagPolar != 0) @as(i16, 1) else 0)); // Adjust the imaginary part length
 }
 
 // The testSuite reads the printer's number formatting through these two; the
 // product build has no caller for them and does not carry them.
-fn printerReal34ToStringForTest(real34: *const real34_t, realString: [*c]u8) callconv(.c) void {
-    _real34ToPrintString(real34, @intCast(amNone), realString, 17 * 9);
-    _realStringToPrint(realString, 17);
+fn printerReal34ToStringForTest(real34: *const real34_t, realString: [*c]u8, max_len: i16) callconv(.c) void {
+    _real34ToPrintFit(real34, @intCast(amNone), realString, max_len, max_len * 9);
+    _realStringToPrint(realString, max_len);
 }
 
 fn printerComplex34ToStringForTest(real34: *const real34_t, imag34: *const real34_t, tagAngle: u16, tagPolar: u16, realString: [*c]u8) callconv(.c) void {
-    _complex34ToPrintString(real34, imag34, tagAngle, tagPolar, realString);
+    _ = _complex34ToPrintString(real34, imag34, tagAngle, tagPolar, realString);
 }
 
 comptime {
@@ -1251,10 +1315,10 @@ fn unitValueToPrintString(regist: calcRegister_t, max_len: i16) void {
     if (displayFormat == DF_UN and getSystemFlag(FLAG_2TO10)) {
         displayFormat = DF_ENG;
     }
-    _real34ToPrintString(reg34(regist), @intCast(amNone), tmpString, max_len * 9);
+    _real34ToPrintFit(reg34(regist), @intCast(amNone), tmpString, max_len, max_len * 9);
     if (displayFormat == DF_UN and !unitDisplayMovePrefix(tmpString, &shown)) {
         displayFormat = DF_ENG;
-        _real34ToPrintString(reg34(regist), @intCast(amNone), tmpString, max_len * 9);
+        _real34ToPrintFit(reg34(regist), @intCast(amNone), tmpString, max_len, max_len * 9);
     }
     displayFormat = savedFormat;
     _realStringToPrint(tmpString, max_len);
@@ -1283,7 +1347,7 @@ fn printRegImpl(regist: u16, label: [*c]const u8, eq: bool_t, where: print_area_
             }
         },
         dtReal34 => {
-            _real34ToPrintString(reg34(@bitCast(regist)), @intCast(getRegisterAngularMode(@bitCast(regist))), tmpString, max_len * 9);
+            _real34ToPrintFit(reg34(@bitCast(regist)), @intCast(getRegisterAngularMode(@bitCast(regist))), tmpString, max_len, max_len * 9);
             _realStringToPrint(tmpString, max_len);
         },
         dtComplex34 => {
@@ -1291,7 +1355,8 @@ fn printRegImpl(regist: u16, label: [*c]const u8, eq: bool_t, where: print_area_
             const tagPolar = getComplexRegisterPolarMode(@bitCast(regist));
             const real34 = reg34(@bitCast(regist));
             const imag34 = regImag34(@bitCast(regist));
-            _complex34ToPrintString(real34, imag34, tagAngle, tagPolar, tmpString);
+            _printComplexTmpString(_complex34ToPrintString(real34, imag34, tagAngle, tagPolar, tmpString), label, where);
+            return;
         },
         dtReal34Matrix => {
             const matrixHeader = regMatrixHeader(@bitCast(regist));
@@ -1309,7 +1374,7 @@ fn printRegImpl(regist: u16, label: [*c]const u8, eq: bool_t, where: print_area_
                     printLineImpl(tmpString, 0);
                     real34Reduce(real34, &reduced);
                     real34 += 1;
-                    _real34ToPrintString(&reduced, @intCast(amNone), tmpString, max_len * 9);
+                    _real34ToPrintFit(&reduced, @intCast(amNone), tmpString, max_len, max_len * 9);
                     _realStringToPrint(tmpString, max_len);
                     printJustifiedImpl(tmpString);
                 }
@@ -1335,8 +1400,7 @@ fn printRegImpl(regist: u16, label: [*c]const u8, eq: bool_t, where: print_area_
                     const elem: [*c]const complex34_t = matrix.matrixElements.? + (i * cols + jj);
                     const real34 = varReal34(elem);
                     const imag34 = varImag34(elem);
-                    _complex34ToPrintString(real34, imag34, tagAngle, tagPolar, tmpString);
-                    printJustifiedImpl(tmpString);
+                    _printComplexTmpString(_complex34ToPrintString(real34, imag34, tagAngle, tagPolar, tmpString), "", LINE_FULL);
                 }
             }
             return;
@@ -1396,6 +1460,82 @@ pub fn _printTmpString(label: [*c]const u8, where: print_area_t) void {
         LINE_LEFT => printJustifiedLeft(tmpString),
         LINE_NOLF, LINE_ASIS => printLineImpl(tmpString, 0),
         else => printJustifiedImpl(tmpString),
+    }
+}
+
+/// The number of glyphs after the last digit of a number text: the i or j of an
+/// imaginary part, the unit of an angle, a closing radix mark.
+fn _glyphsAfterLastDigit(text: [*:0]const u8) i32 {
+    var after: i32 = 0;
+    var c: usize = 0;
+    while (text[c] != 0) : (c += if (text[c] & 0x80 != 0) 2 else 1) {
+        after = if (std.ascii.isDigit(text[c])) 0 else after + 1;
+    }
+    return after;
+}
+
+fn printerCharColumn() i32 {
+    return @divTrunc(@as(i32, printerColumn) + 1, 7);
+}
+
+/// Prints the complex built in tmpString, on two lines where it is longer than the paper
+/// line: the real part or the magnitude, then .. and part2. The last digits of the two
+/// lines print in one column.
+fn _printComplexTmpString(part2: [*c]u8, label: [*c]const u8, where: print_area_t) void {
+    const glen = frontier_char_string.stringGlyphLength(tmpString);
+
+    if (where == LINE_RIGHT and printerColumn > 0 and printerCharColumn() + glen >= LINE_LENGTH_HP) { // no room for the value and a space after the left half of the line
+        printAdvance(0);
+    }
+    if (printerCharColumn() + glen <= LINE_LENGTH_HP) {
+        _printTmpString(label, where);
+        return;
+    }
+
+    const rightJustified = where == LINE_FULL or where == LINE_RIGHT;
+    const separator = part2[0];
+    const secondLength = frontier_char_string.stringGlyphLength(part2);
+    const secondEnd = _glyphsAfterLastDigit(part2);
+    part2[0] = 0;
+    const firstLength = frontier_char_string.stringGlyphLength(tmpString);
+    const firstEnd = _glyphsAfterLastDigit(tmpString);
+    const endMark = rightJustified and label == null and where == LINE_FULL;
+    const endMarkFits = secondLength + 9 <= LINE_LENGTH_HP and firstLength + 7 + secondEnd - firstEnd <= LINE_LENGTH_HP; // 9 for the .. and the end mark
+    var shift: i32 = undefined; // the glyphs the first line is short of the column that puts its last digit over the last digit of the second
+
+    if (rightJustified) {
+        shift = @as(i32, if (endMark and endMarkFits) 7 else 0) + secondEnd - firstEnd;
+        const len = (firstLength + @max(shift, 0)) * 7 - 1;
+        if (len < PAPER_WIDTH - @as(i32, printerColumn)) {
+            printTabImpl(@intCast(PAPER_WIDTH - len));
+        }
+        shift = @min(shift, 0);
+    } else {
+        shift = 2 + secondLength - secondEnd - (printerCharColumn() + firstLength - firstEnd);
+        while (shift > 0) : (shift -= 1) {
+            printLineImpl(" ", 0);
+        }
+    }
+    printLineImpl(tmpString, 1);
+    part2[0] = separator;
+
+    printLineImpl("..", 0);
+    if (!rightJustified) {
+        while (shift < 0) : (shift += 1) {
+            printLineImpl(" ", 0);
+        }
+        printLineImpl(part2, @intFromBool(where == LINE_LEFT));
+        return;
+    }
+    while (shift < 0) : (shift += 1) {
+        _ = strcat(part2, " ");
+    }
+    if (endMark and endMarkFits) {
+        _ = strcat(part2, "    ***");
+    }
+    printJustifiedImpl(part2);
+    if (endMark and !endMarkFits) {
+        printJustifiedImpl("***");
     }
 }
 
@@ -1470,7 +1610,6 @@ fn reverse(b_in: u8) u8 {
 }
 
 fn printLcd() void {
-    var line_addr: [*c]u8 = null;
     var data: u8 = undefined;
 
     sendByteIR('\n');
@@ -1489,9 +1628,7 @@ fn printLcd() void {
         sendByteIR(if (x == 0) 0xf1 else 0xff);
         var y: i32 = SCREEN_HEIGHT - 1;
         while (y >= 0) : (y -= 1) {
-            if (comptime dmcp_build) {
-                line_addr = rom.lcd_line_addr(y);
-            }
+            const line_addr = rom.lcd_line_addr(y);
             var i: i16 = 2;
             while (i >= 0) : (i -= 1) {
                 const offset: i32 = 3 * x + i;
@@ -1514,6 +1651,72 @@ fn printLcd() void {
         }
     }
     setPrintMode(0x00);
+    print_lfImpl();
+}
+
+/// True when the screen pixel at (x, y) is dark. x counts from the left of the screen, y
+/// from the top. Row 0 of lcd_line_addr() is the top row of the screen, bit 0 of byte 0
+/// its right pixel, and a dark pixel is a cleared bit.
+fn _lcdPixelDark(x: i32, y: i32) bool {
+    const pixel: u32 = @intCast(SCREEN_WIDTH - 1 - x);
+    return rom.lcd_line_addr(y)[pixel / 8] & (@as(u8, 1) << @intCast(pixel % 8)) == 0;
+}
+
+/// Prints the LCD screen on HP 82240 printers in two strips, every screen pixel printed
+/// and none merged: the screen is turned a quarter turn clockwise, as printLcd() prints it
+/// on Martel printers. The first strip is the screen rows down to the bottom of the
+/// register Y line, the second the rows from the register X line to the bottom of the
+/// screen, after one blank line. In a strip, every 4 screen rows are printed on 5 dot
+/// columns, dot d showing screen row d * 4 / 5 of the strip, and every screen column on
+/// one dot row, so a square on the screen is a square on the paper: 165 dot columns for
+/// the first strip and 135 for the second. A frame of one dot surrounds each strip outside
+/// the screen pixels, on every side except the side where the screen is cut between the two
+/// strips: a strip is 402 dot rows, in 51 lines of 8 dot rows, and the first strip with its
+/// frame is the 166 dot columns of the paper. The second strip is at the right edge of the
+/// paper, so the two strips cut apart and laid side by side, the second at the left, join
+/// at the cut with no margin and no frame line between them.
+fn _printLcd82240Strips() void {
+    const paper = 166;
+    const last_dot_row = SCREEN_WIDTH + 1; // dot row 0 and this one are the frame, dot row x + 1 is screen column x
+
+    sendByteIR('\n');
+    for ([_]bool{ true, false }) |upper| {
+        const first_row: i32 = if (upper) 0 else Y_POSITION_OF_REGISTER_X_LINE;
+        const row_count: i32 = if (upper) Y_POSITION_OF_REGISTER_X_LINE else SCREEN_HEIGHT - Y_POSITION_OF_REGISTER_X_LINE;
+        const width = @divTrunc(row_count * 5, 4); // dot columns of the screen rows of the strip
+        const left = if (upper) 0 else paper - width - 1; // paper column of the strip's left frame or screen dot
+        const frame = if (upper) left + width else left; // paper column of the frame on the uncut side
+        if (!upper) print_lfImpl(); // a blank line between the strips
+
+        var line: i32 = 0;
+        while (line * 8 <= last_dot_row) : (line += 1) {
+            var columnDots: [paper]u8 = @splat(0); // bit r: dot row line * 8 + r of each dot column of the paper
+            for (0..8) |row| {
+                const dotRow = line * 8 + @as(i32, @intCast(row));
+                if (dotRow > last_dot_row) break;
+                const bit = @as(u8, 1) << @intCast(row);
+                columnDots[@intCast(frame)] |= bit;
+                var d: i32 = 0;
+                while (d < width) : (d += 1) {
+                    if (dotRow == 0 or dotRow == last_dot_row or _lcdPixelDark(dotRow - 1, first_row + @divTrunc(d * 4, 5))) {
+                        const column = left + @intFromBool(!upper) + width - 1 - d;
+                        columnDots[@intCast(column)] |= bit;
+                    }
+                }
+            }
+
+            sendByteIR(27); // Graphics: ESC n, then n dot columns, bit 0 at the top
+            sendByteIR(paper);
+            for (columnDots) |dots| sendByteIR(dots);
+            sendByteIR('\n');
+            printerColumn = 0;
+            prepareNewLine();
+            if (_exitKeyPressed()) {
+                print_lfImpl();
+                return;
+            }
+        }
+    }
     print_lfImpl();
 }
 
@@ -2238,18 +2441,23 @@ pub fn z47_frontier_print_set_printer_sbi(status: bool_t) void {
     }
 }
 
-/// The printer half of fnP_LCD: send the screen as graphics. Martel only, and only on
-/// real hardware -- the 82240 has no graphics mode this byte sequence reaches, and the
-/// simulator has no printer at all, so both fall through and print nothing.
+/// The printer half of fnP_LCD: send the screen as graphics, which the Martel and the
+/// HP 82240 each take in their own byte sequence.
 pub fn z47_frontier_print_lcd_to_printer() void {
-    if (comptime ir_printing and dmcp_build) {
-        if (printerState.printer_model != PRINTER_MARTEL) {
+    if (comptime ir_printing) {
+        if (printerState.printer_model != PRINTER_MARTEL and printerState.printer_model != PRINTER_HP) {
             return;
         }
         setPrinterSBI(true);
         resetShiftState(); // so no f or g is left in the top left of the printed screen
-        frontier_screen.refreshScreen(80);
-        printLcd();
+        if (!screenHoldsDrawnPixels) { // a screen CLLCD, PIXEL, POINT or AGRAPH painted is printed as it is, as fnSNAP keeps it
+            frontier_screen.refreshScreen(80);
+        }
+        if (printerState.printer_model == PRINTER_MARTEL) {
+            printLcd();
+        } else {
+            _printLcd82240Strips();
+        }
         screenUpdatingMode &= ~SCRUPD_MANUAL_STATUSBAR;
         setPrinterSBI(false);
     }

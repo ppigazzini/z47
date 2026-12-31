@@ -10,8 +10,8 @@ const display_owned = @import("gtk_gui_display.zig");
 const keypress_owned = @import("gtk_gui_keypress.zig");
 const setup_ui_owned = @import("gtk_gui_setup_ui.zig");
 // The ported GTK entry point main() + program globals (was c47-gtk.c via the
-// retired gtk_c47_gtk_legacy.c shim), the HP 82240B print-out window whose
-// printerWindowByte the HAL object's sendByteIR calls, and hal/keys.c and
+// retired gtk_c47_gtk_legacy.c shim), the HP 82240B and Martel print-out windows
+// with the sendByteIR that feeds them, and hal/keys.c and
 // hal/gui.c: the key buffer the GTK thread pushes to, and the calculator thread
 // with the calls it hands the GTK thread.
 comptime {

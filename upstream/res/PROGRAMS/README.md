@@ -8,7 +8,7 @@ of the repo, but it will fall back to a `PATH` search if it
 cannot find what it needs there.
 
 This accomplished, it then calls `mkindex.py` to rebuild the
-`Example-programs.txt` index from the tagged metadata at the
+`EXAMPLES.txt` index from the tagged metadata at the
 top of each `*.p47u` file.  Do not make manual edits to it;
 change the metadata and run `make` instead.
 

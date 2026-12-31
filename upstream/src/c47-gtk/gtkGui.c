@@ -2147,7 +2147,12 @@ returnKeyPressedFalse:
     if((event->state & GDK_CONTROL_MASK) && (event->keyval == GDK_KEY_p || event->keyval == GDK_KEY_P)) {
       // Ctrl+P is taken from the event state, not from CTRL_State: the print-out window takes the focus, so a Control press often goes to it and CTRL_State stays 0
       printf("key pressed: CTRL+p Print-out window\n");
-      printerWindowToggle();
+      if(printerState.printer_model == PRINTER_MARTEL) {  // the print-out window of the selected printer model
+        martelWindowToggle();
+      }
+      else {
+        printerWindowToggle();
+      }
     }
     keyPushPcEvent(event, true);
     return FALSE;

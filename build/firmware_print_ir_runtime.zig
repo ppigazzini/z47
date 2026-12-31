@@ -29,6 +29,11 @@ pub export fn setLineDelay(delay: u16) callconv(.c) void {
     printerSetDelay(@as(u32, delay) * 100);
 }
 
+// The calculator has no print-out window to show for the selected model.
+pub export fn printerModelSelected(model: u16) callconv(.c) void {
+    _ = model;
+}
+
 pub export fn sendByteIR(byte: u8) callconv(.c) void {
     if (getSystemFlag(FLAG_PRTACT)) {
         printByte(byte);

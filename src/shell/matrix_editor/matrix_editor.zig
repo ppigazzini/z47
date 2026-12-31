@@ -629,6 +629,9 @@ fn displayVectorAngle(matrix: *const real34Matrix_t, j: c_int, rows: c_int, cols
     }
 }
 
+// extractVectorElement34 computes with 3 digits more.
+const VECTOR_DIGITS_FOR_39: u16 = 36;
+
 // extractVectorElement34 (static, OPTION_VECTOR).
 fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, rows: c_int, cols: c_int, element: *real34_t, toBeAngle: *u8, digits: u16, aa: *real_t, bb: *real_t, cc: *real_t, showPage: bool) void {
     // OPTION_VECTOR is undefined on every DM42 package. There the C's polar branch
@@ -641,6 +644,7 @@ fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, ro
     const is2d = isMatrix2dVector(rows, cols);
     const is3d = isMatrix3dVector(rows, cols);
     if (!is2d and !is3d) {
+        frontier_display.polarTieStart(39);
         real34Copy(&matrix.matrixElements.?[@intCast(ii)], element);
         return;
     }
@@ -651,12 +655,19 @@ fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, ro
     // do not know the exact runtime size at comptime safely, reconstruct the
     // fields we touch. The c47 decContext is a fixed POD; copy the whole struct.
     c = @as(*const decContext, &ctxtReal39).*;
-    if (showPage or !getSystemFlag(FLAG_IRFRAC)) {
+    if ((showPage or !getSystemFlag(FLAG_IRFRAC)) and !frontier_display.polarDisplayAt39()) {
         c.digits = @as(i32, @intCast(digits)) + 3;
     }
+    const round32 = c.digits == 39 and !showPage;
+    frontier_display.polarTieStart(@intCast(c.digits));
 
     if (isMatrix3dVectorSPH(rows, cols, matrix.header.mtag)) {
         convert3DtoSPH(matrix, aa, bb, cc, toBeAngle.*, &c);
+        if (round32) {
+            frontier_display.polarRound(aa);
+            frontier_display.polarRound(bb);
+            frontier_display.polarRound(cc);
+        }
         if (getSystemFlag(FLAG_3DPHYS)) {
             switch (j) {
                 0 => realToReal34(aa, element),
@@ -674,6 +685,10 @@ fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, ro
         }
     } else if (isMatrix3dVectorCYL(rows, cols, matrix.header.mtag)) {
         convert3DtoCYL(matrix, aa, bb, cc, toBeAngle.*, &c);
+        if (round32) {
+            frontier_display.polarRound(aa);
+            frontier_display.polarRound(bb);
+        }
         switch (j) {
             0 => realToReal34(aa, element),
             1 => realToReal34(bb, element),
@@ -682,12 +697,17 @@ fn extractVectorElement34(matrix: *const real34Matrix_t, j: c_int, ii: c_int, ro
         }
     } else if (isMatrix2dVectorPOL(rows, cols, matrix.header.mtag)) {
         convert2DtoPOL(matrix, aa, bb, toBeAngle.*, &c);
+        if (round32) {
+            frontier_display.polarRound(aa);
+            frontier_display.polarRound(bb);
+        }
         switch (j) {
             0 => realToReal34(aa, element),
             1 => realToReal34(bb, element),
             else => {},
         }
     } else {
+        frontier_display.polarTieStart(39);
         real34Copy(&matrix.matrixElements.?[@intCast(ii)], element);
     }
 }
@@ -1328,11 +1348,16 @@ pub export fn showRealMatrix(matrix: *const real34Matrix_t, prefixWidth: i16, re
                         // SHOW opens to 34 digits; the FIX page window is 33 so e33 up takes the sci form
                         digits = if (fixPage) 33 else (if (showPage) @as(i16, 34) else 15);
                     }
-                    extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(cols)) + j + sCol), rows, cols, &element, &toBeAngle, @intCast(digits), &aa, &bb, &cc, showPage);
-                    if (displayFormat == DF_SF and verticalVector) {
-                        _ = sigFitReal34(&element, toBeAngle, elem, font, maxWidth - 4, FRONTSPACE); // same budget as measured
-                    } else {
-                        frontier_display.real34ToDisplayString(&element, toBeAngle, elem, font, colWidth[j], digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else (if (cols * rows > 3) LIMITIRFRAC else LIGHTIRFRAC));
+                    var computeDigits: u16 = @intCast(digits);
+                    while (true) {
+                        extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(cols)) + j + sCol), rows, cols, &element, &toBeAngle, computeDigits, &aa, &bb, &cc, showPage);
+                        if (displayFormat == DF_SF and verticalVector) {
+                            _ = sigFitReal34(&element, toBeAngle, elem, font, maxWidth - 4, FRONTSPACE); // same budget as measured
+                        } else {
+                            frontier_display.real34ToDisplayString(&element, toBeAngle, elem, font, colWidth[j], digits, @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else (if (cols * rows > 3) LIMITIRFRAC else LIGHTIRFRAC));
+                        }
+                        if (!frontier_display.polarTieEnd()) break;
+                        computeDigits = VECTOR_DIGITS_FOR_39;
                     }
 
                     if (STRIP_INTEGER_MATRIX_RADIX and allElementsInColAreIntegers[j]) {
@@ -1470,26 +1495,32 @@ pub export fn getRealMatrixColumnWidths(matrix: *const real34Matrix_t, prefixWid
                     displayVectorAngle(matrix, @intCast(j), rowsReal, cols, &toBeAngle);
                     // Measure one element: integer columns at 15 digits, SHOW at 34; the FIX page window is 33
                     const calcDigits: u16 = if (displayFormat == DF_ALL and !allElementsInColAreIntegersPtr[j]) @as(u16, @intCast(k)) else (if (fixPage) @as(u16, 33) else (if (showPage) @as(u16, 34) else 15));
-                    // A row steps by the matrix width, not by the count of columns on screen.
-                    extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(actualCols)) + j + sCol), rowsReal, cols, &r34Val, &toBeAngle, calcDigits, &aa, &bb, &cc, showPage);
+                    var computeDigits = calcDigits;
+                    var r34sign: bool = undefined;
+                    while (true) {
+                        // A row steps by the matrix width, not by the count of columns on screen.
+                        extractVectorElement34(matrix, @intCast(j), @intCast((i + sRow) * @as(usize, @intCast(actualCols)) + j + sCol), rowsReal, cols, &r34Val, &toBeAngle, computeDigits, &aa, &bb, &cc, showPage);
 
-                    const r34sign = real34IsNegative(&r34Val);
+                        r34sign = real34IsNegative(&r34Val);
 
-                    if (allElementsInColAreIntegersPtr[j]) {
-                        displayFormat = DF_FIX;
-                        displayFormatDigits = 0;
-                    } else {
-                        displayFormat = @intCast(displayFormat1);
-                        displayFormatDigits = displayFormatDigits1;
-                    }
-
-                    if (displayFormat == DF_SF and verticalVector) {
-                        if (sigFitReal34(&r34Val, toBeAngle, &tmpStringL, font, maxWidth - 4, FRONTSPACE)) { // per-row SIG self-fit
-                            sfShed = true;
+                        if (allElementsInColAreIntegersPtr[j]) {
+                            displayFormat = DF_FIX;
+                            displayFormatDigits = 0;
+                        } else {
+                            displayFormat = @intCast(displayFormat1);
+                            displayFormatDigits = displayFormatDigits1;
                         }
-                    } else {
-                        // no internal shrink under SHOW: it hides shed digits and flips SIG to sci; the k countdown does the fitting
-                        frontier_display.real34ToDisplayString(&r34Val, toBeAngle, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, @intCast(calcDigits), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else (if (cols * rowsReal > 3) LIMITIRFRAC else LIGHTIRFRAC));
+
+                        if (displayFormat == DF_SF and verticalVector) {
+                            if (sigFitReal34(&r34Val, toBeAngle, &tmpStringL, font, maxWidth - 4, FRONTSPACE)) { // per-row SIG self-fit
+                                sfShed = true;
+                            }
+                        } else {
+                            // no internal shrink under SHOW: it hides shed digits and flips SIG to sci; the k countdown does the fitting
+                            frontier_display.real34ToDisplayString(&r34Val, toBeAngle, &tmpStringL, font, if (showPage) UNSHRUNK_WIDTH else maxWidth, @intCast(calcDigits), @intFromBool(LIMITEXP), @intFromBool(FRONTSPACE), if (showPage) NOIRFRAC else (if (cols * rowsReal > 3) LIMITIRFRAC else LIGHTIRFRAC));
+                        }
+                        if (!frontier_display.polarTieEnd()) break;
+                        computeDigits = VECTOR_DIGITS_FOR_39;
                     }
                     if (r34sign) { // the signed value rounds as the cell does; its sign is measured as the front space
                         if (std.mem.indexOfScalar(u8, std.mem.sliceTo(&tmpStringL, 0), '-')) |minusSign| {
@@ -1826,6 +1857,10 @@ pub export fn showComplexMatrix(matrix: *const complex34Matrix_t, prefixWidth: i
                     real34ToReal(&elem.imag, &z.Imag);
                     realRectangularToPolar(&z, z.mag(), z.arg(), &ctxtReal39);
                     frontier_conversion_angles.convertAngleFromTo(z.arg(), amRadian, angleMode, &ctxtReal39);
+                    if (!showPage) {
+                        frontier_display.polarRound(z.mag());
+                        frontier_display.polarRound(z.arg());
+                    }
                     realToReal34(z.mag(), &re);
                     realToReal34(z.arg(), &im);
                 } else {
@@ -1992,6 +2027,10 @@ pub export fn getComplexMatrixColumnWidths(matrix: *const complex34Matrix_t, pre
                     real34ToReal(&c34Val.imag, &z.Imag);
                     realRectangularToPolar(&z, z.mag(), z.arg(), &ctxtReal39);
                     frontier_conversion_angles.convertAngleFromTo(z.arg(), amRadian, angleMode, &ctxtReal39);
+                    if (!showPage) {
+                        frontier_display.polarRound(z.mag());
+                        frontier_display.polarRound(z.arg());
+                    }
                     realToReal34(z.mag(), &c34Val.real);
                     realToReal34(z.arg(), &c34Val.imag);
                 }

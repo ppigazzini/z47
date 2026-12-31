@@ -1545,6 +1545,59 @@ pub export fn unitEngStep(direction: i16) callconv(.c) bool {
     return true;
 }
 
+/// The unit value in X after an SI multiplier .k .M .m and the others: the leading
+/// unit's prefix is the one PFX shows on a plain real, a multiple of three with the
+/// number from 1 to below 1000, so 0.5 m with .k is 500 m and again 500 km. One prefix
+/// step of a square is 10^6 and of a cube 10^9, so there the number is from 1 to below
+/// 10^6 and 10^9. On a leading negative power the prefix steps the other way: 5 /s with
+/// .k is 5 /ms. The quantity is unchanged. The prefix ends at Q and q, and the number
+/// takes what is beyond. X stays as it is for a zero, a half power, a unit that takes no
+/// prefix and a prefix that spells another unit.
+pub export fn unitPfxForm() callconv(.c) void {
+    if (!isUnitValue(REGISTER_X)) return;
+    const x = registerReal34(REGISTER_X);
+    var v: real_t = undefined;
+    var blob: UnitBlob = undefined;
+    if (abi.real34IsSpecial(x) or runtime.real34IsZero(x) or !unitReadUnited(REGISTER_X, &v, &blob)) return;
+    unitBlobNormalize(&blob);
+    const lead = unitLeadTerm(&blob) orelse return;
+    if (lead.exp2 & 1 != 0) return;
+    const power = @divExact(@as(i32, lead.exp2), 2);
+    const step: i32 = @intCast(3 * @abs(power));
+    var had: i8 = undefined;
+    _ = table.unitPrefixSplit(lead.idx, lead.pfx, &had);
+    const size = realGetExponent(&v) + had * power; // the power of ten of the number on the unit without a prefix
+    const wanted = std.math.clamp(@divExact(size - @mod(size, step), power), -30, 30);
+    if (!unitTermMovePrefix(lead, wanted - had)) return;
+    v.exponent += (had - wanted) * power;
+    unitWriteX(&v, &blob);
+}
+
+/// CLENG on a unit value in X: the leading unit without its prefix, the number
+/// adjusted, so 5 km is 5000 m and 5 kN is 5000 N. A mass goes to kg, the SI base unit.
+pub export fn unitEngClear() callconv(.c) void {
+    var v: real_t = undefined;
+    var blob: UnitBlob = undefined;
+    if (!isUnitValue(REGISTER_X) or !unitReadUnited(REGISTER_X, &v, &blob)) return;
+    unitBlobNormalize(&blob);
+    var target = blob;
+    const lead = unitLeadTerm(&target) orelse return;
+    var had: i8 = undefined;
+    const base = table.unitPrefixSplit(lead.idx, lead.pfx, &had);
+    var pfx: i8 = undefined;
+    const kilo = table.unitPrefixApply(base, 3, &pfx);
+    const wanted: i8 = if (pfx == 0 and table.masterUnits[kilo].flagsGroup & units.UF_SIBASE != 0) 3 else 0;
+    if (had == wanted or !unitTermMovePrefix(lead, wanted - had)) return;
+    const halves = @as(i32, had - wanted) * lead.exp2;
+    if (halves & 1 != 0) { // kilo on m^0.5 is 10^1.5
+        unitWriteXAs(&v, &blob, &target);
+    } else {
+        v.exponent += @divExact(halves, 2);
+        unitWriteX(&v, &target);
+    }
+    adjustX();
+}
+
 /// Cuts the space and the SI letter exponentToUnitDisplayString writes after the
 /// digits, and answers the letter's decimal exponent; 0 and the text as it was when
 /// there is none.

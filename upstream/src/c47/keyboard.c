@@ -1454,10 +1454,18 @@ endReturnTrue:
                 #endif // OPTION_UNIT_ALGEBRA
 
                 {
+                  #if defined(OPTION_UNIT_ALGEBRA)
+                  const bool_t xWasUnit = (getRegisterDataType(REGISTER_X) == dtUnitReal34);  // a unit value: the conversion item gives the final unit too
+                  #else
+                  const bool_t xWasUnit = false;
+                  #endif // OPTION_UNIT_ALGEBRA
+                  uint8_t convType = UT_NOT_CONFIGURABLE;
+                  conversionPartner(item, NULL, NULL, &convType);
+                  const bool_t xWasAngle = registerIsAngle(REGISTER_X) && convType == UT_ANGLE;  // a tagged angle: the item gives the final unit of a custom pair too
                   runFunction(item);
 
                   // Double execution when a custom conversion: additional to the runfunction which operated the 'normal' conversion
-                  if(keyLive && calcMode != CM_PEM && isItemConversion(item)) {
+                  if(keyLive && calcMode != CM_PEM && !xWasUnit && !xWasAngle && isItemConversion(item)) {
                     int16_t itemNrPair;
                     executionConversionPartner(item, &itemNrPair, NULL);
                     if(itemNrPair != 0) {                                    // non-zero = custom non-standard pair needing the round-trip via SI
@@ -1726,7 +1734,7 @@ endReturnTrue:
     }
     else if(calcMode == CM_AIM || (catalog && catalog != CATALOG_MVAR && calcMode != CM_NIM) || calcMode == CM_EIM || tam.alpha || (calcMode == CM_ASSIGN && (previousCalcMode == CM_AIM || previousCalcMode == CM_EIM)) || (calcMode == CM_PEM && getSystemFlag(FLAG_ALPHA))) {
       result = shiftF ? key->fShiftedAim :
-               shiftG ? key->gShiftedAim :
+               shiftG ? (calcMode == CM_EIM ? key->gShiftedAim : alphaLongpress(key->gShiftedAim)) :
                         key->primaryAim;
       if(calcMode == CM_PEM && getSystemFlag(FLAG_ALPHA)) {
         if(result == ITM_DOWN_ARROW || result == ITM_SUBDN || scrLock == NC_SUBSCRIPT) {
@@ -4937,31 +4945,20 @@ void fnKeyDotD(uint16_t unusedButMandatoryParameter) {
 }
 
 
-void setLastKeyCode(int key) {             // key = 10      setLastKeyCode = 10-6 +30 = 34 row 3, col 4
-  if(1 <= key && key <= 43) {              // key = 27      setLastKeyCode = 27-22+60 = 65 row 6, col 5
-    if(key <=  6) {                        // key = 28 EXIT setLastKeyCode = 28-27+70 = 71 row 7, col 1
-      lastKeyCode = key      + 20;
-    }
-    else if(key <= 12) {
-      lastKeyCode = key -  6 + 30;
-    }
-    else if(key <= 17) {
-      lastKeyCode = key - 12 + 40;
-    }
-    else if(key <= 22) {
-      lastKeyCode = key - 17 + 50;
-    }
-    else if(key <= 27) {
-      lastKeyCode = key - 22 + 60;
-    }
-    else if(key <= 32) {
-      lastKeyCode = key - 27 + 70;
-    }
-    else if(key <= 37) {
-      lastKeyCode = key - 32 + 80;
-    }
-    else if(key <= 43) {
-      lastKeyCode = key - 37 + 10; // function keys
-    }
+TO_QSPI const uint8_t keyCodeOfKey[NUMBER_OF_KEY_CODES] = {  // row and column of the keys 1 to 43, key 1 at index 0
+  21, 22, 23, 24, 25, 26,
+  31, 32, 33, 34, 35, 36,
+  41, 42, 43, 44, 45,
+  51, 52, 53, 54, 55,
+  61, 62, 63, 64, 65,
+  71, 72, 73, 74, 75,
+  81, 82, 83, 84, 85,
+  11, 12, 13, 14, 15, 16                                      // function keys
+};
+
+
+void setLastKeyCode(int key) {             // key = 10      setLastKeyCode = 34 row 3, col 4
+  if(1 <= key && key <= NUMBER_OF_KEY_CODES) {
+    lastKeyCode = keyCodeOfKey[key - 1];
   }
 }

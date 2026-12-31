@@ -7667,6 +7667,461 @@ Func: fnEngExpLeft
 In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{m}"
 Out: EC=0 RL=Real:"7" RX=Real:"0:U{m}"
 
+; SIX_m_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km}"
+
+; SIX_km_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Mm}"
+
+; SIX_km_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Gm}"
+
+; SIX_mm_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mm}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{m}"
+
+; SIX_km_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{m}"
+
+; SIX_m_u
+Func: fnMultiplySI(94)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{um}"
+
+; SIX_m_k_half
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{m}"
+
+; SIX_m_m_half
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{um}"
+
+; SIX_m_k_milli
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m}"
+
+; SIX_m_m_milli
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{um}"
+
+; SIX_A_k_1e4
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.0001:U{A}"
+Out: EC=0 RL=Real:"7" RX=Real:"100:U{mA}"
+
+; SIX_m_m_1000
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m}"
+
+; SIX_m_k_1000
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{Mm}"
+
+; SIX_m_m_999
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"999:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"999:U{mm}"
+
+; SIX_m_k_c34
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.9999999999999999999999999999999999:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"999.9999999999999999999999999999999:U{m}"
+
+; SIX_m_m_c34
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.9999999999999999999999999999999999:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"999.9999999999999999999999999999999:U{mm}"
+
+; SIX_m_m_1
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{mm}"
+
+; SIX_m_k_big
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5E+9:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Tm}"
+
+; SIX_kg_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kg}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Mg}"
+
+; SIX_kg_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.5:U{kg}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{mg}"
+
+; SIX_cm_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"50:U{m}"
+
+; SIX_cm_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"50:U{um}"
+
+; SIX_m_c
+Func: fnMultiplySI(98)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"50:U{mm}"
+
+; SIX_m_d
+Func: fnMultiplySI(99)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{mm}"
+
+; SIX_m_da
+Func: fnMultiplySI(101)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"50:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{m}"
+
+; SIX_m_h
+Func: fnMultiplySI(102)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"50:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km}"
+
+; SIX_m2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m^2}"
+
+; SIX_m2_kk
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^2}"
+
+; SIX_m2_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^2}"
+
+; SIX_m2_G
+Func: fnMultiplySI(109)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{km^2}"
+
+; SIX_km2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.2:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1200:U{km^2}"
+
+; SIX_km2_kk
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1200:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1.2:U{Mm^2}"
+
+; SIX_km2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.2:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1200:U{m^2}"
+
+; SIX_m2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{mm^2}"
+
+; SIX_m2_mm
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000:U{mm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{mm^2}"
+
+; SIX_m2_k_milli
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m^2}"
+
+; SIX_m2_m_milli
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{mm^2}"
+
+; SIX_m2_m_1000
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m^2}"
+
+; SIX_m2_k_c34
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.9999999999999999999999999999999999:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"999.9999999999999999999999999999999:U{m^2}"
+
+; SIX_m2_k_1000
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{km^2}"
+
+; SIX_m2_k_neg
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"-5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"-5000:U{m^2}"
+
+; SIX_m2_k_zero
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"0:U{m^2}"
+
+; SIX_m2_k_34
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.234567890123456789012345678901234:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1234.567890123456789012345678901234:U{m^2}"
+
+; SIX_cm2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"500000:U{mm^2}"
+
+; SIX_cm2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"500000:U{um^2}"
+
+; SIX_per_m2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{1/m^2}"
+
+; SIX_per_m2_kk
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000:U{1/m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{1/mm^2}"
+
+; SIX_per_m2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{1/km^2}"
+
+; SIX_m3_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m^3}"
+
+; SIX_m3_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000000:U{m^3}"
+
+; SIX_m3_G
+Func: fnMultiplySI(109)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^3}"
+
+; SIX_m3_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000000:U{mm^3}"
+
+; SIX_m3_k_1e6
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000000:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^3}"
+
+; SIX_kmh_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km/h}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Mm/h}"
+
+; SIX_per_s_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/s}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{1/ms}"
+
+; SIX_per_s_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/s}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{1/ks}"
+
+; SIX_ft_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{ft}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{ft}"
+
+; SIX_ft2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{ft^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{ft^2}"
+
+; SIX_degC_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{degC}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{degC}"
+
+; SIX_half_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^0.5}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m^0.5}"
+
+; SIX_t_f
+Func: fnMultiplySI(85)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{t}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000000000000005:U{t}"
+
+; SIX_Qm_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{Qm}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{Qm}"
+
+; SIX_Rm_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"999:U{Rm}"
+Out: EC=0 RL=Real:"7" RX=Real:"999000:U{Qm}"
+
+; SIX_qm_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{qm}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.005:U{qm}"
+
+; SIX_Qm2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{Qm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{Qm^2}"
+
+; SIX_zero_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"0:U{m}"
+
+; SIX_neg_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"-5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"-5:U{km}"
+
+; SIX_34_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.234567890123456789012345678901234:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"12.34567890123456789012345678901234:U{m}"
+
+; SIX_ucomb_k
+Func: fnMultiplySI(103)
+In:  FL_UCOMB=1 DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kg*m/s^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{kN}"
+
+; SIX_ucomb_off
+Func: fnUBase
+In:  FL_UCOMB=0 RX=Real:"1:U{km}"
+Out: EC=0 RX=Real:"1000:U{m}"
+
+; SIX_Ki_m
+Func: fnMultiplySI(210)
+In:  RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5.12:U{km}"
+
+; SIX_plain_k
+Func: fnMultiplySI(103)
+In:  RL=Real:"7" RX=Real:"5"
+Out: EC=0 RL=Real:"7" RX=Real:"5000"
+
+; SIX_inf_k
+Func: fnMultiplySI(103)
+In:  FL_SPCRES=1 RL=Real:"7" RX=Real:"Infinity:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"Infinity:U{m}"
+
+; SIX_spcres_off
+Func: fnUBase
+In:  FL_SPCRES=0 RX=Real:"1:U{km}"
+Out: EC=0 RX=Real:"1000:U{m}"
+
+; ENC_km
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m}"
+
+; ENC_mV
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mV}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.005:U{V}"
+
+; ENC_kN
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kN}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{N}"
+
+; ENC_m
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{m}"
+
+; ENC_cm
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.05:U{m}"
+
+; ENC_kg
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kg}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{kg}"
+
+; ENC_Mg
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{Mg}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{kg}"
+
+; ENC_mg
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mg}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000005:U{kg}"
+
+; ENC_km2
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.2:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1200000:U{m^2}"
+
+; ENC_mm3
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mm^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000000005:U{m^3}"
+
+; ENC_per_ms
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/ms}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{1/s}"
+
+; ENC_kmh
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km/h}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m/h}"
+
+; ENC_ft
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{ft}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{ft}"
+
+; ENC_zero
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"0:U{m}"
+
+; ENC_34
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.234567890123456789012345678901234:U{um}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000001234567890123456789012345678901234:U{m}"
+
+; ENC_half
+Func: fnEngExpClear
+In:  RL=Real:"7" RX=Real:"5:U{km^0.5}"
+Out: EC=0 RL=Real:"7" RX=Real:"158.113883008418966599944677221635926686:U{m^0.5}"
+
+; ENC_plain
+Func: fnEngExpClear
+In:  RL=Real:"7" RX=Real:"5000"
+Out: EC=0 RL=Real:"7" RX=Real:"5000"
+
 ; PRT_pfx_m
 Func: fnP_All_Regs
 In:  FARG=6 FL_0xC020=1 DSP=UN2 RX=Real:"25000:U{m}"
@@ -15682,6 +16137,461 @@ Out: EC=0 RL=Real:"7" RX=Real:"2:U{m^0.5}"
 Func: fnEngExpLeft
 In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{m}"
 Out: EC=0 RL=Real:"7" RX=Real:"0:U{m}"
+
+; SIX_m_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km}"
+
+; SIX_km_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Mm}"
+
+; SIX_km_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Gm}"
+
+; SIX_mm_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mm}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{m}"
+
+; SIX_km_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{m}"
+
+; SIX_m_u
+Func: fnMultiplySI(94)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{um}"
+
+; SIX_m_k_half
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{m}"
+
+; SIX_m_m_half
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{um}"
+
+; SIX_m_k_milli
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m}"
+
+; SIX_m_m_milli
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{um}"
+
+; SIX_A_k_1e4
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.0001:U{A}"
+Out: EC=0 RL=Real:"7" RX=Real:"100:U{mA}"
+
+; SIX_m_m_1000
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m}"
+
+; SIX_m_k_1000
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{Mm}"
+
+; SIX_m_m_999
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"999:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"999:U{mm}"
+
+; SIX_m_k_c34
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.9999999999999999999999999999999999:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"999.9999999999999999999999999999999:U{m}"
+
+; SIX_m_m_c34
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.9999999999999999999999999999999999:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"999.9999999999999999999999999999999:U{mm}"
+
+; SIX_m_m_1
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{mm}"
+
+; SIX_m_k_big
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5E+9:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Tm}"
+
+; SIX_kg_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kg}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Mg}"
+
+; SIX_kg_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.5:U{kg}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{mg}"
+
+; SIX_cm_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"50:U{m}"
+
+; SIX_cm_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"50:U{um}"
+
+; SIX_m_c
+Func: fnMultiplySI(98)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"50:U{mm}"
+
+; SIX_m_d
+Func: fnMultiplySI(99)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{mm}"
+
+; SIX_m_da
+Func: fnMultiplySI(101)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"50:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"500:U{m}"
+
+; SIX_m_h
+Func: fnMultiplySI(102)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"50:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km}"
+
+; SIX_m2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m^2}"
+
+; SIX_m2_kk
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^2}"
+
+; SIX_m2_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^2}"
+
+; SIX_m2_G
+Func: fnMultiplySI(109)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{km^2}"
+
+; SIX_km2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.2:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1200:U{km^2}"
+
+; SIX_km2_kk
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1200:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1.2:U{Mm^2}"
+
+; SIX_km2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.2:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1200:U{m^2}"
+
+; SIX_m2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{mm^2}"
+
+; SIX_m2_mm
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000:U{mm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{mm^2}"
+
+; SIX_m2_k_milli
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m^2}"
+
+; SIX_m2_m_milli
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.001:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{mm^2}"
+
+; SIX_m2_m_1000
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{m^2}"
+
+; SIX_m2_k_c34
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0.9999999999999999999999999999999999:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"999.9999999999999999999999999999999:U{m^2}"
+
+; SIX_m2_k_1000
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1000:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1:U{km^2}"
+
+; SIX_m2_k_neg
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"-5:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"-5000:U{m^2}"
+
+; SIX_m2_k_zero
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"0:U{m^2}"
+
+; SIX_m2_k_34
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.234567890123456789012345678901234:U{m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1234.567890123456789012345678901234:U{m^2}"
+
+; SIX_cm2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"500000:U{mm^2}"
+
+; SIX_cm2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"500000:U{um^2}"
+
+; SIX_per_m2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{1/m^2}"
+
+; SIX_per_m2_kk
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000:U{1/m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{1/mm^2}"
+
+; SIX_per_m2_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/m^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{1/km^2}"
+
+; SIX_m3_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m^3}"
+
+; SIX_m3_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000000:U{m^3}"
+
+; SIX_m3_G
+Func: fnMultiplySI(109)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^3}"
+
+; SIX_m3_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000000:U{mm^3}"
+
+; SIX_m3_k_1e6
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5000000:U{m^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{km^3}"
+
+; SIX_kmh_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km/h}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{Mm/h}"
+
+; SIX_per_s_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/s}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{1/ms}"
+
+; SIX_per_s_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/s}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{1/ks}"
+
+; SIX_ft_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{ft}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{ft}"
+
+; SIX_ft2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{ft^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{ft^2}"
+
+; SIX_degC_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{degC}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{degC}"
+
+; SIX_half_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m^0.5}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m^0.5}"
+
+; SIX_t_f
+Func: fnMultiplySI(85)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{t}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000000000000005:U{t}"
+
+; SIX_Qm_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{Qm}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{Qm}"
+
+; SIX_Rm_M
+Func: fnMultiplySI(106)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"999:U{Rm}"
+Out: EC=0 RL=Real:"7" RX=Real:"999000:U{Qm}"
+
+; SIX_qm_m
+Func: fnMultiplySI(97)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{qm}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.005:U{qm}"
+
+; SIX_Qm2_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{Qm^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{Qm^2}"
+
+; SIX_zero_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"0:U{m}"
+
+; SIX_neg_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"-5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"-5:U{km}"
+
+; SIX_34_k
+Func: fnMultiplySI(103)
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.234567890123456789012345678901234:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"12.34567890123456789012345678901234:U{m}"
+
+; SIX_ucomb_k
+Func: fnMultiplySI(103)
+In:  FL_UCOMB=1 DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kg*m/s^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{kN}"
+
+; SIX_ucomb_off
+Func: fnUBase
+In:  FL_UCOMB=0 RX=Real:"1:U{km}"
+Out: EC=0 RX=Real:"1000:U{m}"
+
+; SIX_Ki_m
+Func: fnMultiplySI(210)
+In:  RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5.12:U{km}"
+
+; SIX_plain_k
+Func: fnMultiplySI(103)
+In:  RL=Real:"7" RX=Real:"5"
+Out: EC=0 RL=Real:"7" RX=Real:"5000"
+
+; SIX_inf_k
+Func: fnMultiplySI(103)
+In:  FL_SPCRES=1 RL=Real:"7" RX=Real:"Infinity:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"Infinity:U{m}"
+
+; SIX_spcres_off
+Func: fnUBase
+In:  FL_SPCRES=0 RX=Real:"1:U{km}"
+Out: EC=0 RX=Real:"1000:U{m}"
+
+; ENC_km
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m}"
+
+; ENC_mV
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mV}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.005:U{V}"
+
+; ENC_kN
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kN}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{N}"
+
+; ENC_m
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{m}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{m}"
+
+; ENC_cm
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{cm}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.05:U{m}"
+
+; ENC_kg
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{kg}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{kg}"
+
+; ENC_Mg
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{Mg}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{kg}"
+
+; ENC_mg
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mg}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000005:U{kg}"
+
+; ENC_km2
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.2:U{km^2}"
+Out: EC=0 RL=Real:"7" RX=Real:"1200000:U{m^2}"
+
+; ENC_mm3
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{mm^3}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000000005:U{m^3}"
+
+; ENC_per_ms
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{1/ms}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{1/s}"
+
+; ENC_kmh
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{km/h}"
+Out: EC=0 RL=Real:"7" RX=Real:"5000:U{m/h}"
+
+; ENC_ft
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"5:U{ft}"
+Out: EC=0 RL=Real:"7" RX=Real:"5:U{ft}"
+
+; ENC_zero
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"0:U{km}"
+Out: EC=0 RL=Real:"7" RX=Real:"0:U{m}"
+
+; ENC_34
+Func: fnEngExpClear
+In:  DSP=ALL3 RL=Real:"7" RX=Real:"1.234567890123456789012345678901234:U{um}"
+Out: EC=0 RL=Real:"7" RX=Real:"0.000001234567890123456789012345678901234:U{m}"
+
+; ENC_half
+Func: fnEngExpClear
+In:  RL=Real:"7" RX=Real:"5:U{km^0.5}"
+Out: EC=0 RL=Real:"7" RX=Real:"158.113883008418966599944677221635926686:U{m^0.5}"
+
+; ENC_plain
+Func: fnEngExpClear
+In:  RL=Real:"7" RX=Real:"5000"
+Out: EC=0 RL=Real:"7" RX=Real:"5000"
 
 ; PRT_pfx_m
 Func: fnP_All_Regs

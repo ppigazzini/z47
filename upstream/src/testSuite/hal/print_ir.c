@@ -33,3 +33,9 @@ void sendByteIR( uint8_t byte ) {
     printedBytes[printedLength] = 0;
   }
 }
+
+//
+//  Printer model selected: no print-out window in the test suite
+//
+void printerModelSelected(uint16_t model) {
+}

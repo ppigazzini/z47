@@ -58,6 +58,7 @@ fn applyOn() void {
     printerState.print_on = true;
     setSystemFlag(FLAG_PRTACT);
     fnSetFlag(FLAG_PRTEN);
+    printerModelSelected(@intCast(printerState.printer_model));
 }
 
 fn applyOff() void {
@@ -109,6 +110,7 @@ fn applyMode(mode: u16) void {
 fn applyModel(model: u16) void {
     // printer_model is a C enum, so its width follows the target (abi.CEnum).
     printerState.printer_model = @intCast(model);
+    printerModelSelected(model);
 }
 
 fn applyDelay(delay: u16) void {
@@ -183,3 +185,5 @@ extern fn getSystemFlag(sf: c_int) bool;
 extern fn fnSetFlag(flag: u16) void;
 extern fn fnClearFlag(flag: u16) void;
 extern fn setLineDelay(delay: u16) void;
+// Shows the print-out window of the model on the simulator; nothing on the calculator.
+extern fn printerModelSelected(model: u16) void;

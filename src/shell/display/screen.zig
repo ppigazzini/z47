@@ -6457,6 +6457,7 @@ fn _refreshNormalScreen() void {
     }
 
     if (calcMode == CM_ASN_BROWSER) {
+        cursorEnabled = 0; // a stale alpha cursor box overlaps the viewer keys, and the hideCursor in calcModeNormal clears it over the drawn grid
         frontier_asn_browser.fnAsnViewer(NOPARAM);
         frontier_calc_mode.calcModeNormal();
         calcMode = CM_ASN_BROWSER;

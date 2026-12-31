@@ -5,13 +5,13 @@ Build the whole set from this directory:
     make
 
 `make` compiles every `*.p47u` source to `*.p47` with `rejig`, exports each to
-`*.rtf` through `t47`, and rebuilds the index `Example-programs.txt`. There is
+`*.rtf` through `t47`, and rebuilds the index `EXAMPLES.txt`. There is
 no per-program target.
 
 ## Targets
 
     make          build every .p47 and .rtf, then rebuild the index
-    make index    rebuild Example-programs.txt only, from the .p47u headers
+    make index    rebuild EXAMPLES.txt only, from the .p47u headers
     make clean    delete the generated .p47 and .rtf
 
 ## Prerequisites
@@ -31,7 +31,7 @@ no per-program target.
 
 `@ Index:` is the description column and the one field every program
 needs. `@ Author:` and `@ Version:` are optional; a program without them leaves
-that column empty. `Example-programs.txt` is generated, so a new description or
+that column empty. `EXAMPLES.txt` is generated, so a new description or
 author is edited into the `.p47u` header, never into the index file.
 
 ## Other header fields

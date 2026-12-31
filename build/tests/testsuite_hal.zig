@@ -272,6 +272,11 @@ pub export fn setLineDelay(delay: u16) callconv(.c) void {
 pub export var printedBytes: [4096]u8 = @splat(0);
 pub export var printedLength: i32 = 0;
 
+// The test suite has no print-out window to show for the selected model.
+pub export fn printerModelSelected(model: u16) callconv(.c) void {
+    _ = model;
+}
+
 pub export fn sendByteIR(byte: u8) callconv(.c) void {
     if (printedLength < printedBytes.len - 1) {
         printedBytes[@intCast(printedLength)] = byte;

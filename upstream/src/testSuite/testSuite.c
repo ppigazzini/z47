@@ -123,6 +123,7 @@ void covPolarDisplayCap(uint16_t unusedButMandatoryParameter);
 void covDecimalDisplay(uint16_t which);
 void covScreenFma(uint16_t unusedButMandatoryParameter);
 void covPrinterNumber(uint16_t unusedButMandatoryParameter);
+void covScreenPolar(uint16_t options);
 void covExpFixedTag(uint16_t which);
 void covExpFixedKey(uint16_t which);
 void covBinaryPrefix(uint16_t which);
@@ -362,6 +363,8 @@ const funcTest_t funcTestNoParam[] = {
   {"fnUnitPfx",                  fnUnitPfx                      },
   {"fnEngExpLeft",               fnEngExpLeft                   },
   {"fnEngExpRight",              fnEngExpRight                  },
+  {"fnEngExpClear",              fnEngExpClear                  },
+  {"fnMultiplySI",               fnMultiplySI                   },
   {"fnUBase",                    fnUBase                        },
   {"fnUBaseFrom",                fnUBaseFrom                    },
   {"fnUVal",                     fnUVal                         },
@@ -437,6 +440,7 @@ const funcTest_t funcTestNoParam[] = {
   {"fnDecimalDisplayCov",        covDecimalDisplay,           1 },
   {"fnScreenFmaCov",             covScreenFma,                1 },
   {"fnPrinterNumberCov",         covPrinterNumber,            1 },
+  {"fnScreenPolarCov",           covScreenPolar,              1 },
   {"fnExpFixedTagCov",           covExpFixedTag,              1 },
   {"fnExpFixedKeyCov",           covExpFixedKey,              1 },
   {"fnBinaryPrefixCov",          covBinaryPrefix,             1 },
@@ -3413,20 +3417,20 @@ void covPrinterNumber(uint16_t unusedButMandatoryParameter) {
   const uint8_t savedDisplayFormatDigits = displayFormatDigits;
   const bool_t savedTemporaryFlagPolar = temporaryFlagPolar;
   const uint16_t savedTemporaryInformation = temporaryInformation;
-  displayFormat = DF_ALL;
-  displayFormatDigits = 0;
+  displayFormat = (unusedButMandatoryParameter >> 4) & 15;                           // FARG: 1 for polar, 2 for a real in 11 characters, 16 times the display format, 256 times its digits
+  displayFormatDigits = unusedButMandatoryParameter >> 8;
   temporaryInformation = TI_NO_INFO;
   if(dataType == dtReal34) {
-    printerReal34ToStringForTest(REGISTER_REAL34_DATA(REGISTER_X), formatted);
+    printerReal34ToStringForTest(REGISTER_REAL34_DATA(REGISTER_X), formatted, (unusedButMandatoryParameter & 2) != 0 ? 11 : 17);
   }
   else if(dataType == dtComplex34) {
     printerComplex34ToStringForTest(REGISTER_REAL34_DATA(REGISTER_X), REGISTER_IMAG34_DATA(REGISTER_X),
-                                   currentAngularMode, unusedButMandatoryParameter != 0, formatted);
+                                   currentAngularMode, (unusedButMandatoryParameter & 1) != 0, formatted);
   }
   else {
     const complex34_t *element = REGISTER_COMPLEX34_MATRIX_ELEMENTS(REGISTER_X);
     printerComplex34ToStringForTest(VARIABLE_REAL34_DATA(element), VARIABLE_IMAG34_DATA(element),
-                                   currentAngularMode, unusedButMandatoryParameter != 0, formatted);
+                                   currentAngularMode, (unusedButMandatoryParameter & 1) != 0, formatted);
   }
   displayFormat = savedDisplayFormat;
   displayFormatDigits = savedDisplayFormatDigits;
@@ -3435,6 +3439,38 @@ void covPrinterNumber(uint16_t unusedButMandatoryParameter) {
 
   reallocateRegister(REGISTER_X, dtString, TO_BLOCKS(stringByteLength(formatted) + 1), amNone);
   strcpy(REGISTER_STRING_DATA(REGISTER_X), formatted);
+}
+
+void covScreenPolar(uint16_t options) {
+  const dataType_t dataType = getRegisterDataType(REGISTER_X);
+  if(dataType != dtComplex34 && dataType != dtReal34Matrix) {
+    abortTest();
+    return;
+  }
+
+  const uint8_t savedDisplayFormat = displayFormat;
+  const uint8_t savedDisplayFormatDigits = displayFormatDigits;
+  const uint16_t savedTemporaryInformation = temporaryInformation;
+  displayFormat = (options >> 4) & 15;                                               // FARG: 1 for the stack line, 16 times the display format, 256 times its digits
+  displayFormatDigits = options >> 8;
+  temporaryInformation = TI_NO_INFO;
+  if(dataType == dtComplex34 && (options & 1)) {
+    complex34ToDisplayString(REGISTER_COMPLEX34_DATA(REGISTER_X), tmpString, &numericFont, SCREEN_WIDTH, NUMBER_OF_DISPLAY_DIGITS, LIMITEXP, FRONTSPACE, FULLIRFRAC, currentAngularMode, true, EXP_STEP_OFF);
+  }
+  else if(dataType == dtComplex34) {                                                 // the format of the register browser
+    complex34ToDisplayString(REGISTER_COMPLEX34_DATA(REGISTER_X), tmpString, &standardFont, SCREEN_WIDTH, 34, !LIMITEXP, !FRONTSPACE, LIMITIRFRAC, currentAngularMode, true, EXP_STEP_OFF);
+  }
+  else {
+    setVectorRegisterPolarMode(REGISTER_X, amPolar);
+    setVectorRegisterAngularMode(REGISTER_X, currentAngularMode);
+    vectorToDisplayString(REGISTER_X, tmpString);
+  }
+  displayFormat = savedDisplayFormat;
+  displayFormatDigits = savedDisplayFormatDigits;
+  temporaryInformation = savedTemporaryInformation;
+
+  reallocateRegister(REGISTER_X, dtString, TO_BLOCKS(stringByteLength(tmpString) + 1), amNone);
+  strcpy(REGISTER_STRING_DATA(REGISTER_X), tmpString);
 }
 
 void covRegParam(uint16_t options) {

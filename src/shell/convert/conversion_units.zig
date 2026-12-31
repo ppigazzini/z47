@@ -12,6 +12,7 @@ const consts = abi.constants;
 
 const build_options = @import("frontier_build_options");
 const extra_info: bool = build_options.extra_info_on_calc_error;
+const option_unit_algebra: bool = build_options.option_unit_algebra;
 
 const REGISTER_X: i16 = 100;
 const REGISTER_Z: i16 = 102;
@@ -20,20 +21,40 @@ const amNone: c_int = 5;
 const amRadian: c_int = 0;
 const amGrad: c_int = 1;
 const amDegree: c_int = 2;
+const amDMS: c_int = 3;
+const amMultPi: c_int = 4;
 const amAngleMask: u32 = 15;
 const dtReal34: u32 = 1;
 const multiply: u16 = 0;
 const divide: u16 = 0x8000;
 const inverting: bool = true;
 const noninverting: bool = false;
+// An angle conversion on a tagged angle whose tag is not the "from" unit of the item:
+// false is a data type error, true converts from the tag.
+const allow_cross_tag: bool = false;
 const ERROR_NONE: u8 = 0;
 const ERROR_ARG_EXCEEDS_FUNCTION_DOMAIN: u8 = 1;
+const ERROR_INVALID_DATA_TYPE_FOR_OP: u8 = 24;
 const FLAG_SPCRES: i32 = 0x8017;
+
+const ITM_DEGtoRAD: i16 = 2096;
+const ITM_RADtoDEG: i16 = 2097;
+const ITM_DEGtoGRAD: i16 = 2098;
+const ITM_GRADtoDEG: i16 = 2099;
+const ITM_GRADtoRAD: i16 = 2100;
+const ITM_RADtoGRAD: i16 = 2101;
+const ITM_DEGtoMIL: i16 = 2870;
+const ITM_MILtoDEG: i16 = 2871;
+const ITM_DEGtoARCSEC: i16 = 2872;
+const ITM_ARCSECtoDEG: i16 = 2873;
+const ITM_DEGtoMRAD: i16 = 2874;
+const ITM_MRADtoDEG: i16 = 2875;
 
 const abi = @import("abi"); // shared ABI bindings
 const label_truncate = @import("../../core/text/label_truncate.zig"); // std-only label arrow truncation
 const frontier_char_string = @import("../display/text/char_string.zig");
 const frontier_addons = @import("../extensions/addons.zig");
+const frontier_conversion_angles = @import("conversion_angles.zig");
 const frontier_date_time = @import("date_time.zig");
 const frontier_error = @import("../error.zig");
 const frontier_items = @import("../display/items/items.zig");
@@ -43,6 +64,8 @@ const realContext_t = abi.RealContext;
 
 extern var ctxtReal39: realContext_t;
 extern var ctxtReal34: realContext_t;
+extern var ctxtReal51: realContext_t;
+extern var ctxtReal75: realContext_t;
 // `constants` is an extern byte array; @extern yields a pointer to its base.
 
 extern fn decNumberMultiply(res: *real_t, a: *const real_t, b: *const real_t, ctx: *realContext_t) *real_t;
@@ -57,10 +80,13 @@ extern fn moreInfoOnError(m1: [*:0]const u8, m2: ?[*:0]const u8, m3: ?[*:0]const
 extern fn adjustResult(res: i16, drop_y: bool, set_cpx: bool, op1: i16, op2: i16, op3: i16) void;
 extern fn getRegisterDataType(reg: i16) u32;
 extern fn getRegisterTag(reg: i16) u32;
-extern fn setRegisterTag(reg: i16, tag: u32) void;
+extern fn decimal128ToNumber(source: *const abi.Real34, destination: *real_t) *real_t;
 extern fn fnToReal(p: u16) void;
 extern fn realLog10(x: *const real_t, res: *real_t, ctx: *realContext_t) void;
 extern fn realPower10(x: *const real_t, res: *real_t, ctx: *realContext_t) void;
+// The unit engine; reached only under option_unit_algebra.
+extern fn fnUnitOp(param: u16) void;
+extern fn unitBlobsEqual(a: *const abi.units.UnitBlob, b: *const abi.units.UnitBlob) bool;
 
 // Every offset into `constants` is a multiple of 4 and the blob is word-aligned,
 // so cstR hands out an aligned real_t, as the C macros' (real_t *) casts assume.
@@ -98,8 +124,8 @@ fn rSubCtx(a: *const real_t, b: *const real_t, res: *real_t, ctx: *realContext_t
 fn getRegisterAngularMode(reg: i16) c_int {
     return @intCast(getRegisterTag(reg) & amAngleMask);
 }
-fn setRegisterAngularMode(reg: i16, am: u32) void {
-    setRegisterTag(reg, am);
+fn registerIsAngle(reg: i16) bool {
+    return getRegisterDataType(reg) == dtReal34 and getRegisterAngularMode(reg) != amNone;
 }
 
 // ---- generated data (offsets into `constants`) ----
@@ -313,8 +339,101 @@ const cvtTempOffsets = [12][4]u32{
     .{ OFF_const_273p15, OFF_const_1, OFF_const_9on5, OFF_const_32 }, // K->F
 };
 
+/// The two units executionConversionPartner puts in the pair name, each as the
+/// conversion item that starts from that unit: a custom pair of a user menu converts
+/// between its two assigned units, in the reverse direction with FLAG_HPCONV set.
+fn executionConversionUnits(item: i16) struct { from: i16, to: i16 } {
+    var custom: i16 = undefined; // the partner of a custom pair, 0 for a standard one
+    executionConversionPartner(item, &custom, null);
+    if (custom == 0) {
+        return .{ .from = item, .to = conversionPartner(item, null, null, null) };
+    }
+    return if (getSystemFlag(FLAG_HPCONV))
+        .{ .from = conversionPartner(custom, null, null, null), .to = conversionPartner(item, null, null, null) }
+    else
+        .{ .from = item, .to = custom };
+}
+
+/// A unit of angle: an angular mode and the number of these units in one unit of that
+/// mode; for amMultPi, in 1/100 of it.
+const AngleUnit = struct {
+    mode: c_int,
+    per_mode: *const real_t,
+
+    fn ofMode(mode: c_int) AngleUnit {
+        return .{ .mode = mode, .per_mode = consts.const_1() };
+    }
+
+    fn isTheMode(unit: AngleUnit) bool {
+        return unit.per_mode == consts.const_1();
+    }
+
+    /// The unit an angle conversion item converts from; null when the item does not
+    /// convert an angle.
+    fn ofItem(item: i16) ?AngleUnit {
+        return switch (item) {
+            ITM_DEGtoRAD, ITM_DEGtoGRAD, ITM_DEGtoMIL, ITM_DEGtoARCSEC, ITM_DEGtoMRAD => .ofMode(amDegree),
+            ITM_RADtoDEG, ITM_RADtoGRAD => .ofMode(amRadian),
+            ITM_GRADtoDEG, ITM_GRADtoRAD => .ofMode(amGrad),
+            ITM_MRADtoDEG => .{ .mode = amRadian, .per_mode = consts.const_1000() },
+            ITM_ARCSECtoDEG => .{ .mode = amDegree, .per_mode = consts.const_3600() },
+            ITM_MILtoDEG => .{ .mode = amMultPi, .per_mode = consts.const_32() }, // 3200 mil in pi radians
+            else => null,
+        };
+    }
+};
+
+/// An angle conversion item on a tagged angle in X: the tag gives the unit of X, X is
+/// converted to radians, and the radians to the "to" unit of the item. The result has
+/// no tag. A tag that is not the "from" unit of the item is a cross tag, see
+/// allow_cross_tag; a D.MS tag is an angle in degrees. False when X has no tag or the
+/// item does not convert an angle.
+fn taggedAngleConversion(item: i16) bool {
+    if (!registerIsAngle(REGISTER_X) or !isItemConversion(item)) return false;
+    const conversion = executionConversionUnits(item);
+    const from = AngleUnit.ofItem(conversion.from) orelse return false;
+    const tag = getRegisterAngularMode(REGISTER_X);
+    if (!allow_cross_tag and (!from.isTheMode() or from.mode != (if (tag == amDMS) amDegree else tag))) {
+        frontier_error.displayCalcErrorMessage(ERROR_INVALID_DATA_TYPE_FOR_OP, ERR_REGISTER_LINE);
+        if (comptime extra_info) moreInfoOnError("In function taggedAngleConversion:", "the tag of the angle in X is not the unit this item converts from", null, null);
+        return true;
+    }
+    const to = AngleUnit.ofItem(conversion.to) orelse return false;
+    var angle: real_t = undefined;
+    _ = decimal128ToNumber(abi.registerReal34(REGISTER_X), &angle);
+    if (!saveLastX()) return true;
+    frontier_conversion_angles.convertAngleFromTo(&angle, tag, amRadian, &ctxtReal75);
+    frontier_conversion_angles.convertAngleFromTo(&angle, amRadian, to.mode, &ctxtReal75);
+    if (to.mode == amMultPi) rMulCtx(&angle, consts.const_100(), &angle, &ctxtReal75);
+    rMulCtx(&angle, to.per_mode, &angle, &ctxtReal51); // 51 digits remove the error of the two pi steps: 100 grad is exactly 90 deg
+    frontier_register_value_conversions.convertRealToResultRegister(&angle, REGISTER_X, amNone);
+    adjustResult(REGISTER_X, false, false, -1, -1, -1);
+    return true;
+}
+
+/// A conversion item on a unit value in X. X in the "from" unit of the item is
+/// re-expressed in its "to" unit through the unit algebra. X in any other unit, or an
+/// item with a unit that has no masterUnits row, leaves X as it is, with no error. True
+/// whenever X is a unit value and the item is a conversion.
+fn convUnitAlgebraBridge(item: i16) bool {
+    if (getRegisterDataType(REGISTER_X) != abi.units.dtUnitReal34) return false; // X is a plain value: the ordinary conversion applies
+    if (!isItemConversion(item)) return false;
+    const conversion = executionConversionUnits(item);
+    const from = conversion_pairs.unitRowOf(conversion.from) orelse return true;
+    const to = conversion_pairs.unitRowOf(conversion.to) orelse return true;
+    var want: abi.units.UnitBlob = .empty;
+    want.term[0] = .{ .idx = from, .exp2 = 2, .pfx = 0 }; // the "from" unit to the first power, no SI prefix
+    if (unitBlobsEqual(abi.registerUnitBlob(REGISTER_X), &want)) {
+        fnUnitOp(abi.units.opParam(abi.units.UNIT_OP_CONVERT, to));
+    }
+    return true;
+}
+
 fn unitConversion(coefficient: *const real_t, multiply_divide: u16, invert: bool) void {
     var re_x: real_t = undefined;
+
+    if (option_unit_algebra and convUnitAlgebraBridge(frontier_items.lastFuncNo())) return; // lastFunc is the conversion item that is running
+    if (taggedAngleConversion(frontier_items.lastFuncNo())) return;
 
     if (!frontier_register_value_conversions.getRegisterAsReal(REGISTER_X, &re_x)) return;
     if (!saveLastX()) return;
@@ -362,6 +481,7 @@ pub export fn fnUnitConvert(arg: u16) callconv(.c) void {
 
 pub export fn fnCvtTemp(ix: u16) callconv(.c) void {
     var re_x: real_t = undefined;
+    if (option_unit_algebra and convUnitAlgebraBridge(frontier_items.lastFuncNo())) return;
     if (!frontier_register_value_conversions.getRegisterAsReal(REGISTER_X, &re_x)) return;
     if (!saveLastX()) return;
 
@@ -388,24 +508,14 @@ pub export fn fnCvtTemp(ix: u16) callconv(.c) void {
     adjustResult(REGISTER_X, false, false, -1, -1, -1);
 }
 
-fn cvtAngle(reg_mode_a: c_int, reg_mode_b: c_int, multiply_divide: u16, coeff_offset: u32) void {
-    if (getRegisterDataType(REGISTER_X) == dtReal34 and
-        ((getRegisterAngularMode(REGISTER_X) == reg_mode_a and multiply_divide == divide) or
-            (getRegisterAngularMode(REGISTER_X) == reg_mode_b and multiply_divide == multiply)))
-    {
-        setRegisterAngularMode(REGISTER_X, amNone);
-    }
-    unitConversion(cst(coeff_offset), multiply_divide, noninverting);
-}
-
 pub export fn fnCvtDegRad(multiply_divide: u16) callconv(.c) void {
-    cvtAngle(amDegree, amRadian, multiply_divide, OFF_const39_180onPi);
+    unitConversion(cst(OFF_const39_180onPi), multiply_divide, noninverting);
 }
 pub export fn fnCvtDegGrad(multiply_divide: u16) callconv(.c) void {
-    cvtAngle(amDegree, amGrad, multiply_divide, OFF_const_9on10);
+    unitConversion(cst(OFF_const_9on10), multiply_divide, noninverting);
 }
 pub export fn fnCvtGradRad(multiply_divide: u16) callconv(.c) void {
-    cvtAngle(amGrad, amRadian, multiply_divide, OFF_const39_200onPi);
+    unitConversion(cst(OFF_const39_200onPi), multiply_divide, noninverting);
 }
 
 pub export fn fnKmletok100K(multiply_divide: u16) callconv(.c) void {

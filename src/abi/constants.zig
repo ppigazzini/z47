@@ -143,6 +143,9 @@ pub fn const_1on10() *const Real {
 pub fn const_30() *const Real {
     return at(12860);
 }
+pub fn const_32() *const Real {
+    return at(12968);
+}
 pub fn const_60() *const Real {
     return at(13040);
 }
@@ -624,6 +627,9 @@ pub fn const75_piOn4() *const Real {
 }
 pub fn const_1000() *const Real {
     return at(13124);
+}
+pub fn const_3600() *const Real {
+    return at(13192);
 }
 pub fn const_10000() *const Real {
     return at(13256);

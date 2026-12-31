@@ -19,6 +19,7 @@ const builtin = @import("builtin");
 const block_math = abi.block_math;
 pub const bool_t = bool;
 pub const is_dmcp_build = builtin.target.os.tag == .freestanding;
+pub const code_data_section = abi.codeDataSection(is_dmcp_build and state_old_hw);
 
 pub const calcKey_t = abi.CalcKey;
 
@@ -140,6 +141,9 @@ pub extern fn executionConversionPartner(item: i16, itemNrPair: ?*i16, pairName:
 pub extern fn runConversionToSI(itemNr: i16) void;
 pub extern fn runConversionFromSI(itemNr: i16) void;
 pub extern fn conversionPartner(input: i16, unity: ?*i16, exponent: ?*i8, type_out: ?*u8) i16;
+// unitType_t (conversionUnits.h)
+pub const UT_NOT_CONFIGURABLE: u8 = 0;
+pub const UT_ANGLE: u8 = 13;
 pub extern fn addItemToNimBuffer(item: i16) void;
 // routed through the host-callback boundary; keeps the i16 caller interface
 pub fn refreshScreen(reason: i16) void {
@@ -251,6 +255,9 @@ pub extern fn getRegisterTagName(regist: i16, pad_with_blanks: bool_t) [*c]const
 pub extern fn moreInfoOnError(m1: [*c]const u8, m2: [*c]const u8, m3: [*c]const u8, m4: [*c]const u8) void;
 pub fn getRegisterAngularMode(regist: i16) u32 {
     return getRegisterTag(regist) & amAngleMask;
+}
+pub fn registerIsAngle(regist: i16) bool {
+    return getRegisterDataType(regist) == dtReal34 and getRegisterAngularMode(regist) != amNone;
 }
 
 // The bug-screen formats are the shared commonBugScreenMessages rows, indexed by

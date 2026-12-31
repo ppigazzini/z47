@@ -28,3 +28,9 @@ void sendByteIR(uint8_t byte) {
     print_byte(byte);
   }
 }
+
+//
+//  Printer model selected: no print-out window on the calculator
+//
+void printerModelSelected(uint16_t model) {
+}

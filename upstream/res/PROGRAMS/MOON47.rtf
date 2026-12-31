@@ -1,7 +1,7 @@
 {\rtf1\ansi\ansicpg1252\deff0\nouicompat{\fonttbl{\f0\fnil\fcharset0 C47__StandardFont;}}{\pard\sl240\slmult1\f0\fs24\lang9\f0\loch
 C47 Program file export: Export format version 3, C47 program version 1.
  \par
-0000: { Prgm #1/1: 4649 bytes / 1497 steps } \par
+0000: { Prgm #1/1: 4392 bytes / 1451 steps } \par
 \par
 0001:  LBL 01\par
 0002:    STO 49\par
@@ -92,1485 +92,1427 @@ C47 Program file export: Export format version 3, C47 program version 1.
 0084:    360\par
 0085:    \u215?\par
 0086:    COS\par
-0087:    x= ? 0.\par
-0088:      1E.\par
-0089:    STO 30\par
-0090:    1\par
-0091:    STO 31\par
-0092:    RCL 28\par
-0093:    29.530\u8200?589\par
-0094:    2\par
-0095:    \u247?\par
-0096:    x< ? Y\par
-0097:      XEQ 34\par
-0098:    RCL 32\par
-0099:    x\u8800? ? 0.\par
-0100:      XEQ 34\par
-0101:    -62\par
-0102:    STO 44\par
-0103:    REPEAT\u8321?\par
-0104:      3\u8200?881.29\par
-0105:      RCL 44\par
-0106:      x\super 2\nosupersub \par
-0107:      -\par
-0108:      \u8730?\u895?\par
-0109:      IP\par
-0110:      STO 45\par
-0111:      3\u8200?696.64\par
-0112:      RCL 44\par
-0113:      x\super 2\nosupersub \par
-0114:      -\par
-0115:      0\par
-0116:      x\u8804? ? Y\par
-0117:      IF\u8321?\par
-0118:        x\u8644?y\par
-0119:        \u8730?\u895?\par
-0120:        IP\par
-0121:        1\par
-0122:        +\par
-0123:      ENDIF\u8321?\par
-0124:      STO 41\par
-0125:      -1\par
-0126:      STO 42\par
-0127:      RCL 31\par
-0128:      RCL 44\par
-0129:      \u215?\par
-0130:      STO 46\par
-0131:      3\u8200?844\par
-0132:      RCL 46\par
-0133:      RCL 30\par
-0134:      \u247?\par
-0135:      x\super 2\nosupersub \par
-0136:      -\par
-0137:      STO 47\par
-0138:      RCL 30\par
-0139:      x\u8805? ? 0.\par
-0140:      IF\u8322?\par
-0141:        RCL 46\par
-0142:        x> ? 0.\par
-0143:        IF\u8323?\par
-0144:          RCL 47\par
-0145:          x\u8805? ? 0.\par
-0146:          IF\u8324?\par
-0147:            \u8730?\u895?\par
-0148:            IP\par
-0149:            1\par
-0150:            +\par
-0151:          ELSE\u8324?\par
-0152:            0\par
-0153:          ENDIF\u8324?\par
-0154:          RCL 45\par
-0155:          XEQ 01\par
-0156:        ENDIF\u8323?\par
-0157:      ELSE\u8322?\par
-0158:        RCL 46\par
-0159:        x\u8805? ? 0.\par
-0160:        IF\u8325?\par
-0161:          0\par
-0162:          RCL 45\par
-0163:          XEQ 01\par
-0164:        ELSE\u8325?\par
-0165:          RCL 47\par
-0166:          x> ? 0.\par
-0167:          IF\u8326?\par
-0168:            \u8730?\u895?\par
-0169:            IP\par
-0170:            RCL 45\par
-0171:            x> ? Y\par
-0172:              x\u8644?y\par
-0173:            0\par
-0174:            x\u8644?y\par
-0175:            XEQ 01\par
-0176:          ENDIF\u8326?\par
-0177:        ENDIF\u8325?\par
-0178:      ENDIF\u8322?\par
-0179:      XEQ 02\par
-0180:      1\par
-0181:      STO+ 44\par
-0182:      62\par
-0183:      RCL 44\par
-0184:      x> ? Y\par
-0185:    UNTIL\u8321?\par
-0186:    RTN\par
+0087:    CHS\par
+0088:    x= ? 0.\par
+0089:      1E.\par
+0090:    STO 30\par
+0091:    1\par
+0092:    STO 31\par
+0093:    RCL 28\par
+0094:    29.530\u8200?589\par
+0095:    2\par
+0096:    \u247?\par
+0097:    x\u8805? ? Y\par
+0098:      XEQ 34\par
+0099:    RCL 32\par
+0100:    x\u8800? ? 0.\par
+0101:      XEQ 34\par
+0102:    -62\par
+0103:    STO 44\par
+0104:    REPEAT\u8321?\par
+0105:      3\u8200?881.29\par
+0106:      RCL 44\par
+0107:      x\super 2\nosupersub \par
+0108:      -\par
+0109:      \u8730?\u895?\par
+0110:      IP\par
+0111:      STO 45\par
+0112:      3\u8200?696.64\par
+0113:      RCL 44\par
+0114:      x\super 2\nosupersub \par
+0115:      -\par
+0116:      0\par
+0117:      x\u8804? ? Y\par
+0118:      IF\u8321?\par
+0119:        x\u8644?y\par
+0120:        \u8730?\u895?\par
+0121:        IP\par
+0122:        1\par
+0123:        +\par
+0124:      ENDIF\u8321?\par
+0125:      STO 41\par
+0126:      -1\par
+0127:      STO 42\par
+0128:      RCL 31\par
+0129:      RCL 44\par
+0130:      \u215?\par
+0131:      STO 46\par
+0132:      3\u8200?844\par
+0133:      RCL 46\par
+0134:      RCL 30\par
+0135:      \u247?\par
+0136:      x\super 2\nosupersub \par
+0137:      -\par
+0138:      STO 47\par
+0139:      RCL 30\par
+0140:      x\u8805? ? 0.\par
+0141:      IF\u8322?\par
+0142:        RCL 46\par
+0143:        x> ? 0.\par
+0144:        IF\u8323?\par
+0145:          RCL 47\par
+0146:          x\u8805? ? 0.\par
+0147:          IF\u8324?\par
+0148:            \u8730?\u895?\par
+0149:            IP\par
+0150:            1\par
+0151:            +\par
+0152:          ELSE\u8324?\par
+0153:            0\par
+0154:          ENDIF\u8324?\par
+0155:          RCL 45\par
+0156:          XEQ 01\par
+0157:        ENDIF\u8323?\par
+0158:      ELSE\u8322?\par
+0159:        RCL 46\par
+0160:        x\u8805? ? 0.\par
+0161:        IF\u8325?\par
+0162:          0\par
+0163:          RCL 45\par
+0164:          XEQ 01\par
+0165:        ELSE\u8325?\par
+0166:          RCL 47\par
+0167:          x> ? 0.\par
+0168:          IF\u8326?\par
+0169:            \u8730?\u895?\par
+0170:            IP\par
+0171:            RCL 45\par
+0172:            x> ? Y\par
+0173:              x\u8644?y\par
+0174:            0\par
+0175:            x\u8644?y\par
+0176:            XEQ 01\par
+0177:          ENDIF\u8326?\par
+0178:        ENDIF\u8325?\par
+0179:      ENDIF\u8322?\par
+0180:      XEQ 02\par
+0181:      1\par
+0182:      STO+ 44\par
+0183:      62\par
+0184:      RCL 44\par
+0185:      x> ? Y\par
+0186:    UNTIL\u8321?\par
+0187:    RTN\par
 \par
-0187:    LBL 05\par
-0188:    RCL 35\par
-0189:    RCL 34\par
-0190:    RCL 53\par
-0191:    XEQ 26\par
-0192:    RTN\par
+0188:    LBL 05\par
+0189:    RCL 35\par
+0190:    RCL 34\par
+0191:    RCL 53\par
+0192:    XEQ 26\par
+0193:    RTN\par
 \par
-0193:    LBL 06\par
-0194:    XEQ 28\par
-0195:    CL\u945? 53\par
-0196:    RCL 38\par
-0197:    |x|\par
-0198:    0.5\par
-0199:    +\par
-0200:    \u945?IP 53\par
-0201:    XEQ 05\par
-0202:    RTN\par
+0194:    LBL 06\par
+0195:    XEQ 28\par
+0196:    CL\u945? 53\par
+0197:    RCL 38\par
+0198:    |x|\par
+0199:    0.5\par
+0200:    +\par
+0201:    \u945?IP 53\par
+0202:    XEQ 05\par
+0203:    RTN\par
 \par
-0203:    LBL 07\par
-0204:    XEQ 09\par
-0205:    1100\u8200?0000\u8200?0011\u9313?\par
-0206:    XEQ 46\par
-0207:    RTN\par
+0204:    LBL 13\par
+0205:    XEQ 19\par
+0206:    \u8216?'\u8217?\par
+0207:    XEQ 25\par
+0208:    RTN\par
 \par
-0208:    LBL 08\par
-0209:    XEQ 10\par
-0210:    XEQ 45\par
-0211:    AGRAPH D\par
-0212:    RTN\par
+0209:    LBL 14\par
+0210:    STO 52\par
+0211:    DROPx\par
+0212:    RCL 52\par
+0213:    10\par
+0214:    x> ? Y\par
+0215:    IF\u8327?\par
+0216:      DROPx\par
+0217:      DROPx\par
+0218:      \u8216?0\u8217?\par
+0219:      XEQ 25\par
+0220:    ELSE\u8327?\par
+0221:      DROPx\par
+0222:      DROPx\par
+0223:    ENDIF\u8327?\par
+0224:    RCL 52\par
+0225:    XEQ 06\par
+0226:    RTN\par
 \par
-0213:    LBL 09\par
-0214:    RCL 35\par
-0215:    RCL 34\par
-0216:    XEQ 42\par
-0217:    11\u8200?0000\u8200?1100\u9313?\par
-0218:    XEQ 43\par
-0219:    RTN\par
+0227:    LBL 15\par
+0228:    XEQ 28\par
+0229:    RCL 38\par
+0230:    98\par
+0231:    x\u8805? ? Y\par
+0232:    IF\u8328?\par
+0233:      RCL 38\par
+0234:      60\par
+0235:      \u215?\par
+0236:      0.5\par
+0237:      +\par
+0238:      IP\par
+0239:      STO 40\par
+0240:      CL\u945? 53\par
+0241:      60\par
+0242:      \u247?\par
+0243:      IP\par
+0244:      24\par
+0245:      MOD\par
+0246:      XEQ 36\par
+0247:      \u8216?:\u8217?\par
+0248:      x\u8594?\u945? 53\par
+0249:      RCL 40\par
+0250:      60\par
+0251:      MOD\par
+0252:      XEQ 36\par
+0253:    ELSE\u8328?\par
+0254:      \u8216?--:--\u8217?\par
+0255:      STO 53\par
+0256:    ENDIF\u8328?\par
+0257:    XEQ 05\par
+0258:    RTN\par
 \par
-0220:    LBL 10\par
-0221:    RCL 35\par
-0222:    RCL 34\par
-0223:    XEQ 42\par
-0224:    11\u8200?1111\u8200?1100\u9313?\par
-0225:    R\u8595?\par
-0226:    XEQ 44\par
-0227:    RTN\par
+0259:    LBL 16\par
+0260:    0\par
+0261:    STO 09\par
+0262:    REPEAT\u8322?\par
+0263:      26\par
+0264:      RCL 09\par
+0265:      29\par
+0266:      \u215?\par
+0267:      168\par
+0268:      +\par
+0269:      RCL 09\par
+0270:      90\par
+0271:      +\par
+0272:      STO 50\par
+0273:      DROPx\par
+0274:      XEQ \u8594?50\par
+0275:      XEQ 41\par
+0276:      RCL 09\par
+0277:      RCL 29\par
+0278:      x= ? Y\par
+0279:        XEQ 35\par
+0280:      1\par
+0281:      STO+ 09\par
+0282:      8\par
+0283:      RCL 09\par
+0284:      x\u8805? ? Y\par
+0285:    UNTIL\u8322?\par
+0286:    RTN\par
 \par
-0228:    LBL 11\par
-0229:    XEQ 43\par
-0230:    11\u8200?0000\u8200?1100\u9313?\par
-0231:    R\u8595?\par
-0232:    AGRAPH D\par
-0233:    XEQ 42\par
-0234:    2\par
-0235:    +\par
-0236:    STO 34\par
-0237:    RTN\par
+0287:    LBL 17\par
+0288:    0.5\par
+0289:    +\par
+0290:    1\par
+0291:    MOD\par
+0292:    24\par
+0293:    \u215?\par
+0294:    XEQ 15\par
+0295:    RTN\par
 \par
-0238:    LBL 12\par
-0239:    XEQ 44\par
-0240:    11\u8200?1111\u8200?1100\u9313?\par
-0241:    R\u8595?\par
-0242:    AGRAPH D\par
-0243:    XEQ 42\par
-0244:    2\par
-0245:    +\par
-0246:    STO 34\par
-0247:    RTN\par
+0296:    LBL 18\par
+0297:    RCL 10\par
+0298:    XEQ 68\par
+0299:    24\par
+0300:    \u247?\par
+0301:    +\par
+0302:    STO 41\par
+0303:    226\par
+0304:    2\par
+0305:    RCL 41\par
+0306:    XEQ 21\par
+0307:    226\par
+0308:    79\par
+0309:    RCL 41\par
+0310:    XEQ 17\par
+0311:    226\par
+0312:    118\par
+0313:    XEQ 37\par
+0314:    XEQ 25\par
+0315:    226\par
+0316:    143\par
+0317:    \u8216?TZ=\u8217?\par
+0318:    XEQ 25\par
+0319:    XEQ 29\par
+0320:    DROPx\par
+0321:    DROPx\par
+0322:    -221\par
+0323:    0\par
+0324:    PIXEL\par
+0325:    XEQ 03\par
+0326:    200\par
+0327:    168\par
+0328:    RCL 29\par
+0329:    60\par
+0330:    +\par
+0331:    STO 41\par
+0332:    DROPx\par
+0333:    XEQ \u8594?41\par
+0334:    XEQ 25\par
+0335:    183\par
+0336:    168\par
+0337:    \u8216?LIT \u8217?\par
+0338:    XEQ 25\par
+0339:    RCL 22\par
+0340:    XEQ 06\par
+0341:    \u8216?%   AGE \u8217?\par
+0342:    XEQ 25\par
+0343:    RCL 28\par
+0344:    XEQ 19\par
+0345:    \u8216? DAYS\u8217?\par
+0346:    XEQ 25\par
+0347:    166\par
+0348:    168\par
+0349:    \u8216?HP \u8217?\par
+0350:    XEQ 25\par
+0351:    RCL 23\par
+0352:    XEQ 13\par
+0353:    \u8216?  SD \u8217?\par
+0354:    XEQ 25\par
+0355:    RCL 24\par
+0356:    XEQ 13\par
+0357:    156\par
+0358:    168\par
+0359:    230\par
+0360:    XEQ 40\par
+0361:    139\par
+0362:    168\par
+0363:    \u8216?NEXT PHASES (\u8217?\par
+0364:    XEQ 25\par
+0365:    XEQ 37\par
+0366:    XEQ 25\par
+0367:    \u8216?)\u8217?\par
+0368:    XEQ 25\par
+0369:    XEQ 20\par
+0370:    XEQ 16\par
+0371:    6\par
+0372:    168\par
+0373:    XEQ 38\par
+0374:    XEQ 25\par
+0375:    RTN\par
 \par
-0248:    LBL 13\par
-0249:    XEQ 19\par
-0250:    \u8216?'\u8217?\par
-0251:    XEQ 25\par
-0252:    RTN\par
+0376:    LBL 19\par
+0377:    XEQ 28\par
+0378:    RCL 38\par
+0379:    |x|\par
+0380:    10\par
+0381:    \u215?\par
+0382:    0.5\par
+0383:    +\par
+0384:    IP\par
+0385:    STO 40\par
+0386:    CL\u945? 53\par
+0387:    10\par
+0388:    \u247?\par
+0389:    \u945?IP 53\par
+0390:    \u8216?.\u8217?\par
+0391:    x\u8594?\u945? 53\par
+0392:    RCL 40\par
+0393:    10\par
+0394:    MOD\par
+0395:    \u945?IP 53\par
+0396:    XEQ 05\par
+0397:    RTN\par
 \par
-0253:    LBL 14\par
-0254:    STO 52\par
-0255:    DROPx\par
-0256:    RCL 52\par
-0257:    10\par
-0258:    x> ? Y\par
-0259:    IF\u8327?\par
-0260:      DROPx\par
-0261:      DROPx\par
-0262:      \u8216?0\u8217?\par
-0263:      XEQ 25\par
-0264:    ELSE\u8327?\par
-0265:      DROPx\par
-0266:      DROPx\par
-0267:    ENDIF\u8327?\par
-0268:    RCL 52\par
-0269:    XEQ 06\par
-0270:    RTN\par
+0398:    LBL 20\par
+0399:    0\par
+0400:    STO 09\par
+0401:    REPEAT\u8323?\par
+0402:      RCL 09\par
+0403:      58\par
+0404:      +\par
+0405:      STO 43\par
+0406:      RCL \u8594?43\par
+0407:      STO 48\par
+0408:      XEQ 68\par
+0409:      24\par
+0410:      \u247?\par
+0411:      STO+ 48\par
+0412:      DROPx\par
+0413:      4\par
+0414:      STO+ 43\par
+0415:      RCL \u8594?43\par
+0416:      STO 41\par
+0417:      121\par
+0418:      RCL 09\par
+0419:      16\par
+0420:      \u215?\par
+0421:      -\par
+0422:      STO 47\par
+0423:      RCL 47\par
+0424:      168\par
+0425:      RCL 41\par
+0426:      2\par
+0427:      \u215?\par
+0428:      60\par
+0429:      +\par
+0430:      STO 46\par
+0431:      DROPx\par
+0432:      XEQ \u8594?46\par
+0433:      XEQ 25\par
+0434:      RCL 48\par
+0435:      0.5\par
+0436:      +\par
+0437:      IP\par
+0438:      STO 44\par
+0439:      1\u8200?867\u8200?216.25\par
+0440:      -\par
+0441:      36\u8200?524.25\par
+0442:      \u247?\par
+0443:      IP\par
+0444:      STO 45\par
+0445:      4\par
+0446:      \u247?\par
+0447:      IP\par
+0448:      RCL 45\par
+0449:      x\u8644?y\par
+0450:      -\par
+0451:      RCL 44\par
+0452:      +\par
+0453:      1\u8200?525\par
+0454:      +\par
+0455:      STO 46\par
+0456:      122.1\par
+0457:      -\par
+0458:      365.25\par
+0459:      \u247?\par
+0460:      IP\par
+0461:      365.25\par
+0462:      \u215?\par
+0463:      IP\par
+0464:      STO 49\par
+0465:      RCL 46\par
+0466:      x\u8644?y\par
+0467:      -\par
+0468:      30.600\u8200?1\par
+0469:      \u247?\par
+0470:      IP\par
+0471:      STO 45\par
+0472:      RCL 46\par
+0473:      RCL 49\par
+0474:      -\par
+0475:      RCL 45\par
+0476:      30.600\u8200?1\par
+0477:      \u215?\par
+0478:      IP\par
+0479:      -\par
+0480:      STO 50\par
+0481:      RCL 45\par
+0482:      1\par
+0483:      -\par
+0484:      STO 51\par
+0485:      12\par
+0486:      x< ? Y\par
+0487:        STO- 51\par
+0488:      RCL 47\par
+0489:      300\par
+0490:      RCL 50\par
+0491:      XEQ 14\par
+0492:      \u8216?-\u8217?\par
+0493:      XEQ 25\par
+0494:      RCL 51\par
+0495:      XEQ 14\par
+0496:      \u8216? \u8217?\par
+0497:      XEQ 25\par
+0498:      RCL 48\par
+0499:      XEQ 17\par
+0500:      1\par
+0501:      STO+ 09\par
+0502:      4\par
+0503:      RCL 09\par
+0504:      x\u8805? ? Y\par
+0505:    UNTIL\u8323?\par
+0506:    RTN\par
 \par
-0271:    LBL 15\par
-0272:    XEQ 28\par
-0273:    RCL 38\par
-0274:    98\par
-0275:    x\u8805? ? Y\par
-0276:    IF\u8328?\par
-0277:      RCL 38\par
-0278:      60\par
-0279:      \u215?\par
-0280:      0.5\par
-0281:      +\par
-0282:      IP\par
-0283:      STO 40\par
-0284:      CL\u945? 53\par
-0285:      60\par
-0286:      \u247?\par
-0287:      IP\par
-0288:      24\par
-0289:      MOD\par
-0290:      XEQ 36\par
-0291:      \u8216?:\u8217?\par
-0292:      x\u8594?\u945? 53\par
-0293:      RCL 40\par
-0294:      60\par
-0295:      MOD\par
-0296:      XEQ 36\par
-0297:    ELSE\u8328?\par
-0298:      \u8216?--:--\u8217?\par
-0299:      STO 53\par
-0300:    ENDIF\u8328?\par
-0301:    XEQ 05\par
-0302:    RTN\par
+0507:    LBL 21\par
+0508:    XEQ 28\par
+0509:    RCL 38\par
+0510:    J\u8594?\u8517?\u8504?\par
+0511:    R\u8595?\par
+0512:    STO 40\par
+0513:    DAY\par
+0514:    CL\u945? 53\par
+0515:    XEQ 36\par
+0516:    \u8216?-\u8217?\par
+0517:    x\u8594?\u945? 53\par
+0518:    RCL 40\par
+0519:    MONTH\par
+0520:    XEQ 36\par
+0521:    \u8216?-\u8217?\par
+0522:    x\u8594?\u945? 53\par
+0523:    RCL 40\par
+0524:    YEAR\par
+0525:    \u945?IP 53\par
+0526:    XEQ 05\par
+0527:    RTN\par
 \par
-0303:    LBL 16\par
-0304:    0\par
-0305:    STO 09\par
-0306:    REPEAT\u8322?\par
-0307:      26\par
-0308:      RCL 09\par
-0309:      29\par
-0310:      \u215?\par
-0311:      168\par
-0312:      +\par
-0313:      RCL 09\par
-0314:      90\par
-0315:      +\par
-0316:      STO 50\par
-0317:      DROPx\par
-0318:      XEQ \u8594?50\par
-0319:      XEQ 41\par
-0320:      RCL 09\par
-0321:      RCL 29\par
-0322:      x= ? Y\par
-0323:        XEQ 35\par
-0324:      1\par
-0325:      STO+ 09\par
-0326:      8\par
-0327:      RCL 09\par
-0328:      x\u8805? ? Y\par
-0329:    UNTIL\u8322?\par
-0330:    RTN\par
+0528:    LBL 22\par
+0529:    STO 30\par
+0530:    R\u8595?\par
+0531:    STO 54\par
+0532:    XEQ 33\par
 \par
-0331:    LBL 17\par
-0332:    0.5\par
-0333:    +\par
-0334:    1\par
-0335:    MOD\par
-0336:    24\par
-0337:    \u215?\par
-0338:    XEQ 15\par
-0339:    RTN\par
+0533:    LBL 23\par
+0534:    RCL 30\par
+0535:    x\u8644?y\par
+0536:    -\par
+0537:    360\par
+0538:    MOD\par
+0539:    STO 55\par
+0540:    12.190\u8200?749\par
+0541:    \u247?\par
+0542:    RCL 54\par
+0543:    +\par
+0544:    STO 31\par
+0545:    RCL 55\par
+0546:    CHS\par
+0547:    STO 55\par
+0548:    3\par
+0549:    STO 13\par
+0550:    DO\u8321?\par
+0551:      RCL 31\par
+0552:      XEQ 33\par
+0553:      RCL 30\par
+0554:      -\par
+0555:      180\par
+0556:      +\par
+0557:      360\par
+0558:      MOD\par
+0559:      180\par
+0560:      -\par
+0561:      STO 56\par
+0562:      RCL 55\par
+0563:      x\u8800? ? Y\par
+0564:    WHILE\u8321?\par
+0565:      -\par
+0566:      STO 57\par
+0567:      RCL 31\par
+0568:      RCL 54\par
+0569:      -\par
+0570:      RCL\u215? 56\par
+0571:      RCL\u247? 57\par
+0572:      RCL 31\par
+0573:      STO 54\par
+0574:      x\u8644?y\par
+0575:      -\par
+0576:      STO 31\par
+0577:      RCL 56\par
+0578:      STO 55\par
+0579:      DSE 13\par
+0580:    WHILE\u8321?\par
+0581:    ENDDO\u8321?\par
+0582:    RCL 31\par
+0583:    RTN\par
 \par
-0340:    LBL 18\par
-0341:    RCL 10\par
-0342:    XEQ 68\par
-0343:    24\par
-0344:    \u247?\par
-0345:    +\par
-0346:    STO 41\par
-0347:    226\par
-0348:    2\par
-0349:    RCL 41\par
-0350:    XEQ 21\par
-0351:    226\par
-0352:    79\par
-0353:    RCL 41\par
-0354:    XEQ 17\par
-0355:    226\par
-0356:    118\par
-0357:    XEQ 37\par
-0358:    XEQ 25\par
-0359:    226\par
-0360:    143\par
-0361:    \u8216?TZ=\u8217?\par
-0362:    XEQ 25\par
-0363:    XEQ 29\par
-0364:    DROPx\par
-0365:    DROPx\par
-0366:    -221\par
-0367:    0\par
-0368:    PIXEL\par
-0369:    XEQ 03\par
-0370:    200\par
-0371:    168\par
-0372:    RCL 29\par
-0373:    60\par
-0374:    +\par
-0375:    STO 41\par
-0376:    DROPx\par
-0377:    XEQ \u8594?41\par
-0378:    XEQ 25\par
-0379:    183\par
-0380:    168\par
-0381:    \u8216?LIT \u8217?\par
-0382:    XEQ 25\par
-0383:    RCL 22\par
-0384:    XEQ 06\par
-0385:    \u8216?%   AGE \u8217?\par
-0386:    XEQ 25\par
-0387:    RCL 28\par
-0388:    XEQ 19\par
-0389:    \u8216? DAYS\u8217?\par
-0390:    XEQ 25\par
-0391:    166\par
-0392:    168\par
-0393:    \u8216?HP \u8217?\par
-0394:    XEQ 25\par
-0395:    RCL 23\par
-0396:    XEQ 13\par
-0397:    \u8216?  SD \u8217?\par
-0398:    XEQ 25\par
-0399:    RCL 24\par
-0400:    XEQ 13\par
-0401:    156\par
-0402:    168\par
-0403:    230\par
-0404:    XEQ 40\par
-0405:    139\par
-0406:    168\par
-0407:    \u8216?NEXT PHASES (\u8217?\par
-0408:    XEQ 25\par
-0409:    XEQ 37\par
-0410:    XEQ 25\par
-0411:    \u8216?)\u8217?\par
-0412:    XEQ 25\par
-0413:    XEQ 20\par
-0414:    XEQ 16\par
-0415:    6\par
-0416:    168\par
-0417:    XEQ 38\par
-0418:    XEQ 25\par
-0419:    RTN\par
-\par
-0420:    LBL 19\par
-0421:    XEQ 28\par
-0422:    RCL 38\par
-0423:    |x|\par
-0424:    10\par
-0425:    \u215?\par
-0426:    0.5\par
-0427:    +\par
-0428:    IP\par
-0429:    STO 40\par
-0430:    CL\u945? 53\par
-0431:    10\par
-0432:    \u247?\par
-0433:    \u945?IP 53\par
-0434:    \u8216?.\u8217?\par
-0435:    x\u8594?\u945? 53\par
-0436:    RCL 40\par
-0437:    10\par
-0438:    MOD\par
-0439:    \u945?IP 53\par
-0440:    XEQ 05\par
-0441:    RTN\par
-\par
-0442:    LBL 20\par
-0443:    0\par
-0444:    STO 09\par
-0445:    REPEAT\u8323?\par
-0446:      RCL 09\par
-0447:      58\par
-0448:      +\par
-0449:      STO 43\par
-0450:      RCL \u8594?43\par
-0451:      STO 48\par
-0452:      XEQ 68\par
-0453:      24\par
-0454:      \u247?\par
-0455:      STO+ 48\par
-0456:      DROPx\par
-0457:      4\par
-0458:      STO+ 43\par
-0459:      RCL \u8594?43\par
-0460:      STO 41\par
-0461:      121\par
-0462:      RCL 09\par
-0463:      16\par
-0464:      \u215?\par
-0465:      -\par
-0466:      STO 47\par
-0467:      RCL 47\par
-0468:      168\par
-0469:      RCL 41\par
-0470:      2\par
-0471:      \u215?\par
-0472:      60\par
-0473:      +\par
-0474:      STO 46\par
-0475:      DROPx\par
-0476:      XEQ \u8594?46\par
-0477:      XEQ 25\par
-0478:      RCL 48\par
-0479:      0.5\par
-0480:      +\par
-0481:      IP\par
-0482:      STO 44\par
-0483:      1\u8200?867\u8200?216.25\par
-0484:      -\par
-0485:      36\u8200?524.25\par
-0486:      \u247?\par
-0487:      IP\par
-0488:      STO 45\par
-0489:      4\par
-0490:      \u247?\par
-0491:      IP\par
-0492:      RCL 45\par
-0493:      x\u8644?y\par
-0494:      -\par
-0495:      RCL 44\par
-0496:      +\par
-0497:      1\u8200?525\par
-0498:      +\par
-0499:      STO 46\par
-0500:      122.1\par
-0501:      -\par
-0502:      365.25\par
-0503:      \u247?\par
-0504:      IP\par
-0505:      365.25\par
-0506:      \u215?\par
-0507:      IP\par
-0508:      STO 49\par
-0509:      RCL 46\par
-0510:      x\u8644?y\par
-0511:      -\par
-0512:      30.600\u8200?1\par
-0513:      \u247?\par
-0514:      IP\par
-0515:      STO 45\par
-0516:      RCL 46\par
-0517:      RCL 49\par
-0518:      -\par
-0519:      RCL 45\par
-0520:      30.600\u8200?1\par
-0521:      \u215?\par
-0522:      IP\par
-0523:      -\par
-0524:      STO 50\par
-0525:      RCL 45\par
-0526:      1\par
-0527:      -\par
-0528:      STO 51\par
-0529:      12\par
-0530:      x< ? Y\par
-0531:        STO- 51\par
-0532:      RCL 47\par
-0533:      300\par
-0534:      RCL 50\par
-0535:      XEQ 14\par
-0536:      \u8216?-\u8217?\par
-0537:      XEQ 25\par
-0538:      RCL 51\par
-0539:      XEQ 14\par
-0540:      \u8216? \u8217?\par
-0541:      XEQ 25\par
-0542:      RCL 48\par
-0543:      XEQ 17\par
-0544:      1\par
-0545:      STO+ 09\par
-0546:      4\par
-0547:      RCL 09\par
-0548:      x\u8805? ? Y\par
-0549:    UNTIL\u8323?\par
-0550:    RTN\par
-\par
-0551:    LBL 21\par
-0552:    XEQ 28\par
-0553:    RCL 38\par
-0554:    J\u8594?\u8517?\u8504?\par
-0555:    R\u8595?\par
-0556:    STO 40\par
-0557:    DAY\par
-0558:    CL\u945? 53\par
-0559:    XEQ 36\par
-0560:    \u8216?-\u8217?\par
-0561:    x\u8594?\u945? 53\par
-0562:    RCL 40\par
-0563:    MONTH\par
-0564:    XEQ 36\par
-0565:    \u8216?-\u8217?\par
-0566:    x\u8594?\u945? 53\par
-0567:    RCL 40\par
-0568:    YEAR\par
-0569:    \u945?IP 53\par
-0570:    XEQ 05\par
-0571:    RTN\par
-\par
-0572:    LBL 22\par
-0573:    STO 30\par
-0574:    R\u8595?\par
-0575:    STO 54\par
-0576:    XEQ 33\par
-\par
-0577:    LBL 23\par
-0578:    RCL 30\par
-0579:    x\u8644?y\par
-0580:    -\par
-0581:    360\par
-0582:    MOD\par
-0583:    STO 55\par
-0584:    12.190\u8200?749\par
-0585:    \u247?\par
-0586:    RCL 54\par
-0587:    +\par
-0588:    STO 31\par
-0589:    RCL 55\par
-0590:    CHS\par
-0591:    STO 55\par
-0592:    3\par
-0593:    STO 13\par
-0594:    DO\u8321?\par
-0595:      RCL 31\par
-0596:      XEQ 33\par
-0597:      RCL 30\par
-0598:      -\par
-0599:      180\par
-0600:      +\par
-0601:      360\par
-0602:      MOD\par
-0603:      180\par
-0604:      -\par
-0605:      STO 56\par
-0606:      RCL 55\par
-0607:      x\u8800? ? Y\par
-0608:    WHILE\u8321?\par
-0609:      -\par
-0610:      STO 57\par
-0611:      RCL 31\par
-0612:      RCL 54\par
-0613:      -\par
-0614:      RCL\u215? 56\par
-0615:      RCL\u247? 57\par
-0616:      RCL 31\par
-0617:      STO 54\par
-0618:      x\u8644?y\par
-0619:      -\par
-0620:      STO 31\par
-0621:      RCL 56\par
-0622:      STO 55\par
-0623:      DSE 13\par
-0624:    WHILE\u8321?\par
-0625:    ENDDO\u8321?\par
-0626:    RCL 31\par
-0627:    RTN\par
-\par
-0628:    LBL 24\par
-0629:    0\par
-0630:    \u960?\par
-0631:    180\par
-0632:    \u247?\par
-0633:    COMPLEX\par
-0634:    STO \u8216?M7C\u8217?\par
-0635:    20\par
-0636:    ENTER\par
-0637:    10\par
-0638:    M.NEW\par
-0639:    STO \u8216?M7T\u8217?\par
-0640:    10\par
-0641:    ENTER\par
-0642:    1\par
-0643:    M.NEW\par
-0644:    XEQ 39\par
-0645:    INDEX \u8216?M7W\u8217?\par
-0646:    5\par
-0647:    1\par
-0648:    STOIJ\par
-0649:    1\par
-0650:    STOEL\par
-0651:    INDEX \u8216?M7V\u8217?\par
-0652:    8\par
-0653:    1\par
-0654:    STOIJ\par
-0655:    1\par
-0656:    STOEL\par
-0657:    1\par
-0658:    STO 25\par
-0659:    132\par
-0660:    6\u8200?288\u8200?774\par
-0661:    -20\u8200?905\u8200?355\par
+0584:    LBL 24\par
+0585:    0\par
+0586:    \u960?\par
+0587:    180\par
+0588:    \u247?\par
+0589:    COMPLEX\par
+0590:    STO \u8216?M7C\u8217?\par
+0591:    20\par
+0592:    ENTER\par
+0593:    10\par
+0594:    M.NEW\par
+0595:    STO \u8216?M7T\u8217?\par
+0596:    10\par
+0597:    ENTER\par
+0598:    1\par
+0599:    M.NEW\par
+0600:    XEQ 39\par
+0601:    INDEX \u8216?M7W\u8217?\par
+0602:    5\par
+0603:    1\par
+0604:    STOIJ\par
+0605:    1\par
+0606:    STOEL\par
+0607:    INDEX \u8216?M7V\u8217?\par
+0608:    8\par
+0609:    1\par
+0610:    STOIJ\par
+0611:    1\par
+0612:    STOEL\par
+0613:    1\par
+0614:    STO 25\par
+0615:    132\par
+0616:    6\u8200?288\u8200?774\par
+0617:    -20\u8200?905\u8200?355\par
+0618:    XEQ 32\par
+0619:    2\u8200?112\par
+0620:    1\u8200?274\u8200?027\par
+0621:    -3\u8200?699\u8200?111\par
+0622:    XEQ 32\par
+0623:    2\u8200?122\par
+0624:    658\u8200?314\par
+0625:    -2\u8200?955\u8200?968\par
+0626:    XEQ 32\par
+0627:    142\par
+0628:    213\u8200?618\par
+0629:    -569\u8200?925\par
+0630:    XEQ 32\par
+0631:    222\par
+0632:    -185\u8200?116\par
+0633:    48\u8200?888\par
+0634:    XEQ 32\par
+0635:    124\par
+0636:    -114\u8200?332\par
+0637:    0\par
+0638:    XEQ 32\par
+0639:    2\u8200?102\par
+0640:    58\u8200?793\par
+0641:    246\u8200?158\par
+0642:    XEQ 32\par
+0643:    2\u8200?012\par
+0644:    57\u8200?066\par
+0645:    -152\u8200?138\par
+0646:    XEQ 32\par
+0647:    2\u8200?132\par
+0648:    53\u8200?322\par
+0649:    -170\u8200?733\par
+0650:    XEQ 32\par
+0651:    2\u8200?022\par
+0652:    45\u8200?758\par
+0653:    -204\u8200?586\par
+0654:    XEQ 32\par
+0655:    212\par
+0656:    -40\u8200?923\par
+0657:    -129\u8200?620\par
+0658:    XEQ 32\par
+0659:    1\u8200?122\par
+0660:    -34\u8200?720\par
+0661:    108\u8200?743\par
 0662:    XEQ 32\par
-0663:    2\u8200?112\par
-0664:    1\u8200?274\u8200?027\par
-0665:    -3\u8200?699\u8200?111\par
+0663:    232\par
+0664:    -30\u8200?383\par
+0665:    104\u8200?755\par
 0666:    XEQ 32\par
-0667:    2\u8200?122\par
-0668:    658\u8200?314\par
-0669:    -2\u8200?955\u8200?968\par
+0667:    2\u8200?120\par
+0668:    15\u8200?327\par
+0669:    0\par
 0670:    XEQ 32\par
-0671:    142\par
-0672:    213\u8200?618\par
-0673:    -569\u8200?925\par
+0671:    134\par
+0672:    -12\u8200?528\par
+0673:    0\par
 0674:    XEQ 32\par
-0675:    222\par
-0676:    -185\u8200?116\par
-0677:    48\u8200?888\par
+0675:    130\par
+0676:    10\u8200?980\par
+0677:    79\u8200?661\par
 0678:    XEQ 32\par
-0679:    124\par
-0680:    -114\u8200?332\par
+0679:    4\u8200?112\par
+0680:    10\u8200?675\par
 0681:    0\par
 0682:    XEQ 32\par
-0683:    2\u8200?102\par
-0684:    58\u8200?793\par
-0685:    246\u8200?158\par
+0683:    152\par
+0684:    10\u8200?034\par
+0685:    0\par
 0686:    XEQ 32\par
-0687:    2\u8200?012\par
-0688:    57\u8200?066\par
-0689:    -152\u8200?138\par
+0687:    4\u8200?102\par
+0688:    8\u8200?548\par
+0689:    0\par
 0690:    XEQ 32\par
-0691:    2\u8200?132\par
-0692:    53\u8200?322\par
-0693:    -170\u8200?733\par
+0691:    2\u8200?212\par
+0692:    -7\u8200?888\par
+0693:    0\par
 0694:    XEQ 32\par
-0695:    2\u8200?022\par
-0696:    45\u8200?758\par
-0697:    -204\u8200?586\par
-0698:    XEQ 32\par
-0699:    212\par
-0700:    -40\u8200?923\par
-0701:    -129\u8200?620\par
-0702:    XEQ 32\par
-0703:    1\u8200?122\par
-0704:    -34\u8200?720\par
-0705:    108\u8200?743\par
-0706:    XEQ 32\par
-0707:    232\par
-0708:    -30\u8200?383\par
-0709:    104\u8200?755\par
-0710:    XEQ 32\par
-0711:    2\u8200?120\par
-0712:    15\u8200?327\par
-0713:    0\par
-0714:    XEQ 32\par
-0715:    134\par
-0716:    -12\u8200?528\par
-0717:    0\par
-0718:    XEQ 32\par
-0719:    130\par
-0720:    10\u8200?980\par
-0721:    79\u8200?661\par
-0722:    XEQ 32\par
-0723:    4\u8200?112\par
-0724:    10\u8200?675\par
-0725:    0\par
-0726:    XEQ 32\par
-0727:    152\par
-0728:    10\u8200?034\par
-0729:    0\par
-0730:    XEQ 32\par
-0731:    4\u8200?102\par
-0732:    8\u8200?548\par
-0733:    0\par
-0734:    XEQ 32\par
-0735:    2\u8200?212\par
-0736:    -7\u8200?888\par
-0737:    0\par
-0738:    XEQ 32\par
-0739:    RTN\par
+0695:    RTN\par
 \par
-0740:    LBL 25\par
+0696:    LBL 25\par
 \par
-0741:    LBL 26\par
-0742:    \u8644? zyxt\par
-0743:    4\par
-0744:    -\par
-0745:    x\u8644?y\par
-0746:    ATEXT Z\par
-0747:    x\u8644?y\par
-0748:    4\par
-0749:    +\par
-0750:    x\u8644?y\par
-0751:    RTN\par
+0697:    LBL 26\par
+0698:    \u8644? zyxt\par
+0699:    4\par
+0700:    -\par
+0701:    x\u8644?y\par
+0702:    ATEXT Z\par
+0703:    x\u8644?y\par
+0704:    4\par
+0705:    +\par
+0706:    x\u8644?y\par
+0707:    RTN\par
 \par
-0752:    LBL 50\par
-0753:    XEQ 07\par
-0754:    XEQ 45\par
-0755:    XEQ 12\par
-0756:    RTN\par
+0708:    LBL 50\par
+0709:    \u8216?\u1117?\u8217?\par
+0710:    RCL 35\par
+0711:    4\par
+0712:    -\par
+0713:    RCL 34\par
+0714:    ATEXT Z\par
+0715:    3\par
+0716:    +\par
+0717:    STO 34\par
+0718:    RTN\par
 \par
-0757:    LBL 27\par
-0758:    AGRAPH D\par
-0759:    AGRAPH D\par
-0760:    1100\u8200?0000\u8200?0011\u9313?\par
-0761:    XEQ 11\par
-0762:    RTN\par
+0719:    LBL 28\par
+0720:    STO 38\par
+0721:    R\u8595?\par
+0722:    STO 34\par
+0723:    R\u8595?\par
+0724:    STO 35\par
+0725:    RTN\par
 \par
-0763:    LBL 28\par
-0764:    STO 38\par
-0765:    R\u8595?\par
-0766:    STO 34\par
-0767:    R\u8595?\par
-0768:    STO 35\par
-0769:    RTN\par
+0726:    LBL 29\par
+0727:    RCL 07\par
+0728:    x= ? 0.\par
+0729:    IF\u8329?\par
+0730:      XEQ 06\par
+0731:      RTN\par
+0732:    ENDIF\u8329?\par
+0733:    x\u8805? ? 0.\par
+0734:    IF\u8321?\u8320?\par
+0735:      DROPx\par
+0736:      \u8216?+\u8217?\par
+0737:    ELSE\u8321?\u8320?\par
+0738:      DROPx\par
+0739:      \u8216?-\u8217?\par
+0740:    ENDIF\u8321?\u8320?\par
+0741:    XEQ 25\par
+0742:    RCL 07\par
+0743:    |x|\par
+0744:    60\par
+0745:    \u215?\par
+0746:    0.5\par
+0747:    +\par
+0748:    IP\par
+0749:    STO 25\par
+0750:    60\par
+0751:    \u247?\par
+0752:    IP\par
+0753:    XEQ 06\par
+0754:    RCL 25\par
+0755:    60\par
+0756:    MOD\par
+0757:    STO 25\par
+0758:    x\u8800? ? 0.\par
+0759:    IF\u8321?\u8321?\par
+0760:      DROPx\par
+0761:      \u8216?:\u8217?\par
+0762:      XEQ 25\par
+0763:      RCL 25\par
+0764:      XEQ 14\par
+0765:      RTN\par
+0766:    ENDIF\u8321?\u8321?\par
+0767:    DROPx\par
+0768:    RTN\par
 \par
-0770:    LBL 29\par
-0771:    RCL 07\par
-0772:    x= ? 0.\par
-0773:    IF\u8329?\par
-0774:      XEQ 06\par
-0775:      RTN\par
-0776:    ENDIF\u8329?\par
-0777:    x\u8805? ? 0.\par
-0778:    IF\u8321?\u8320?\par
-0779:      DROPx\par
-0780:      \u8216?+\u8217?\par
-0781:    ELSE\u8321?\u8320?\par
-0782:      DROPx\par
-0783:      \u8216?-\u8217?\par
-0784:    ENDIF\u8321?\u8320?\par
-0785:    XEQ 25\par
-0786:    RCL 07\par
-0787:    |x|\par
-0788:    60\par
-0789:    \u215?\par
-0790:    0.5\par
-0791:    +\par
-0792:    IP\par
-0793:    STO 25\par
-0794:    60\par
-0795:    \u247?\par
-0796:    IP\par
-0797:    XEQ 06\par
-0798:    RCL 25\par
-0799:    60\par
-0800:    MOD\par
-0801:    STO 25\par
-0802:    x\u8800? ? 0.\par
-0803:    IF\u8321?\u8321?\par
-0804:      DROPx\par
-0805:      \u8216?:\u8217?\par
-0806:      XEQ 25\par
-0807:      RCL 25\par
-0808:      XEQ 14\par
-0809:      RTN\par
-0810:    ENDIF\u8321?\u8321?\par
-0811:    DROPx\par
-0812:    RTN\par
+0769:    LBL 68\par
+0770:    RCL 07\par
+0771:    RCL\u215? 11\par
+0772:    RTN\par
 \par
-0813:    LBL 68\par
-0814:    RCL 07\par
-0815:    RCL\u215? 11\par
-0816:    RTN\par
+0773:    LBL 30\par
+0774:    RCL 19\par
+0775:    90\par
+0776:    \u247?\par
+0777:    IP\par
+0778:    1\par
+0779:    +\par
+0780:    STO 42\par
+0781:    0\par
+0782:    STO 09\par
+0783:    REPEAT\u8324?\par
+0784:      RCL 42\par
+0785:      RCL 09\par
+0786:      +\par
+0787:      4\par
+0788:      MOD\par
+0789:      STO 41\par
+0790:      RCL 41\par
+0791:      90\par
+0792:      \u215?\par
+0793:      STO 30\par
+0794:      RCL 10\par
+0795:      STO 54\par
+0796:      RCL 19\par
+0797:      XEQ 23\par
+0798:      STO 48\par
+0799:      RCL 10\par
+0800:      x\u8644?y\par
+0801:      x< ? Y\par
+0802:        XEQ 56\par
+0803:      RCL 09\par
+0804:      58\par
+0805:      +\par
+0806:      STO 43\par
+0807:      RCL 48\par
+0808:      STO \u8594?43\par
+0809:      4\par
+0810:      STO+ 43\par
+0811:      RCL 41\par
+0812:      STO \u8594?43\par
+0813:      1\par
+0814:      STO+ 09\par
+0815:      4\par
+0816:      RCL 09\par
+0817:      x\u8805? ? Y\par
+0818:    UNTIL\u8324?\par
+0819:    RTN\par
 \par
-0817:    LBL 30\par
-0818:    RCL 19\par
-0819:    90\par
-0820:    \u247?\par
-0821:    IP\par
-0822:    1\par
-0823:    +\par
-0824:    STO 42\par
-0825:    0\par
-0826:    STO 09\par
-0827:    REPEAT\u8324?\par
-0828:      RCL 42\par
-0829:      RCL 09\par
-0830:      +\par
-0831:      4\par
-0832:      MOD\par
-0833:      STO 41\par
-0834:      RCL 41\par
-0835:      90\par
-0836:      \u215?\par
-0837:      STO 30\par
-0838:      RCL 10\par
-0839:      STO 54\par
-0840:      RCL 19\par
-0841:      XEQ 23\par
-0842:      STO 48\par
-0843:      RCL 10\par
-0844:      x\u8644?y\par
-0845:      x< ? Y\par
-0846:        XEQ 56\par
-0847:      RCL 09\par
-0848:      58\par
-0849:      +\par
-0850:      STO 43\par
-0851:      RCL 48\par
-0852:      STO \u8594?43\par
-0853:      4\par
-0854:      STO+ 43\par
-0855:      RCL 41\par
-0856:      STO \u8594?43\par
-0857:      1\par
-0858:      STO+ 09\par
-0859:      4\par
-0860:      RCL 09\par
-0861:      x\u8805? ? Y\par
-0862:    UNTIL\u8324?\par
-0863:    RTN\par
+0820:    LBL \u8216?MOON47\u8217?\par
+0821:    LocR 09\par
+0822:    STOS .00\par
+0823:    RCL L\par
+0824:    STO .08\par
+0825:    SSIZE#\par
+0826:    STO 33\par
+0827:    SSIZE8\par
+0828:    DEG\par
+0829:    WSIZE 64\par
+0830:    0\par
+0831:    STO+ \u8216?TZ\u8217?\par
+0832:    RCL \u8216?TZ\u8217?\par
+0833:    STO 07\par
+0834:    0\par
+0835:    STO+ \u8216?TZLT\u8217?\par
+0836:    RCL \u8216?TZLT\u8217?\par
+0837:    STO 11\par
+0838:    Date\u8594?\u8517?\par
+0839:    Time\u8594?\u8504?\par
+0840:    \u8517?\u8504?\u8594?J\par
+0841:    RCL 07\par
+0842:    24\par
+0843:    \u247?\par
+0844:    -\par
+0845:    STO 10\par
+0846:    0\par
+0847:    STO 32\par
+0848:    XEQ 24\par
+0849:    21\par
+0850:    GRFNT\par
+0851:    DROPx\par
+0852:    XEQ 31\par
+0853:    REPEAT\u8325?\par
+0854:      CLLCD\par
+0855:      XEQ 18\par
+0856:      DO\u8322?\par
+0857:        PAUSE 50\par
+0858:        KEY? 43\par
+0859:      WHILE\u8322?\par
+0860:      ENDDO\u8322?\par
+0861:      RCL 43\par
+0862:      43\par
+0863:      -\par
+0864:      RCL 43\par
+0865:      82\par
+0866:      -\par
+0867:      \u215?\par
+0868:      x\u8800? ? 0.\par
+0869:      IF\u8321?\u8322?\par
+0870:        CLLCD\par
+0871:        20\par
+0872:        GRFNT\par
+0873:        DROPx\par
+0874:        RCL 33\par
+0875:        4\par
+0876:        x= ? Y\par
+0877:          SSIZE4\par
+0878:        0\par
+0879:        STO \u8216?M7T\u8217?\par
+0880:        XEQ 39\par
+0881:        STO \u8216?M7C\u8217?\par
+0882:        7.59\par
+0883:        R-CLR\par
+0884:        RCL .08\par
+0885:        STO L\par
+0886:        RCLS .00\par
+0887:        RTN\par
+0888:      ENDIF\u8321?\u8322?\par
+0889:      RCL 43\par
+0890:      82\par
+0891:      x= ? Y\par
+0892:      IF\u8321?\u8323?\par
+0893:        1\par
+0894:        RCL 32\par
+0895:        -\par
+0896:        STO 32\par
+0897:      ENDIF\u8321?\u8323?\par
+0898:      RCL 43\par
+0899:      43\par
+0900:      x= ? Y\par
+0901:      IF\u8321?\u8324?\par
+0902:        1\par
+0903:        RCL 11\par
+0904:        -\par
+0905:        STO 11\par
+0906:        STO \u8216?TZLT\u8217?\par
+0907:      ENDIF\u8321?\u8324?\par
+0908:      0\par
+0909:      x\u8800? ? 0.\par
+0910:    UNTIL\u8325?\par
 \par
-0864:    LBL \u8216?MOON47\u8217?\par
-0865:    LocR 09\par
-0866:    STOS .00\par
-0867:    RCL L\par
-0868:    STO .08\par
-0869:    SSIZE#\par
-0870:    STO 33\par
-0871:    SSIZE8\par
-0872:    DEG\par
-0873:    WSIZE 64\par
-0874:    0\par
-0875:    STO+ \u8216?TZ\u8217?\par
-0876:    RCL \u8216?TZ\u8217?\par
-0877:    STO 07\par
-0878:    0\par
-0879:    STO+ \u8216?TZLT\u8217?\par
-0880:    RCL \u8216?TZLT\u8217?\par
-0881:    STO 11\par
-0882:    Date\u8594?\u8517?\par
-0883:    Time\u8594?\u8504?\par
-0884:    \u8517?\u8504?\u8594?J\par
-0885:    RCL 07\par
-0886:    24\par
-0887:    \u247?\par
-0888:    -\par
-0889:    STO 10\par
-0890:    0\par
-0891:    STO 32\par
-0892:    XEQ 24\par
-0893:    21\par
-0894:    GRFNT\par
-0895:    DROPx\par
-0896:    XEQ 31\par
-0897:    REPEAT\u8325?\par
-0898:      CLLCD\par
-0899:      XEQ 18\par
-0900:      DO\u8322?\par
-0901:        PAUSE 50\par
-0902:        KEY? 43\par
-0903:      WHILE\u8322?\par
-0904:      ENDDO\u8322?\par
-0905:      RCL 43\par
-0906:      43\par
-0907:      -\par
-0908:      RCL 43\par
-0909:      82\par
-0910:      -\par
-0911:      \u215?\par
-0912:      x\u8800? ? 0.\par
-0913:      IF\u8321?\u8322?\par
-0914:        CLLCD\par
-0915:        20\par
-0916:        GRFNT\par
-0917:        DROPx\par
-0918:        RCL 33\par
-0919:        4\par
-0920:        x= ? Y\par
-0921:          SSIZE4\par
-0922:        0\par
-0923:        STO \u8216?M7T\u8217?\par
-0924:        XEQ 39\par
-0925:        STO \u8216?M7C\u8217?\par
-0926:        7.59\par
-0927:        R-CLR\par
-0928:        RCL .08\par
-0929:        STO L\par
-0930:        RCLS .00\par
-0931:        RTN\par
-0932:      ENDIF\u8321?\u8322?\par
-0933:      RCL 43\par
-0934:      82\par
-0935:      x= ? Y\par
-0936:      IF\u8321?\u8323?\par
-0937:        1\par
-0938:        RCL 32\par
-0939:        -\par
-0940:        STO 32\par
-0941:      ENDIF\u8321?\u8323?\par
-0942:      RCL 43\par
-0943:      43\par
-0944:      x= ? Y\par
-0945:      IF\u8321?\u8324?\par
-0946:        1\par
-0947:        RCL 11\par
-0948:        -\par
-0949:        STO 11\par
-0950:        STO \u8216?TZLT\u8217?\par
-0951:      ENDIF\u8321?\u8324?\par
-0952:      0\par
-0953:      x\u8800? ? 0.\par
-0954:    UNTIL\u8325?\par
+0911:    LBL 31\par
+0912:    RCL 10\par
+0913:    XEQ 33\par
+0914:    STO 19\par
+0915:    RCL 19\par
+0916:    RCL 26\par
+0917:    COS\par
+0918:    \u8594?RECT\par
+0919:    ARCCOS\par
+0920:    STO 20\par
+0921:    RCL 15\par
+0922:    COS\par
+0923:    ENTER\par
+0924:    ENTER\par
+0925:    -0.000\u8200?282\par
+0926:    \u215?\par
+0927:    -0.016\u8200?708\par
+0928:    +\par
+0929:    \u215?\par
+0930:    1.000\u8200?281\par
+0931:    +\par
+0932:    149\u8200?597\u8200?870.7\par
+0933:    \u215?\par
+0934:    STO 21\par
+0935:    RCL 20\par
+0936:    x\u8644?y\par
+0937:    \u8594?RECT\par
+0938:    RCL 45\par
+0939:    x\u8644?y\par
+0940:    -\par
+0941:    STO 23\par
+0942:    x\super 2\nosupersub \par
+0943:    x\u8644?y\par
+0944:    x\super 2\nosupersub \par
+0945:    +\par
+0946:    \u8730?\u895?\par
+0947:    RCL 23\par
+0948:    x\u8644?y\par
+0949:    \u247?\par
+0950:    1\par
+0951:    +\par
+0952:    50\par
+0953:    \u215?\par
+0954:    STO 22\par
+0955:    6\u8200?378.14\par
+0956:    RCL 45\par
+0957:    \u247?\par
+0958:    ARCSIN\par
+0959:    60\par
+0960:    \u215?\par
+0961:    STO 23\par
+0962:    358\u8200?473\u8200?400\par
+0963:    RCL 45\par
+0964:    \u247?\par
+0965:    60\par
+0966:    \u247?\par
+0967:    STO 24\par
+0968:    RCL 10\par
+0969:    RCL 19\par
+0970:    12.190\u8200?749\par
+0971:    \u247?\par
+0972:    -\par
+0973:    1\par
+0974:    -\par
+0975:    0\par
+0976:    XEQ 22\par
+0977:    STO 27\par
+0978:    RCL 10\par
+0979:    x< ? Y\par
+0980:      XEQ 47\par
+0981:    RCL 10\par
+0982:    RCL 27\par
+0983:    -\par
+0984:    STO 28\par
+0985:    29.530\u8200?589\par
+0986:    \u247?\par
+0987:    8\par
+0988:    \u215?\par
+0989:    0.5\par
+0990:    +\par
+0991:    IP\par
+0992:    8\par
+0993:    MOD\par
+0994:    STO 29\par
+0995:    XEQ 30\par
+0996:    RTN\par
 \par
-0955:    LBL 31\par
-0956:    RCL 10\par
-0957:    XEQ 33\par
-0958:    STO 19\par
-0959:    RCL 19\par
-0960:    RCL 26\par
-0961:    COS\par
-0962:    \u8594?RECT\par
-0963:    ARCCOS\par
-0964:    STO 20\par
-0965:    RCL 15\par
-0966:    COS\par
-0967:    ENTER\par
-0968:    ENTER\par
-0969:    -0.000\u8200?282\par
-0970:    \u215?\par
-0971:    -0.016\u8200?708\par
-0972:    +\par
-0973:    \u215?\par
-0974:    1.000\u8200?281\par
-0975:    +\par
-0976:    149\u8200?597\u8200?870.7\par
-0977:    \u215?\par
-0978:    STO 21\par
-0979:    RCL 20\par
-0980:    x\u8644?y\par
-0981:    \u8594?RECT\par
-0982:    RCL 45\par
-0983:    x\u8644?y\par
-0984:    -\par
-0985:    STO 23\par
-0986:    x\super 2\nosupersub \par
-0987:    x\u8644?y\par
-0988:    x\super 2\nosupersub \par
-0989:    +\par
-0990:    \u8730?\u895?\par
-0991:    RCL 23\par
-0992:    x\u8644?y\par
-0993:    \u247?\par
-0994:    1\par
-0995:    +\par
-0996:    50\par
-0997:    \u215?\par
-0998:    STO 22\par
-0999:    6\u8200?378.14\par
-1000:    RCL 45\par
-1001:    \u247?\par
-1002:    ARCSIN\par
-1003:    60\par
-1004:    \u215?\par
-1005:    STO 23\par
-1006:    358\u8200?473\u8200?400\par
-1007:    RCL 45\par
-1008:    \u247?\par
-1009:    60\par
-1010:    \u247?\par
-1011:    STO 24\par
-1012:    RCL 10\par
-1013:    RCL 19\par
-1014:    12.190\u8200?749\par
+0997:    LBL 32\par
+0998:    STO 47\par
+0999:    R\u8595?\par
+1000:    STO 46\par
+1001:    R\u8595?\par
+1002:    STO 48\par
+1003:    INDEX \u8216?M7T\u8217?\par
+1004:    RCL 25\par
+1005:    1\par
+1006:    STOIJ\par
+1007:    RCL 48\par
+1008:    1\u8200?000\par
+1009:    \u247?\par
+1010:    IP\par
+1011:    STOEL\par
+1012:    J+\par
+1013:    RCL 48\par
+1014:    100\par
 1015:    \u247?\par
-1016:    -\par
-1017:    1\par
-1018:    -\par
-1019:    0\par
-1020:    XEQ 22\par
-1021:    STO 27\par
-1022:    RCL 10\par
-1023:    x< ? Y\par
-1024:      XEQ 47\par
-1025:    RCL 10\par
-1026:    RCL 27\par
-1027:    -\par
-1028:    STO 28\par
-1029:    29.530\u8200?589\par
-1030:    \u247?\par
-1031:    8\par
-1032:    \u215?\par
-1033:    0.5\par
-1034:    +\par
-1035:    IP\par
-1036:    8\par
-1037:    MOD\par
-1038:    STO 29\par
-1039:    XEQ 30\par
-1040:    RTN\par
-\par
-1041:    LBL 32\par
-1042:    STO 47\par
-1043:    R\u8595?\par
-1044:    STO 46\par
-1045:    R\u8595?\par
-1046:    STO 48\par
-1047:    INDEX \u8216?M7T\u8217?\par
+1016:    IP\par
+1017:    10\par
+1018:    MOD\par
+1019:    1\par
+1020:    -\par
+1021:    STO 49\par
+1022:    STOEL\par
+1023:    J+\par
+1024:    RCL 48\par
+1025:    10\par
+1026:    \u247?\par
+1027:    IP\par
+1028:    10\par
+1029:    MOD\par
+1030:    2\par
+1031:    -\par
+1032:    STOEL\par
+1033:    J+\par
+1034:    RCL 48\par
+1035:    10\par
+1036:    MOD\par
+1037:    2\par
+1038:    -\par
+1039:    STOEL\par
+1040:    RCL 25\par
+1041:    RCL 49\par
+1042:    |x|\par
+1043:    5\par
+1044:    +\par
+1045:    STOIJ\par
+1046:    RCL 46\par
+1047:    STOEL\par
 1048:    RCL 25\par
-1049:    1\par
-1050:    STOIJ\par
-1051:    RCL 48\par
-1052:    1\u8200?000\par
-1053:    \u247?\par
-1054:    IP\par
+1049:    RCL 49\par
+1050:    |x|\par
+1051:    8\par
+1052:    +\par
+1053:    STOIJ\par
+1054:    RCL 47\par
 1055:    STOEL\par
-1056:    J+\par
-1057:    RCL 48\par
-1058:    100\par
-1059:    \u247?\par
-1060:    IP\par
-1061:    10\par
-1062:    MOD\par
-1063:    1\par
-1064:    -\par
-1065:    STO 49\par
-1066:    STOEL\par
-1067:    J+\par
-1068:    RCL 48\par
-1069:    10\par
-1070:    \u247?\par
-1071:    IP\par
-1072:    10\par
-1073:    MOD\par
-1074:    2\par
-1075:    -\par
-1076:    STOEL\par
-1077:    J+\par
-1078:    RCL 48\par
-1079:    10\par
-1080:    MOD\par
-1081:    2\par
-1082:    -\par
-1083:    STOEL\par
-1084:    RCL 25\par
-1085:    RCL 49\par
-1086:    |x|\par
-1087:    5\par
-1088:    +\par
-1089:    STOIJ\par
-1090:    RCL 46\par
-1091:    STOEL\par
-1092:    RCL 25\par
-1093:    RCL 49\par
-1094:    |x|\par
-1095:    8\par
-1096:    +\par
-1097:    STOIJ\par
-1098:    RCL 47\par
-1099:    STOEL\par
-1100:    1\par
-1101:    STO+ 25\par
-1102:    RTN\par
+1056:    1\par
+1057:    STO+ 25\par
+1058:    RTN\par
 \par
-1103:    LBL 33\par
-1104:    2\u8200?451\u8200?544.999\u8200?201\u8200?389\par
-1105:    -\par
-1106:    36\u8200?525\par
-1107:    \u247?\par
-1108:    STO 18\par
-1109:    445\u8200?267.111\u8200?4\par
-1110:    \u215?\par
-1111:    297.850\u8200?192\u8200?1\par
-1112:    +\par
-1113:    STO 14\par
-1114:    35\u8200?999.050\u8200?29\par
-1115:    RCL\u215? 18\par
-1116:    357.529\u8200?109\u8200?2\par
-1117:    +\par
-1118:    STO 15\par
-1119:    477\u8200?198.867\u8200?5\par
-1120:    RCL\u215? 18\par
-1121:    134.963\u8200?396\u8200?4\par
-1122:    +\par
-1123:    STO 16\par
-1124:    483\u8200?202.017\u8200?5\par
-1125:    RCL\u215? 18\par
-1126:    93.272\u8200?095\par
-1127:    +\par
-1128:    STO 17\par
-1129:    RCL 15\par
-1130:    1\par
-1131:    \u8594?RECT\par
-1132:    2\par
-1133:    \u215?\par
-1134:    STO 51\par
-1135:    0.000\u8200?289\par
-1136:    \u215?\par
-1137:    0.019\u8200?993\par
-1138:    +\par
-1139:    RCL\u215? 51\par
-1140:    -0.000\u8200?289\par
-1141:    +\par
-1142:    1.914\u8200?602\par
-1143:    +\par
-1144:    -0.004\u8200?817\par
-1145:    RCL\u215? 18\par
-1146:    +\par
-1147:    \u215?\par
-1148:    STO 52\par
-1149:    -0.002\u8200?516\par
-1150:    RCL\u215? 18\par
-1151:    1\par
-1152:    +\par
-1153:    STO 18\par
-1154:    INDEX \u8216?M7A\u8217?\par
-1155:    RCL 14\par
-1156:    STOEL\par
-1157:    J+\par
-1158:    RCL 15\par
-1159:    STOEL\par
-1160:    J+\par
-1161:    RCL 16\par
-1162:    STOEL\par
-1163:    J+\par
-1164:    RCL 17\par
-1165:    STOEL\par
-1166:    INDEX \u8216?M7W\u8217?\par
-1167:    6\par
-1168:    1\par
-1169:    STOIJ\par
-1170:    RCL 18\par
-1171:    STOEL\par
-1172:    J+\par
-1173:    RCL 18\par
-1174:    x\super 2\nosupersub \par
-1175:    STOEL\par
-1176:    INDEX \u8216?M7V\u8217?\par
-1177:    9\par
-1178:    1\par
-1179:    STOIJ\par
-1180:    RCL 18\par
-1181:    STOEL\par
-1182:    J+\par
-1183:    RCL 18\par
-1184:    x\super 2\nosupersub \par
-1185:    STOEL\par
-1186:    RCL \u8216?M7T\u8217?\par
-1187:    RCL \u8216?M7A\u8217?\par
-1188:    \u215?\par
-1189:    RCL\u215? \u8216?M7C\u8217?\par
-1190:    \u8519?\u739?\par
-1191:    ENTER\par
-1192:    Im\par
-1193:    RCL \u8216?M7T\u8217?\par
-1194:    RCL \u8216?M7W\u8217?\par
-1195:    \u215?\par
-1196:    DOT\par
-1197:    STO 44\par
-1198:    R\u8595?\par
-1199:    Re\par
-1200:    RCL \u8216?M7T\u8217?\par
-1201:    RCL \u8216?M7V\u8217?\par
-1202:    \u215?\par
-1203:    DOT\par
-1204:    STO 45\par
-1205:    RCL 45\par
-1206:    1\u8200?000\par
-1207:    \u247?\par
-1208:    385\u8200?000.56\par
-1209:    +\par
-1210:    STO 45\par
-1211:    RCL 17\par
-1212:    SIN\par
-1213:    5.128\u8200?189\par
-1214:    \u215?\par
-1215:    STO 26\par
-1216:    RCL 44\par
-1217:    1\u8200?000\u8200?000\par
-1218:    \u247?\par
-1219:    RCL 14\par
-1220:    +\par
-1221:    RCL 52\par
-1222:    -\par
-1223:    0.005\u8200?69\par
-1224:    +\par
-1225:    360\par
-1226:    MOD\par
+1059:    LBL 33\par
+1060:    2\u8200?451\u8200?544.999\u8200?201\u8200?389\par
+1061:    -\par
+1062:    36\u8200?525\par
+1063:    \u247?\par
+1064:    STO 18\par
+1065:    445\u8200?267.111\u8200?4\par
+1066:    \u215?\par
+1067:    297.850\u8200?192\u8200?1\par
+1068:    +\par
+1069:    STO 14\par
+1070:    35\u8200?999.050\u8200?29\par
+1071:    RCL\u215? 18\par
+1072:    357.529\u8200?109\u8200?2\par
+1073:    +\par
+1074:    STO 15\par
+1075:    477\u8200?198.867\u8200?5\par
+1076:    RCL\u215? 18\par
+1077:    134.963\u8200?396\u8200?4\par
+1078:    +\par
+1079:    STO 16\par
+1080:    483\u8200?202.017\u8200?5\par
+1081:    RCL\u215? 18\par
+1082:    93.272\u8200?095\par
+1083:    +\par
+1084:    STO 17\par
+1085:    RCL 15\par
+1086:    1\par
+1087:    \u8594?RECT\par
+1088:    2\par
+1089:    \u215?\par
+1090:    STO 51\par
+1091:    0.000\u8200?289\par
+1092:    \u215?\par
+1093:    0.019\u8200?993\par
+1094:    +\par
+1095:    RCL\u215? 51\par
+1096:    -0.000\u8200?289\par
+1097:    +\par
+1098:    1.914\u8200?602\par
+1099:    +\par
+1100:    -0.004\u8200?817\par
+1101:    RCL\u215? 18\par
+1102:    +\par
+1103:    \u215?\par
+1104:    STO 52\par
+1105:    -0.002\u8200?516\par
+1106:    RCL\u215? 18\par
+1107:    1\par
+1108:    +\par
+1109:    STO 18\par
+1110:    INDEX \u8216?M7A\u8217?\par
+1111:    RCL 14\par
+1112:    STOEL\par
+1113:    J+\par
+1114:    RCL 15\par
+1115:    STOEL\par
+1116:    J+\par
+1117:    RCL 16\par
+1118:    STOEL\par
+1119:    J+\par
+1120:    RCL 17\par
+1121:    STOEL\par
+1122:    INDEX \u8216?M7W\u8217?\par
+1123:    6\par
+1124:    1\par
+1125:    STOIJ\par
+1126:    RCL 18\par
+1127:    STOEL\par
+1128:    J+\par
+1129:    RCL 18\par
+1130:    x\super 2\nosupersub \par
+1131:    STOEL\par
+1132:    INDEX \u8216?M7V\u8217?\par
+1133:    9\par
+1134:    1\par
+1135:    STOIJ\par
+1136:    RCL 18\par
+1137:    STOEL\par
+1138:    J+\par
+1139:    RCL 18\par
+1140:    x\super 2\nosupersub \par
+1141:    STOEL\par
+1142:    RCL \u8216?M7T\u8217?\par
+1143:    RCL \u8216?M7A\u8217?\par
+1144:    \u215?\par
+1145:    RCL\u215? \u8216?M7C\u8217?\par
+1146:    \u8519?\u739?\par
+1147:    ENTER\par
+1148:    Im\par
+1149:    RCL \u8216?M7T\u8217?\par
+1150:    RCL \u8216?M7W\u8217?\par
+1151:    \u215?\par
+1152:    DOT\par
+1153:    STO 44\par
+1154:    R\u8595?\par
+1155:    Re\par
+1156:    RCL \u8216?M7T\u8217?\par
+1157:    RCL \u8216?M7V\u8217?\par
+1158:    \u215?\par
+1159:    DOT\par
+1160:    STO 45\par
+1161:    RCL 45\par
+1162:    1\u8200?000\par
+1163:    \u247?\par
+1164:    385\u8200?000.56\par
+1165:    +\par
+1166:    STO 45\par
+1167:    RCL 17\par
+1168:    SIN\par
+1169:    5.128\u8200?189\par
+1170:    \u215?\par
+1171:    STO 26\par
+1172:    RCL 44\par
+1173:    1\u8200?000\u8200?000\par
+1174:    \u247?\par
+1175:    RCL 14\par
+1176:    +\par
+1177:    RCL 52\par
+1178:    -\par
+1179:    0.005\u8200?69\par
+1180:    +\par
+1181:    360\par
+1182:    MOD\par
+1183:    RTN\par
+\par
+1184:    LBL 34\par
+1185:    1\par
+1186:    CHS\par
+1187:    STO\u215? 31\par
+1188:    RTN\par
+\par
+1189:    LBL 35\par
+1190:    3\par
+1191:    STO 50\par
+1192:    GRMOD\par
+1193:    46\par
+1194:    11\u8200?1111\u8200?1111\u8200?1111\u8200?1111\u9313?\par
+1195:    STO 50\par
+1196:    23\par
+1197:    RCL 09\par
+1198:    29\par
+1199:    \u215?\par
+1200:    165\par
+1201:    +\par
+1202:    18\par
+1203:    STO 51\par
+1204:    R\u8595?\par
+1205:    DO\u8323?\par
+1206:      AGRAPH 50\par
+1207:      DSE 51\par
+1208:    WHILE\u8323?\par
+1209:    ENDDO\u8323?\par
+1210:    DROPx\par
+1211:    DROPx\par
+1212:    0\par
+1213:    STO 50\par
+1214:    GRMOD\par
+1215:    46\par
+1216:    RTN\par
+\par
+1217:    LBL 36\par
+1218:    STO 37\par
+1219:    10\par
+1220:    x> ? Y\par
+1221:    IF\u8321?\u8325?\par
+1222:      \u8216?0\u8217?\par
+1223:      x\u8594?\u945? 53\par
+1224:    ENDIF\u8321?\u8325?\par
+1225:    RCL 37\par
+1226:    \u945?IP 53\par
 1227:    RTN\par
 \par
-1228:    LBL 34\par
-1229:    1\par
-1230:    CHS\par
-1231:    STO\u215? 31\par
-1232:    RTN\par
+1228:    LBL 37\par
+1229:    RCL 11\par
+1230:    x= ? 0.\par
+1231:    IF\u8321?\u8326?\par
+1232:      DROPx\par
+1233:      \u8216?UT\u8217?\par
+1234:      RTN\par
+1235:    ENDIF\u8321?\u8326?\par
+1236:    DROPx\par
+1237:    \u8216?LT\u8217?\par
+1238:    RTN\par
 \par
-1233:    LBL 35\par
-1234:    3\par
-1235:    STO 50\par
-1236:    GRMOD\par
-1237:    46\par
-1238:    11\u8200?1111\u8200?1111\u8200?1111\u8200?1111\u9313?\par
-1239:    STO 50\par
-1240:    23\par
-1241:    RCL 09\par
-1242:    29\par
-1243:    \u215?\par
-1244:    165\par
-1245:    +\par
-1246:    18\par
-1247:    STO 51\par
-1248:    R\u8595?\par
-1249:    DO\u8323?\par
-1250:      AGRAPH 50\par
-1251:      DSE 51\par
-1252:    WHILE\u8323?\par
-1253:    ENDDO\u8323?\par
-1254:    DROPx\par
-1255:    DROPx\par
-1256:    0\par
-1257:    STO 50\par
-1258:    GRMOD\par
-1259:    46\par
-1260:    RTN\par
+1239:    LBL 38\par
+1240:    RCL 32\par
+1241:    x= ? 0.\par
+1242:    IF\u8321?\u8327?\par
+1243:      DROPx\par
+1244:      \u8216?AS SEEN FROM THE NORTH\u8217?\par
+1245:      RTN\par
+1246:    ENDIF\u8321?\u8327?\par
+1247:    DROPx\par
+1248:    \u8216?AS SEEN FROM THE SOUTH\u8217?\par
+1249:    RTN\par
 \par
-1261:    LBL 36\par
-1262:    STO 37\par
-1263:    10\par
-1264:    x> ? Y\par
-1265:    IF\u8321?\u8325?\par
-1266:      \u8216?0\u8217?\par
-1267:      x\u8594?\u945? 53\par
-1268:    ENDIF\u8321?\u8325?\par
-1269:    RCL 37\par
-1270:    \u945?IP 53\par
-1271:    RTN\par
+1250:    LBL 39\par
+1251:    STO \u8216?M7A\u8217?\par
+1252:    STO \u8216?M7W\u8217?\par
+1253:    STO \u8216?M7V\u8217?\par
+1254:    RTN\par
 \par
-1272:    LBL 37\par
-1273:    RCL 11\par
-1274:    x= ? 0.\par
-1275:    IF\u8321?\u8326?\par
-1276:      DROPx\par
-1277:      \u8216?UT\u8217?\par
-1278:      RTN\par
-1279:    ENDIF\u8321?\u8326?\par
-1280:    DROPx\par
-1281:    \u8216?LT\u8217?\par
-1282:    RTN\par
+1255:    LBL 40\par
+1256:    STO 38\par
+1257:    R\u8595?\par
+1258:    STO 34\par
+1259:    R\u8595?\par
+1260:    STO 35\par
+1261:    RCL 38\par
+1262:    400\par
+1263:    x> ? Y\par
+1264:    IF\u8321?\u8328?\par
+1265:      WSIZE 08\par
+1266:      1\u9313?\par
+1267:      STO 36\par
+1268:      RCL 35\par
+1269:      RCL 34\par
+1270:      DO\u8324?\par
+1271:        AGRAPH 36\par
+1272:        DSE 38\par
+1273:      WHILE\u8324?\par
+1274:      ENDDO\u8324?\par
+1275:    ELSE\u8321?\u8328?\par
+1276:      RCL 35\par
+1277:      CHS\par
+1278:      0\par
+1279:      PIXEL\par
+1280:    ENDIF\u8321?\u8328?\par
+1281:    WSIZE 64\par
+1282:    RCL 35\par
+1283:    RCL 34\par
+1284:    RTN\par
 \par
-1283:    LBL 38\par
-1284:    RCL 32\par
-1285:    x= ? 0.\par
-1286:    IF\u8321?\u8327?\par
-1287:      DROPx\par
-1288:      \u8216?AS SEEN FROM THE NORTH\u8217?\par
-1289:      RTN\par
-1290:    ENDIF\u8321?\u8327?\par
-1291:    DROPx\par
-1292:    \u8216?AS SEEN FROM THE SOUTH\u8217?\par
-1293:    RTN\par
+1285:    LBL 41\par
+1286:    STO 37\par
+1287:    R\u8595?\par
+1288:    STO 34\par
+1289:    R\u8595?\par
+1290:    STO 35\par
+1291:    WSIZE 16\par
+1292:    DO\u8325?\par
+1293:      \u945?LENG 37\par
+1294:      x\u8800? ? 0.\par
+1295:    WHILE\u8325?\par
+1296:      \u945?\u8594?x 37\par
+1297:      STO 36\par
+1298:      XEQ \u8594?36\par
+1299:    ENDDO\u8325?\par
+1300:    WSIZE 64\par
+1301:    RCL 35\par
+1302:    RCL 34\par
+1303:    RTN\par
 \par
-1294:    LBL 39\par
-1295:    STO \u8216?M7A\u8217?\par
-1296:    STO \u8216?M7W\u8217?\par
-1297:    STO \u8216?M7V\u8217?\par
-1298:    RTN\par
+1304:    LBL 48\par
+1305:    \u8216?\u1115?\u8217?\par
+1306:    RCL 35\par
+1307:    4\par
+1308:    -\par
+1309:    RCL 34\par
+1310:    ATEXT Z\par
+1311:    3\par
+1312:    +\par
+1313:    STO 34\par
+1314:    RTN\par
 \par
-1299:    LBL 40\par
-1300:    STO 38\par
-1301:    R\u8595?\par
-1302:    STO 34\par
-1303:    R\u8595?\par
-1304:    STO 35\par
-1305:    RCL 38\par
-1306:    400\par
-1307:    x> ? Y\par
-1308:    IF\u8321?\u8328?\par
-1309:      WSIZE 08\par
-1310:      1\u9313?\par
-1311:      STO 36\par
-1312:      RCL 35\par
-1313:      RCL 34\par
-1314:      DO\u8324?\par
-1315:        AGRAPH 36\par
-1316:        DSE 38\par
-1317:      WHILE\u8324?\par
-1318:      ENDDO\u8324?\par
-1319:    ELSE\u8321?\u8328?\par
-1320:      RCL 35\par
-1321:      CHS\par
-1322:      0\par
-1323:      PIXEL\par
-1324:    ENDIF\u8321?\u8328?\par
-1325:    WSIZE 64\par
-1326:    RCL 35\par
-1327:    RCL 34\par
-1328:    RTN\par
+1315:    LBL 55\par
+1316:    \u8216?\u1122?\u8217?\par
+1317:    RCL 35\par
+1318:    4\par
+1319:    -\par
+1320:    RCL 34\par
+1321:    ATEXT Z\par
+1322:    3\par
+1323:    +\par
+1324:    STO 34\par
+1325:    RTN\par
 \par
-1329:    LBL 41\par
-1330:    STO 37\par
-1331:    R\u8595?\par
-1332:    STO 34\par
-1333:    R\u8595?\par
-1334:    STO 35\par
-1335:    WSIZE 16\par
-1336:    DO\u8325?\par
-1337:      \u945?LENG 37\par
-1338:      x\u8800? ? 0.\par
-1339:    WHILE\u8325?\par
-1340:      \u945?\u8594?x 37\par
-1341:      STO 36\par
-1342:      XEQ \u8594?36\par
-1343:    ENDDO\u8325?\par
-1344:    WSIZE 64\par
-1345:    RCL 35\par
-1346:    RCL 34\par
+1326:    LBL 52\par
+1327:    \u8216?\u1119?\u8217?\par
+1328:    RCL 35\par
+1329:    4\par
+1330:    -\par
+1331:    RCL 34\par
+1332:    ATEXT Z\par
+1333:    3\par
+1334:    +\par
+1335:    STO 34\par
+1336:    RTN\par
+\par
+1337:    LBL 54\par
+1338:    \u8216?\u1121?\u8217?\par
+1339:    RCL 35\par
+1340:    4\par
+1341:    -\par
+1342:    RCL 34\par
+1343:    ATEXT Z\par
+1344:    3\par
+1345:    +\par
+1346:    STO 34\par
 1347:    RTN\par
 \par
-1348:    LBL 42\par
-1349:    1\u8200?1111\u8200?1000\u9313?\par
-1350:    R\u8595?\par
-1351:    AGRAPH D\par
-1352:    RTN\par
+1348:    LBL 51\par
+1349:    \u8216?\u1118?\u8217?\par
+1350:    RCL 35\par
+1351:    4\par
+1352:    -\par
+1353:    RCL 34\par
+1354:    ATEXT Z\par
+1355:    3\par
+1356:    +\par
+1357:    STO 34\par
+1358:    RTN\par
 \par
-1353:    LBL 48\par
-1354:    XEQ 07\par
-1355:    XEQ 27\par
-1356:    RTN\par
+1359:    LBL 53\par
+1360:    \u8216?\u1120?\u8217?\par
+1361:    RCL 35\par
+1362:    4\par
+1363:    -\par
+1364:    RCL 34\par
+1365:    ATEXT Z\par
+1366:    3\par
+1367:    +\par
+1368:    STO 34\par
+1369:    RTN\par
 \par
-1357:    LBL 55\par
-1358:    XEQ 10\par
-1359:    1111\u8200?0000\u8200?1111\u9313?\par
-1360:    XEQ 46\par
-1361:    XEQ 27\par
-1362:    RTN\par
+1370:    LBL 49\par
+1371:    \u8216?\u1116?\u8217?\par
+1372:    RCL 35\par
+1373:    4\par
+1374:    -\par
+1375:    RCL 34\par
+1376:    ATEXT Z\par
+1377:    3\par
+1378:    +\par
+1379:    STO 34\par
+1380:    RTN\par
 \par
-1363:    LBL 52\par
-1364:    XEQ 08\par
-1365:    AGRAPH D\par
-1366:    AGRAPH D\par
-1367:    XEQ 12\par
-1368:    RTN\par
+1381:    LBL 47\par
+1382:    RCL 27\par
+1383:    29.530\u8200?589\par
+1384:    -\par
+1385:    1\par
+1386:    -\par
+1387:    0\par
+1388:    XEQ 22\par
+1389:    STO 27\par
+1390:    RTN\par
 \par
-1369:    LBL 54\par
-1370:    XEQ 08\par
-1371:    1000\u8200?0000\u8200?0001\u9313?\par
-1372:    R\u8595?\par
-1373:    XEQ 27\par
-1374:    RTN\par
+1391:    LBL 56\par
+1392:    RCL 48\par
+1393:    29.530\u8200?589\par
+1394:    +\par
+1395:    2\par
+1396:    -\par
+1397:    RCL 41\par
+1398:    90\par
+1399:    \u215?\par
+1400:    XEQ 22\par
+1401:    STO 48\par
+1402:    RTN\par
 \par
-1375:    LBL 51\par
-1376:    XEQ 09\par
-1377:    1101\u8200?1111\u8200?1011\u9313?\par
-1378:    R\u8595?\par
-1379:    AGRAPH D\par
-1380:    XEQ 45\par
-1381:    AGRAPH D\par
-1382:    AGRAPH D\par
-1383:    XEQ 12\par
-1384:    RTN\par
+1403:    LBL 60\par
+1404:    \u8216?NEW MOON\u8217?\par
+1405:    RTN\par
 \par
-1385:    LBL 53\par
-1386:    XEQ 08\par
-1387:    AGRAPH D\par
-1388:    AGRAPH D\par
-1389:    1101\u8200?1111\u8200?1011\u9313?\par
-1390:    XEQ 11\par
-1391:    RTN\par
+1406:    LBL 61\par
+1407:    \u8216?WAXING CRESCENT\u8217?\par
+1408:    RTN\par
 \par
-1392:    LBL 49\par
-1393:    XEQ 07\par
-1394:    AGRAPH D\par
-1395:    AGRAPH D\par
-1396:    1111\u8200?0000\u8200?1111\u9313?\par
-1397:    R\u8595?\par
-1398:    XEQ 12\par
-1399:    RTN\par
+1409:    LBL 62\par
+1410:    \u8216?FIRST QUARTER\u8217?\par
+1411:    RTN\par
 \par
-1400:    LBL 43\par
-1401:    R\u8595?\par
-1402:    AGRAPH D\par
-1403:    110\u8200?0000\u8200?0110\u9313?\par
-1404:    R\u8595?\par
-1405:    AGRAPH D\par
-1406:    RTN\par
+1412:    LBL 63\par
+1413:    \u8216?WAXING GIBBOUS\u8217?\par
+1414:    RTN\par
 \par
-1407:    LBL 44\par
-1408:    AGRAPH D\par
-1409:    111\u8200?1111\u8200?1110\u9313?\par
-1410:    R\u8595?\par
-1411:    AGRAPH D\par
-1412:    RTN\par
+1415:    LBL 64\par
+1416:    \u8216?FULL MOON\u8217?\par
+1417:    RTN\par
 \par
-1413:    LBL 45\par
-1414:    1111\u8200?1111\u8200?1111\u9313?\par
-1415:    R\u8595?\par
-1416:    AGRAPH D\par
-1417:    AGRAPH D\par
-1418:    RTN\par
+1418:    LBL 65\par
+1419:    \u8216?WANING GIBBOUS\u8217?\par
+1420:    RTN\par
 \par
-1419:    LBL 46\par
-1420:    R\u8595?\par
-1421:    AGRAPH D\par
-1422:    1000\u8200?0000\u8200?0001\u9313?\par
-1423:    R\u8595?\par
-1424:    AGRAPH D\par
-1425:    AGRAPH D\par
+1421:    LBL 66\par
+1422:    \u8216?LAST QUARTER\u8217?\par
+1423:    RTN\par
+\par
+1424:    LBL 67\par
+1425:    \u8216?WANING CRESCENT\u8217?\par
 1426:    RTN\par
 \par
-1427:    LBL 47\par
-1428:    RCL 27\par
-1429:    29.530\u8200?589\par
-1430:    -\par
-1431:    1\par
-1432:    -\par
-1433:    0\par
-1434:    XEQ 22\par
-1435:    STO 27\par
-1436:    RTN\par
+1427:    LBL 90\par
+1428:    \u8216?0\u8217?\par
+1429:    RTN\par
 \par
-1437:    LBL 56\par
-1438:    RCL 48\par
-1439:    29.530\u8200?589\par
-1440:    +\par
-1441:    2\par
-1442:    -\par
-1443:    RCL 41\par
-1444:    90\par
-1445:    \u215?\par
-1446:    XEQ 22\par
-1447:    STO 48\par
-1448:    RTN\par
+1430:    LBL 91\par
+1431:    \u8216?1\u8217?\par
+1432:    RTN\par
 \par
-1449:    LBL 60\par
-1450:    \u8216?NEW MOON\u8217?\par
-1451:    RTN\par
+1433:    LBL 92\par
+1434:    \u8216?2\u8217?\par
+1435:    RTN\par
 \par
-1452:    LBL 61\par
-1453:    \u8216?WAXING CRESCENT\u8217?\par
-1454:    RTN\par
+1436:    LBL 93\par
+1437:    \u8216?3\u8217?\par
+1438:    RTN\par
 \par
-1455:    LBL 62\par
-1456:    \u8216?FIRST QUARTER\u8217?\par
-1457:    RTN\par
+1439:    LBL 94\par
+1440:    \u8216?4\u8217?\par
+1441:    RTN\par
 \par
-1458:    LBL 63\par
-1459:    \u8216?WAXING GIBBOUS\u8217?\par
-1460:    RTN\par
+1442:    LBL 95\par
+1443:    \u8216?5\u8217?\par
+1444:    RTN\par
 \par
-1461:    LBL 64\par
-1462:    \u8216?FULL MOON\u8217?\par
-1463:    RTN\par
+1445:    LBL 96\par
+1446:    \u8216?6\u8217?\par
+1447:    RTN\par
 \par
-1464:    LBL 65\par
-1465:    \u8216?WANING GIBBOUS\u8217?\par
-1466:    RTN\par
-\par
-1467:    LBL 66\par
-1468:    \u8216?LAST QUARTER\u8217?\par
-1469:    RTN\par
-\par
-1470:    LBL 67\par
-1471:    \u8216?WANING CRESCENT\u8217?\par
-1472:    RTN\par
-\par
-1473:    LBL 90\par
-1474:    \u8216?0\u8217?\par
-1475:    RTN\par
-\par
-1476:    LBL 91\par
-1477:    \u8216?1\u8217?\par
-1478:    RTN\par
-\par
-1479:    LBL 92\par
-1480:    \u8216?2\u8217?\par
-1481:    RTN\par
-\par
-1482:    LBL 93\par
-1483:    \u8216?3\u8217?\par
-1484:    RTN\par
-\par
-1485:    LBL 94\par
-1486:    \u8216?4\u8217?\par
-1487:    RTN\par
-\par
-1488:    LBL 95\par
-1489:    \u8216?5\u8217?\par
-1490:    RTN\par
-\par
-1491:    LBL 96\par
-1492:    \u8216?6\u8217?\par
-1493:    RTN\par
-\par
-1494:    LBL 97\par
-1495:    \u8216?7\u8217?\par
-1496:    RTN\par
-1497:  END\par
+1448:    LBL 97\par
+1449:    \u8216?7\u8217?\par
+1450:    RTN\par
+1451:  END\par
 }}

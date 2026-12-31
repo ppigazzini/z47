@@ -388,6 +388,7 @@ const FLAG_BASE_MYM: c_uint = 32860;
 
 // errors
 const ERROR_INVALID_DATA_TYPE_FOR_OP: u8 = 24;
+const ERROR_NONE: u8 = 0;
 const ERROR_OUT_OF_RANGE: u8 = 8;
 const ERROR_MATRIX_MISMATCH: u8 = 21;
 const ERROR_NOT_ENOUGH_MEMORY_FOR_NEW_MATRIX: u8 = 39;
@@ -789,6 +790,8 @@ extern fn strchr(s: [*c]u8, c: c_int) [*c]u8;
 extern fn unitToAsciiString(blob: *const abi.units.UnitBlob, out: [*]u8) void;
 extern fn unitAngleToTag(reg: calcRegister_t, am: angularMode_t, out: *real_t) bool;
 extern fn unitTypeBlocksOp(r1: calcRegister_t, r2: calcRegister_t) bool;
+extern fn unitPfxForm() void;
+extern var lastErrorCode: u8;
 extern fn strcpy(dst: [*c]u8, src: [*c]const u8) [*c]u8;
 extern fn strncmp(a: [*c]const u8, b: [*c]const u8, n: usize) c_int;
 extern fn memset(s: ?*anyopaque, c: c_int, n: usize) ?*anyopaque;
@@ -2140,6 +2143,9 @@ pub export fn fnMultiplySI(multiplier: u16) callconv(.c) void {
 
     adjustResult(REGISTER_X, 0, 0, REGISTER_X, REGISTER_Y, -1);
     copySourceRegisterToDestRegister(TEMP_REGISTER_1, REGISTER_L);
+    if (option_unit_algebra and lastErrorCode == ERROR_NONE) {
+        unitPfxForm(); // a unit value in X takes the SI prefix PFX shows
+    }
 }
 
 fn cpxToStk(real1: *const real_t, real2: *const real_t, sl: bool) void {

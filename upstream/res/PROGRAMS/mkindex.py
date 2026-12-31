@@ -16,7 +16,7 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "Example-programs.txt")
+OUT = os.path.join(HERE, "EXAMPLES.txt")
 
 FIELD = re.compile(r"^@\s*(Index|Author|Version)\s*:\s*(.*?)\s*$")
 

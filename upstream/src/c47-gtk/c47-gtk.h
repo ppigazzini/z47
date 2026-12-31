@@ -89,6 +89,43 @@
   void printerWindowToggle(void);
 
   /**
+   * Shows the print-out window when it is not shown.
+   */
+  void printerWindowShow(void);
+
+  /**
+   * Hides the print-out window when it is shown.
+   */
+  void printerWindowHide(void);
+
+  /**
+   * Returns the 5 dot columns of a character of the HP 82240 font, bit 0 at the top; a code below 32 gives the blank character.
+   * \param[in] c character code
+   */
+  const uint8_t *printerWindowGlyph(uint8_t c);
+
+  /**
+   * Decodes one byte of the Martel byte stream into the Martel print-out window (martelWindow.c), on the GTK thread.
+   * \param[in] c byte sent to the printer
+   */
+  void martelWindowByte(uint8_t c);
+
+  /**
+   * Shows the Martel print-out window.
+   */
+  void martelWindowShow(void);
+
+  /**
+   * Hides the Martel print-out window when it is shown.
+   */
+  void martelWindowHide(void);
+
+  /**
+   * Shows the Martel print-out window, or hides it when it is shown; Ctrl+P on the simulator when the printer is set to the Martel printer.
+   */
+  void martelWindowToggle(void);
+
+  /**
    * Returns the UTF-8 characters of the print-out. Graphic ESC columns are excluded.
    */
   const char *printerWindowGetText(void);

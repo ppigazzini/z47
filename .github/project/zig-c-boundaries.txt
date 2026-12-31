@@ -30,6 +30,7 @@ build/host/gtk_gui_setup_ui.zig
 build/host/gtk_io_runtime.zig
 build/host/gtk_io.zig
 build/host/gtk_lcd_runtime.zig
+build/host/gtk_martel_window.zig
 build/host/gtk_printer_window.zig
 build/host/gtk_keys_runtime.zig
 build/host/gtk_tport_runtime.zig

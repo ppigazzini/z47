@@ -1,7 +1,7 @@
 {\rtf1\ansi\ansicpg1252\deff0\nouicompat{\fonttbl{\f0\fnil\fcharset0 C47__StandardFont;}}{\pard\sl240\slmult1\f0\fs24\lang9\f0\loch
 C47 Program file export: Export format version 3, C47 program version 1.
  \par
-0000: { Prgm #1/1: 590 bytes / 146 steps } \par
+0000: { Prgm #1/1: 1064 bytes / 163 steps } \par
 \par
 0001:  LBL \u8216?PAYCALC\u8217?\par
 0002:    MVAR \u8216?INC\u8217?\par
@@ -9,144 +9,161 @@ C47 Program file export: Export format version 3, C47 program version 1.
 0004:    VARMNU \u8216?PAYCALC\u8217?\par
 0005:    STOP\par
 0006:    EXITALL\par
-0007:    12\par
-0008:    RCL \u8216?ANN\u8217?\par
-0009:    11\par
-0010:    \u215?\par
-0011:    -\par
-0012:    STO \u8216?DIV\u8217?\par
-0013:    RCL \u8216?INC\u8217?\par
-0014:    100\u8200?000\par
-0015:    -\par
-0016:    0\par
-0017:    MAX\par
-0018:    2\par
-0019:    \u247?\par
-0020:    CHS\par
-0021:    12\u8200?570\par
-0022:    +\par
-0023:    0\par
-0024:    MAX\par
-0025:    STO \u8216?PA\u8217?\par
-0026:    RCL \u8216?PA\u8217?\par
-0027:    ceil\par
-0028:    10\par
-0029:    \u247?\par
-0030:    IP\par
-0031:    STO \u8216?TC\u8217?\par
-0032:    RCL \u8216?INC\u8217?\par
-0033:    RCL- \u8216?PA\u8217?\par
-0034:    0\par
-0035:    MAX\par
-0036:    STO \u8216?TI\u8217?\par
-0037:    RCL \u8216?TI\u8217?\par
-0038:    3\u8200?967\par
-0039:    MIN\par
-0040:    0.19\par
-0041:    \u215?\par
-0042:    STO \u8216?TAX\u8217?\par
-0043:    RCL \u8216?TI\u8217?\par
-0044:    16\u8200?956\par
-0045:    MIN\par
-0046:    3\u8200?967\par
-0047:    -\par
-0048:    0\par
-0049:    MAX\par
-0050:    0.2\par
-0051:    \u215?\par
-0052:    STO+ \u8216?TAX\u8217?\par
-0053:    RCL \u8216?TI\u8217?\par
-0054:    31\u8200?092\par
-0055:    MIN\par
-0056:    16\u8200?956\par
-0057:    -\par
-0058:    0\par
-0059:    MAX\par
-0060:    0.21\par
-0061:    \u215?\par
-0062:    STO+ \u8216?TAX\u8217?\par
-0063:    RCL \u8216?TI\u8217?\par
-0064:    62\u8200?430\par
-0065:    MIN\par
-0066:    31\u8200?092\par
-0067:    -\par
-0068:    0\par
-0069:    MAX\par
-0070:    0.42\par
-0071:    \u215?\par
-0072:    STO+ \u8216?TAX\u8217?\par
-0073:    RCL \u8216?TI\u8217?\par
-0074:    125\u8200?140\par
-0075:    MIN\par
-0076:    62\u8200?430\par
-0077:    -\par
-0078:    0\par
-0079:    MAX\par
-0080:    0.45\par
-0081:    \u215?\par
-0082:    STO+ \u8216?TAX\u8217?\par
-0083:    RCL \u8216?TI\u8217?\par
-0084:    125\u8200?140\par
-0085:    -\par
-0086:    0\par
-0087:    MAX\par
-0088:    0.48\par
-0089:    \u215?\par
-0090:    STO+ \u8216?TAX\u8217?\par
-0091:    RCL \u8216?INC\u8217?\par
-0092:    50\u8200?270\par
-0093:    MIN\par
-0094:    12\u8200?570\par
+0007:    REM \u8216?DIV = 12 for monthly, 1 for annual\u8217?\par
+0008:    12\par
+0009:    RCL \u8216?ANN\u8217?\par
+0010:    11\par
+0011:    \u215?\par
+0012:    -\par
+0013:    STO \u8216?DIV\u8217?\par
+0014:    REM \u8216?Personal allowance: 12570 minus 1 per 2 over 100000, floored at 0\u8217?\par
+0015:    RCL \u8216?INC\u8217?\par
+0016:    100\u8200?000\par
+0017:    -\par
+0018:    0\par
+0019:    MAX\par
+0020:    2\par
+0021:    \u247?\par
+0022:    CHS\par
+0023:    12\u8200?570\par
+0024:    +\par
+0025:    0\par
+0026:    MAX\par
+0027:    STO \u8216?PA\u8217?\par
+0028:    REM \u8216?Tax code number: allowance rounded up, divided by 10\u8217?\par
+0029:    RCL \u8216?PA\u8217?\par
+0030:    ceil\par
+0031:    10\par
+0032:    \u247?\par
+0033:    IP\par
+0034:    STO \u8216?TC\u8217?\par
+0035:    REM \u8216?Taxable income\u8217?\par
+0036:    RCL \u8216?INC\u8217?\par
+0037:    RCL- \u8216?PA\u8217?\par
+0038:    0\par
+0039:    MAX\par
+0040:    STO \u8216?TI\u8217?\par
+0041:    REM \u8216?Starter 19%\u8217?\par
+0042:    RCL \u8216?TI\u8217?\par
+0043:    3\u8200?967\par
+0044:    MIN\par
+0045:    0.19\par
+0046:    \u215?\par
+0047:    STO \u8216?TAX\u8217?\par
+0048:    REM \u8216?Basic 20%\u8217?\par
+0049:    RCL \u8216?TI\u8217?\par
+0050:    16\u8200?956\par
+0051:    MIN\par
+0052:    3\u8200?967\par
+0053:    -\par
+0054:    0\par
+0055:    MAX\par
+0056:    0.2\par
+0057:    \u215?\par
+0058:    STO+ \u8216?TAX\u8217?\par
+0059:    REM \u8216?Intermediate 21%\u8217?\par
+0060:    RCL \u8216?TI\u8217?\par
+0061:    31\u8200?092\par
+0062:    MIN\par
+0063:    16\u8200?956\par
+0064:    -\par
+0065:    0\par
+0066:    MAX\par
+0067:    0.21\par
+0068:    \u215?\par
+0069:    STO+ \u8216?TAX\u8217?\par
+0070:    REM \u8216?Higher 42%\u8217?\par
+0071:    RCL \u8216?TI\u8217?\par
+0072:    62\u8200?430\par
+0073:    MIN\par
+0074:    31\u8200?092\par
+0075:    -\par
+0076:    0\par
+0077:    MAX\par
+0078:    0.42\par
+0079:    \u215?\par
+0080:    STO+ \u8216?TAX\u8217?\par
+0081:    REM \u8216?Advanced 45%\u8217?\par
+0082:    RCL \u8216?TI\u8217?\par
+0083:    125\u8200?140\par
+0084:    MIN\par
+0085:    62\u8200?430\par
+0086:    -\par
+0087:    0\par
+0088:    MAX\par
+0089:    0.45\par
+0090:    \u215?\par
+0091:    STO+ \u8216?TAX\u8217?\par
+0092:    REM \u8216?Top 48%\u8217?\par
+0093:    RCL \u8216?TI\u8217?\par
+0094:    125\u8200?140\par
 0095:    -\par
 0096:    0\par
 0097:    MAX\par
-0098:    0.08\par
+0098:    0.48\par
 0099:    \u215?\par
-0100:    STO \u8216?NIC\u8217?\par
-0101:    RCL \u8216?INC\u8217?\par
-0102:    50\u8200?270\par
-0103:    -\par
-0104:    0\par
-0105:    MAX\par
-0106:    0.02\par
-0107:    \u215?\par
-0108:    STO+ \u8216?NIC\u8217?\par
-0109:    4\par
-0110:    ENTER\par
-0111:    1\par
-0112:    M.NEW\par
-0113:    STO \u8216?OUT\u8217?\par
-0114:    INDEX \u8216?OUT\u8217?\par
-0115:    1\par
-0116:    ENTER\par
-0117:    1\par
-0118:    STOIJ\par
-0119:    RCL \u8216?INC\u8217?\par
-0120:    RCL- \u8216?TAX\u8217?\par
-0121:    RCL- \u8216?NIC\u8217?\par
-0122:    RCL\u247? \u8216?DIV\u8217?\par
-0123:    STOEL\par
-0124:    2\par
-0125:    ENTER\par
-0126:    1\par
-0127:    STOIJ\par
-0128:    RCL \u8216?TAX\u8217?\par
-0129:    RCL\u247? \u8216?DIV\u8217?\par
-0130:    STOEL\par
-0131:    3\par
-0132:    ENTER\par
-0133:    1\par
-0134:    STOIJ\par
-0135:    RCL \u8216?NIC\u8217?\par
+0100:    STO+ \u8216?TAX\u8217?\par
+0101:    REM \u8216?National Insurance: 8% from 12570 to 50270\u8217?\par
+0102:    RCL \u8216?INC\u8217?\par
+0103:    50\u8200?270\par
+0104:    MIN\par
+0105:    12\u8200?570\par
+0106:    -\par
+0107:    0\par
+0108:    MAX\par
+0109:    0.08\par
+0110:    \u215?\par
+0111:    STO \u8216?NIC\u8217?\par
+0112:    REM \u8216?National Insurance: 2% above 50270\u8217?\par
+0113:    RCL \u8216?INC\u8217?\par
+0114:    50\u8200?270\par
+0115:    -\par
+0116:    0\par
+0117:    MAX\par
+0118:    0.02\par
+0119:    \u215?\par
+0120:    STO+ \u8216?NIC\u8217?\par
+0121:    REM \u8216?Build 4x1 result matrix OUT\u8217?\par
+0122:    4\par
+0123:    ENTER\par
+0124:    1\par
+0125:    M.NEW\par
+0126:    STO \u8216?OUT\u8217?\par
+0127:    INDEX \u8216?OUT\u8217?\par
+0128:    REM \u8216?Row 1: take-home\u8217?\par
+0129:    1\par
+0130:    ENTER\par
+0131:    1\par
+0132:    STOIJ\par
+0133:    RCL \u8216?INC\u8217?\par
+0134:    RCL- \u8216?TAX\u8217?\par
+0135:    RCL- \u8216?NIC\u8217?\par
 0136:    RCL\u247? \u8216?DIV\u8217?\par
 0137:    STOEL\par
-0138:    4\par
-0139:    ENTER\par
-0140:    1\par
-0141:    STOIJ\par
-0142:    RCL \u8216?TC\u8217?\par
-0143:    STOEL\par
-0144:    RCL \u8216?OUT\u8217?\par
-0145:    RTN\par
-0146:  END\par
+0138:    REM \u8216?Row 2: tax\u8217?\par
+0139:    2\par
+0140:    ENTER\par
+0141:    1\par
+0142:    STOIJ\par
+0143:    RCL \u8216?TAX\u8217?\par
+0144:    RCL\u247? \u8216?DIV\u8217?\par
+0145:    STOEL\par
+0146:    REM \u8216?Row 3: National Insurance\u8217?\par
+0147:    3\par
+0148:    ENTER\par
+0149:    1\par
+0150:    STOIJ\par
+0151:    RCL \u8216?NIC\u8217?\par
+0152:    RCL\u247? \u8216?DIV\u8217?\par
+0153:    STOEL\par
+0154:    REM \u8216?Row 4: tax code number\u8217?\par
+0155:    4\par
+0156:    ENTER\par
+0157:    1\par
+0158:    STOIJ\par
+0159:    RCL \u8216?TC\u8217?\par
+0160:    STOEL\par
+0161:    RCL \u8216?OUT\u8217?\par
+0162:    RTN\par
+0163:  END\par
 }}

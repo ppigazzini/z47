@@ -436,6 +436,13 @@ void printerWindowByte(uint8_t c) {
 }
 
 //
+//  The 5 dot columns of a character of the HP 82240 font, bit 0 is the top row; a code below 32 gives the blank character
+//
+const uint8_t *printerWindowGlyph(uint8_t c) {
+  return roman8Font[c < ' ' ? 0 : c - ' '];
+}
+
+//
 //  Paint lines first to last - 1 with their top left dot at x, y, scale screen pixels per dot.
 //  The dots are written to an image of one pixel per dot, which one paint enlarges without smoothing.
 //
@@ -678,6 +685,33 @@ static void _prtCopyImage(GtkWidget *widget, gpointer data) {
   cairo_surface_destroy(surface);
 }
 
+//
+//  Save the print-out as a PNG file at one pixel per printer dot, black on white, as Save PNG of the Martel print-out window
+//
+static void _prtSavePng(GtkWidget *widget, gpointer data) {
+  GtkWidget *dialog = gtk_file_chooser_dialog_new("Save the HP 82240B print-out as a PNG file", GTK_WINDOW(prtWindow), GTK_FILE_CHOOSER_ACTION_SAVE, "_Cancel",
+                                                  GTK_RESPONSE_CANCEL, "_Save", GTK_RESPONSE_ACCEPT, NULL);
+
+  gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
+  gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), "hp82240.png");
+  if(gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+    char *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, PRT_COLUMNS, (prtLineCount > 0 ? prtLineCount : 1) * PRT_ROWS);
+    cairo_t *cr = cairo_create(surface);
+
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_paint(cr);
+    _prtPaintLines(cr, 0, prtLineCount, 0, 0, 1);
+    cairo_destroy(cr);
+    if(cairo_surface_write_to_png(surface, path) != CAIRO_STATUS_SUCCESS) {
+      printf("HP 82240B print-out: %s is not written\n", path);
+    }
+    cairo_surface_destroy(surface);
+    g_free(path);
+  }
+  gtk_widget_destroy(dialog);
+}
+
 static void _prtScrollBy(double lines, double pages) {
   GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(prtScrolled));
 
@@ -845,6 +879,11 @@ static void _prtCreateWindow(void) {
   g_signal_connect(button, "clicked", G_CALLBACK(_prtCopyImage), NULL);
   gtk_box_pack_start(GTK_BOX(buttons), button, FALSE, FALSE, 0);
 
+  button = gtk_button_new_with_label("Save PNG...");
+  gtk_widget_set_tooltip_text(button, "Save the print-out as a PNG file");
+  g_signal_connect(button, "clicked", G_CALLBACK(_prtSavePng), NULL);
+  gtk_box_pack_start(GTK_BOX(buttons), button, FALSE, FALSE, 0);
+
   prtScrolled = gtk_scrolled_window_new(NULL, NULL);
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(prtScrolled), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_box_pack_start(GTK_BOX(box), prtScrolled, TRUE, TRUE, 0);
@@ -885,12 +924,42 @@ void printerWindowToggle(void) {
   _prtScheduleUpdate(true);
 }
 
+//
+//  Show the print-out window when it is not shown
+//
+void printerWindowShow(void) {
+  if(prtWindow == NULL || !gtk_widget_get_visible(prtWindow)) {
+    printerWindowToggle();
+  }
+}
+
+//
+//  Hide the print-out window when it is shown
+//
+void printerWindowHide(void) {
+  if(prtWindow != NULL && gtk_widget_get_visible(prtWindow)) {
+    _prtHide(prtWindow, NULL, NULL);
+  }
+}
+
 #else  // !OPTION_IR_PRINTING
 
 void printerWindowByte(uint8_t c) {
 }
 
 void printerWindowToggle(void) {
+}
+
+void printerWindowShow(void) {
+}
+
+void printerWindowHide(void) {
+}
+
+const uint8_t *printerWindowGlyph(uint8_t c) {
+  static const uint8_t blank[5] = {0, 0, 0, 0, 0};
+
+  return blank;
 }
 
 const char *printerWindowGetText(void) {

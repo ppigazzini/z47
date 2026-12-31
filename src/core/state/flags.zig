@@ -478,6 +478,9 @@ fn systemFlagAction(system_flag: u16, action: FlagAction) void {
                     moreInfoOnError("In function systemFlagAction:", "the serial console port did not start.", null, null);
                 }
             }
+            if (!getSystemFlag(@intCast(runtime.FLAG_SERCON))) {
+                clearSystemFlagBit(runtime.FLAG_T47); // T47 needs the serial console
+            }
         },
         runtime.FLAG_T47 => {
             if (getSystemFlag(@intCast(runtime.FLAG_T47)) and !getSystemFlag(@intCast(runtime.FLAG_SERCON))) {

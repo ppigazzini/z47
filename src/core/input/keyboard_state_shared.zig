@@ -112,21 +112,39 @@ pub fn implementation(comptime runtime: type) type {
             return runtime.maxAbs(item);
         }
 
-        fn lastKeyCodeFor(key: i32) ?u8 {
-            if (key < 1 or key > 43) return null;
-            if (key <= 6) return @intCast(key + 20);
-            if (key <= 12) return @intCast(key - 6 + 30);
-            if (key <= 17) return @intCast(key - 12 + 40);
-            if (key <= 22) return @intCast(key - 17 + 50);
-            if (key <= 27) return @intCast(key - 22 + 60);
-            if (key <= 32) return @intCast(key - 27 + 70);
-            if (key <= 37) return @intCast(key - 32 + 80);
-            return @intCast(key - 37 + 10);
+        /// keyboardTweak.c alphaLongpress: substitutes a character for a gShiftedAim
+        /// function word, for the alpha modes that are not EIM.
+        /// The gShiftedAim column takes the function words LOG, LN, SIN, COS and TAN,
+        /// which belong in an equation and not in a name. That one column serves every
+        /// alpha mode, so EIM takes it as it is and the others take a character in its
+        /// place. The g-shifted key, the assignment browser and the key label in the GTK
+        /// host call this as well, so the label, both ways to type it and the browser are
+        /// one table.
+        pub fn alphaLongpress(item: i16) i16 {
+            return switch (item) {
+                runtime.ITM_LG_SIGN => runtime.ITM_INFINITY,
+                runtime.ITM_LN_SIGN => runtime.ITM_EulerE,
+                runtime.ITM_SIN_SIGN => runtime.ITM_op_i_char,
+                runtime.ITM_COS_SIGN => runtime.ITM_op_j_char,
+                runtime.ITM_TAN_SIGN => runtime.ITM_omega,
+                else => item,
+            };
         }
 
+        /// Row and column of the keys 1 to 43, key 1 at index 0.
+        pub const keyCodeOfKey: [43]u8 linksection(runtime.code_data_section) =
+            [_]u8{ 21, 22, 23, 24, 25, 26 } ++
+            [_]u8{ 31, 32, 33, 34, 35, 36 } ++
+            [_]u8{ 41, 42, 43, 44, 45 } ++
+            [_]u8{ 51, 52, 53, 54, 55 } ++
+            [_]u8{ 61, 62, 63, 64, 65 } ++
+            [_]u8{ 71, 72, 73, 74, 75 } ++
+            [_]u8{ 81, 82, 83, 84, 85 } ++
+            [_]u8{ 11, 12, 13, 14, 15, 16 }; // function keys
+
         pub fn setLastKeyCode(key: i32) void {
-            if (lastKeyCodeFor(key)) |code| {
-                runtime.lastKeyCode = code;
+            if (key >= 1 and key <= keyCodeOfKey.len) {
+                runtime.lastKeyCode = keyCodeOfKey[@intCast(key - 1)];
             }
         }
 
@@ -474,11 +492,17 @@ pub fn implementation(comptime runtime: type) type {
                                         const keyLive = !(runtime.programRunStop == runtime.PGM_RUNNING or runtime.programRunStop == runtime.PGM_PAUSED) and item > 0;
 
                                         if (!(runtime.option_unit_algebra and keyLive and runUnitsCell(item))) {
+                                            // On a unit value and on a tagged angle the item gives the final unit of a
+                                            // custom pair too.
+                                            const xWasUnit = runtime.option_unit_algebra and runtime.getRegisterDataType(runtime.REGISTER_X) == units.dtUnitReal34;
+                                            var convType: u8 = runtime.UT_NOT_CONFIGURABLE;
+                                            _ = runtime.conversionPartner(item, null, null, &convType);
+                                            const xWasAngle = runtime.registerIsAngle(runtime.REGISTER_X) and convType == runtime.UT_ANGLE;
                                             runtime.runFunction(item);
 
                                             // Double execution when a custom conversion: additional to the
                                             // runFunction which operated the 'normal' conversion
-                                            if (keyLive and runtime.calcMode != runtime.CM_PEM and runtime.isItemConversion(item)) {
+                                            if (keyLive and runtime.calcMode != runtime.CM_PEM and !xWasUnit and !xWasAngle and runtime.isItemConversion(item)) {
                                                 var itemNrPair: i16 = undefined;
                                                 runtime.executionConversionPartner(item, &itemNrPair, null);
                                                 if (itemNrPair != 0) { // non-zero = custom non-standard pair needing the round-trip via SI
@@ -736,7 +760,7 @@ pub fn implementation(comptime runtime: type) type {
                 runtime.Check_MultiPresses(&result, key_no);
                 return result;
             } else if (runtime.calcMode == runtime.CM_AIM or (runtime.catalog != 0 and runtime.catalog != runtime.CATALOG_MVAR and runtime.calcMode != runtime.CM_NIM) or runtime.calcMode == runtime.CM_EIM or runtime.tam.alpha or (runtime.calcMode == runtime.CM_ASSIGN and (runtime.previousCalcMode == runtime.CM_AIM or runtime.previousCalcMode == runtime.CM_EIM)) or (runtime.calcMode == runtime.CM_PEM and runtime.getSystemFlag(runtime.FLAG_ALPHA))) {
-                result = if (runtime.shiftF) key.fShiftedAim else if (runtime.shiftG) key.gShiftedAim else key.primaryAim;
+                result = if (runtime.shiftF) key.fShiftedAim else if (!runtime.shiftG) key.primaryAim else if (runtime.calcMode == runtime.CM_EIM) key.gShiftedAim else alphaLongpress(key.gShiftedAim);
                 if (runtime.calcMode == runtime.CM_PEM and runtime.getSystemFlag(runtime.FLAG_ALPHA)) {
                     if (result == runtime.ITM_DOWN_ARROW or result == runtime.ITM_SUBDN or runtime.scrLock == runtime.NC_SUBSCRIPT) {
                         runtime.nextChar = runtime.NC_SUBSCRIPT;

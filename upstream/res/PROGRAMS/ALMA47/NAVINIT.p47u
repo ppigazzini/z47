@@ -1,41 +1,36 @@
 @ Index:   Matrices for ALMA47, valid 2026-2030
 @ Author:  Victor Valdes
-@ Version: 2.2.0
+@ Version: 2.6.0
 @ Source:  https://github.com/valdesvj/almanac47
-@ Tested:  on the C47 by the author (Oct 2026); C47 simulator: ends with MATRICES READY: FAST 2026-2030
-@ Input:   none
-@ Output:  the matrices ALMA47 reads (Sun, Moon, planets, nutation, the star catalogue ST, the cache ALMC)
+@ Tested:  C47 firmware (PC simulator) and a DM42n: ends with MATRICES READY: FAST 2026-2030; its series against
+@          JPL DE421 (tests/test_ephem.py): Sun 0.016', planets 0.082', Moon 0.105' at most, 2026-2030
+@ Input:   none (run by INST47, which deletes it after)
+@ Output:  the matrices ALMA47 uses (Sun, Moon, planets, nutation, the star catalogue ST, the cache ALMC)
 @ Output:  and the message MATRICES READY: FAST 2026-2030
 @
 @ ---- What it is ----
-@ NAVINIT builds the data that ALMA47 (Almanac 47) needs: the series of the Sun, the Moon, the planets, the
-@ nutation and the catalogue of 58 stars, as named matrices. This file is the FAST set: series fitted to the years
-@ 2026-2030, smaller and quicker.
+@ NAVINIT builds the data that ALMA47 (Almanac 47) needs, as named matrices: the series of the Earth and the planets
+@ (VSOP87 fitted to 2026-2030: smaller and quicker than the full series), the Moon (Meeus ch. 47 and terms fitted to
+@ JPL DE421, valid at any date), the nutation and the catalogue of 58 stars. tools/update47.py of the repository
+@ fits the series to any other 5 years to 2050 and writes this program again.
 @
 @ ---- How to use it ----
-@ Load it with ALMA47 and press XEQ NAVINIT once. It takes a while and ends with MATRICES READY: FAST 2026-2030.
-@ Then delete it (GTO NAVINIT, DELP): the matrices stay and ALMA47 uses them. Do not use CLPALL (it deletes ALMA47
-@ too). Run it again only for another period.
+@ INST47 loads it from PROGRAMS/ALMA47, runs it and deletes it: the matrices stay. By hand: READP, XEQ 'NAVINIT',
+@ then GTO 'NAVINIT' and DELP. Run it again only for another period (DEL47, then INST47 with the new NAVINIT).
 @
 @ ---- What it changes on your calculator ----
-@ It creates the named matrices listed below and the cache ALMC, which ALMA47 reads and keeps; they take about 55 KB
-@ (FAST), and a few small variables (KQA2, KQA3, KR, VAL). It clears the stack at the end
-@ (save it first if you need it); the numbered registers are not touched.
+@ The named matrices below and the cache ALMC (about 55 KB), and the small variables KQA2, KQA3, KR, VAL (the
+@ period, shown by ALMA47's menu). It clears the stack at the end; the numbered registers are not touched.
 @
 @ ---- Programs and labels ----
-@ One program, NAVINIT, with one global label (NAVINIT); each matrix is built by a local routine (LBL 01-99).
-@
-@ ---- Technical notes ----
-@ Run once with ALMA47 loaded (XEQ 'NAVINIT'), then delete it (GTO 'NAVINIT', DELP): the matrices stay.
-@ Run it again only for a new period.
-@
-@ Memory: this is the FAST set, a series fitted to 2026-2030 (smaller and faster).
-@
-@ The matrices (each a series, its rows the terms):
-@   VL VB VR     the Earth for the Sun (L B R; fitted to 2026-2030)
-@   EEL EEB EER  the Earth for the planets; VNL.. Venus, MAL.. Mars, JUL.. Jupiter, SAL.. Saturn (L B R)
-@   ML MB        the Moon: longitude and distance, latitude (Meeus ch. 47); MCL MCB extra terms fitted to JPL DE421
-@   NU           nutation;  ST the star catalogue (58 stars: RA, Dec, proper motion)
+@ One program, NAVINIT, with one global label; each group of matrices is built by a local routine (LBL 01-04):
+@   NU           01  nutation: the 10 largest terms of IAU 1980
+@   ST           02  the star catalogue: 58 stars, RA, Dec and proper motion (J2000)
+@   ML MB        03  the Moon: longitude and distance, latitude (Meeus ch. 47); MCL MCB terms fitted to JPL DE421
+@   VL VB VR     04  the Earth for the Sun (L B R); EEL EEB EER the same for the planets
+@   VNL ... SAR  04  Venus, Mars, Jupiter, Saturn (L B R)
+@ Each series row: [A (power 0), A (power 1), A (power 2), B, C]: A tau^n cos(B + C tau), 1E-8 rad or au, tau in
+@ Julian millennia (TT) from J2000; VL's first row contains the period (its first and its end JD).
 @
 LBL "NAVINIT"           ; NAVINIT - builds the matrices of ALMA47 (FAST), then the cache ALMC and the message
 XEQ 01
@@ -46,20 +41,20 @@ XEQ 04
 ENTER
 4
 NEWMAT
-STO "ALMC"
+STO "ALMC"              ; the cache of the last sky ALMA47 computed
 1
 STO "KR"
 300
 ENTER
 3
 NEWMAT
-STO "ALMQ"
+STO "ALMQ"              ; the cache's key
 999
 STO "KQA3"
 STO "KQA2"
 CLSTK
 "2026-2030"
-STO "VAL"
+STO "VAL"               ; the period, shown by ALMA47's menu
 CLSTK
 "MATRICES READY: FAST 2026-2030"
 RTN
@@ -68,7 +63,7 @@ LBL 01                  ; routine 01: builds NU
 ENTER
 9
 NEWMAT
-STO "NU"
+STO "NU"                ; nutation: the 10 largest terms of IAU 1980
 INDEX "NU"
 J+
 J+
@@ -284,7 +279,7 @@ LBL 02                  ; routine 02: builds ST
 ENTER
 4
 NEWMAT
-STO "ST"
+STO "ST"                ; the 58 navigation stars: RA, Dec, proper motion
 INDEX "ST"
 2.096915764797525
 STOEL
@@ -988,7 +983,7 @@ LBL 03                  ; routine 03: builds ML MB MCL MCB
 ENTER
 10
 NEWMAT
-STO "ML"
+STO "ML"                ; the Moon: longitude and distance terms (Meeus ch. 47)
 INDEX "ML"
 J+
 J+
@@ -2060,7 +2055,7 @@ J+
 ENTER
 7
 NEWMAT
-STO "MB"
+STO "MB"                ; the Moon: latitude terms (Meeus ch. 47)
 INDEX "MB"
 J+
 J+
@@ -2942,7 +2937,7 @@ J+
 ENTER
 10
 NEWMAT
-STO "MCL"
+STO "MCL"               ; the Moon: longitude terms fitted to JPL DE421
 INDEX "MCL"
 J+
 J+
@@ -3728,7 +3723,7 @@ J+
 ENTER
 10
 NEWMAT
-STO "MCB"
+STO "MCB"               ; the Moon: latitude terms fitted to JPL DE421
 INDEX "MCB"
 -3
 STOEL
@@ -4038,7 +4033,7 @@ LBL 04                  ; routine 04: builds VL VB VR EEL EEB EER VNL VNB VNR MA
 ENTER
 5
 NEWMAT
-STO "VL"
+STO "VL"                ; the Earth for the Sun: L (its first row: the period)
 INDEX "VL"
 J+
 J+
@@ -4282,7 +4277,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "VB"
+STO "VB"                ; the Earth for the Sun: B
 INDEX "VB"
 J+
 J+
@@ -4313,7 +4308,7 @@ J+
 ENTER
 5
 NEWMAT
-STO "VR"
+STO "VR"                ; the Earth for the Sun: R
 INDEX "VR"
 J+
 J+
@@ -4564,7 +4559,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "EEL"
+STO "EEL"               ; the Earth for the planets: L
 INDEX "EEL"
 J+
 J+
@@ -4804,7 +4799,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "EEB"
+STO "EEB"               ; the Earth for the planets: B
 INDEX "EEB"
 J+
 J+
@@ -4835,7 +4830,7 @@ J+
 ENTER
 5
 NEWMAT
-STO "EER"
+STO "EER"               ; the Earth for the planets: R
 INDEX "EER"
 J+
 J+
@@ -5086,7 +5081,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "VNL"
+STO "VNL"               ; Venus: L
 INDEX "VNL"
 J+
 J+
@@ -5282,7 +5277,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "VNB"
+STO "VNB"               ; Venus: B
 INDEX "VNB"
 J+
 J+
@@ -5356,7 +5351,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "VNR"
+STO "VNR"               ; Venus: R
 INDEX "VNR"
 J+
 J+
@@ -5483,7 +5478,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "MAL"
+STO "MAL"               ; Mars: L
 INDEX "MAL"
 J+
 J+
@@ -5778,7 +5773,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "MAB"
+STO "MAB"               ; Mars: B
 INDEX "MAB"
 J+
 J+
@@ -5897,7 +5892,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "MAR"
+STO "MAR"               ; Mars: R
 INDEX "MAR"
 J+
 J+
@@ -6225,7 +6220,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "JUL"
+STO "JUL"               ; Jupiter: L
 INDEX "JUL"
 J+
 J+
@@ -6300,7 +6295,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "JUB"
+STO "JUB"               ; Jupiter: B
 INDEX "JUB"
 J+
 J+
@@ -6364,7 +6359,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "JUR"
+STO "JUR"               ; Jupiter: R
 INDEX "JUR"
 J+
 J+
@@ -6428,7 +6423,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "SAL"
+STO "SAL"               ; Saturn: L
 INDEX "SAL"
 J+
 J+
@@ -6481,7 +6476,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "SAB"
+STO "SAB"               ; Saturn: B
 INDEX "SAB"
 J+
 J+
@@ -6534,7 +6529,7 @@ STOEL
 ENTER
 5
 NEWMAT
-STO "SAR"
+STO "SAR"               ; Saturn: R
 INDEX "SAR"
 J+
 J+

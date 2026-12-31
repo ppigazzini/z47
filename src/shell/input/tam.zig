@@ -1080,7 +1080,7 @@ fn _tamProcessInput(item: u16) void {
         }
         leaveTamModeIfEnabled();
         return;
-    } else if ((tam.function == ITM_toINT or tam.function == ITM_HASH_JM) and (item == ITM_REG_D or item == ITM_ENTER)) {
+    } else if (tam.digitsSoFar == 0 and (tam.function == ITM_toINT or tam.function == ITM_HASH_JM) and (item == ITM_REG_D or item == ITM_ENTER)) { // a bare ENTER gives base 10
         tam.value = 10;
         forceTry = true;
     } else if ((tam.function == ITM_toINT or tam.function == ITM_HASH_JM) and item == ITM_REG_B) {

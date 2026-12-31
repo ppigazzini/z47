@@ -35,6 +35,11 @@ P47U := $(wildcard $(HERE)/*.p47u $(HERE)/*/*.p47u)
 P47  := $(P47U:.p47u=.p47)
 RTF  := $(P47U:.p47u=.rtf)
 
+# The program label is the file stem, except where the label has a glyph that an 8.3 file name cannot contain.
+LABEL = $(notdir $*)
+$(HERE)/TRIANG.rtf: LABEL = TRI∠
+$(HERE)/TRI42S.rtf: LABEL = TRI∡
+
 all: $(P47) $(RTF) index
 
 # Rebuild the program index from the .p47u '@ Index:'/'@ Author:'/'@ Version:' headers.
@@ -48,4 +53,4 @@ $(HERE)/%.p47: $(HERE)/%.p47u
 	$(REJIG) $< -o $@
 
 $(HERE)/%.rtf: $(HERE)/%.p47
-	$(T47) --reset -e "readp $(abspath $<); xportp {$(notdir $*)} $(abspath $@)"
+	$(T47) --reset -e "readp $(abspath $<); xportp {$(LABEL)} $(abspath $@)"

@@ -68,3 +68,119 @@ Out: EC=0 RX=Stri:"\xa2\x480"
 Func: fnPrinterNumberCov
 In:  FARG=1 AM=RAD RX=CxMa:"M1,1[3i4]":RAD
 Out: EC=0 RX=Stri:"5.\xa2\x219.27295218002E-1\x82\xb3"
+
+; ALL: an entered number is shown as entered. The stored parts of 5.42 at 75 grad give an angle that differs from 75 in the 34th digit, the rounding error of the parts,
+; and it prints without zeros. The parts of 5.42 at 13.0000000000000000001 grad print with zeros where TRL0 is set. The parts are computed independently at 60 digits.
+Func: fnPrinterNumberCov
+In:  FL_TRL0=1 FARG=1 AM=GRAD RX=Cplx:"2.074144203418786562768253113444762 i 5.007427066211174218214752886530593"
+Out: EC=0 RX=Stri:"5.42\xa2\x2175.\x9d\x4d"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=1 FARG=1 AM=GRAD RX=Cplx:"5.307387633569970532245808739956014 i 1.099107140832297660240269275331193"
+Out: EC=0 RX=Stri:"5.42\xa2\x2113.00000000000000\x9d\x4d"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=0 FARG=1 AM=GRAD RX=Cplx:"5.307387633569970532245808739956014 i 1.099107140832297660240269275331193"
+Out: EC=0 RX=Stri:"5.42\xa2\x2113.\x9d\x4d"
+
+; Screen: a complex number joined to a string has the digits of the stack line, fnScreenPolarCov gives the text of the register browser and of a polar vector.
+Func: fnAdd
+In:  FL_TRL0=1 FL_POLAR=1 AM=GRAD RY=Stri:"A" RX=Cplx:"2.074144203418786562768253113444762 i 5.007427066211174218214752886530593"
+Out: EC=0 RX=Stri:"A5.42\xa0\x05\xa2\x21\xa0\x0575.\x9d\x4d"
+
+Func: fnScreenPolarCov
+In:  FL_POLAR=0 FL_TRL0=0 FARG=0 AM=GRAD RX=Cplx:"2.074144203418786562768253113444762 i 5.007427066211174218214752886530593"
+Out: EC=0 RX=Stri:"5.42\xa0\x05\xa2\x21\xa0\x0575.\x9d\x4d"
+
+Func: fnScreenPolarCov
+In:  FL_TRL0=1 FARG=0 AM=GRAD RX=ReMa:"M1,2[2.074144203418786562768253113444762,5.007427066211174218214752886530593]"
+Out: EC=0 RX=Stri:"[ 5.42  75.\x9d\x4d]\xa0\x0a\xa4\x91"
+
+; FARG is 1 for the stack line or for polar on the printer, plus 16 times the display format, plus 256 times its digits. A value at a rounding boundary, or closer to
+; one than the last computed digits allow, rounds as the value at 32 digits does: 69.5 in SIG 1 on the stack line, 71.5 in FIX 0 in a polar vector, 63.15 in FIX 1 and
+; 9.5600445908632164959 in SIG 15 on the printer. The angle and the magnitude of the stored parts are computed independently at 60 digits.
+Func: fnScreenPolarCov
+In:  FL_TRL0=0 FARG=321 AM=GRAD RX=Cplx:"2.498481109982205922761034344429067 i 4.809780883061315115703452422758420"
+Out: EC=0 RX=Stri:" 5.4\xa0\x05\xa2\x21\xa0\x0570.\x9d\x4d"
+
+Func: fnScreenPolarCov
+In:  FL_TRL0=1 FARG=321 AM=GRAD RX=Cplx:"2.498481109982205922761034344429067 i 4.809780883061315115703452422758420"
+Out: EC=0 RX=Stri:" 5.4\xa0\x05\xa2\x21\xa0\x0570.\x9d\x4d"
+
+Func: fnScreenPolarCov
+In:  FL_TRL0=0 FARG=16 AM=GRAD RX=ReMa:"M1,2[2.346169391840643564104792580985922,4.885886734748371622407491218468988]"
+Out: EC=0 RX=Stri:"[ 5.  72.\x9d\x4d]\xa0\x0a\xa4\x91"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=0 FARG=273 AM=GRAD RX=Cplx:"2.965021683521036586519352252182745 i 4.537074654030951467940645552850003"
+Out: EC=0 RX=Stri:"5.4\xa2\x2163.2\x9d\x4d"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=0 FARG=3905 AM=GRAD RX=Cplx:"9.344052567707173851589983715854743 i 2.020676666668375152892346553973841"
+Out: EC=0 RX=Stri:"9.560044590863216\xa2\x2113.55829569994947\x9d\x4d"
+
+; The step from 39 to 32 digits is by RM. The stored parts of 5.42 at 75 grad give a magnitude of 5.42000000000000000000000000000000050 and an angle of
+; 75.00000000000000000000000000000000064, computed independently at 60 digits. With RM away from zero both gain a unit in digit 32 and print with zeros.
+; With RM half even both are the entered number.
+Func: fnPrinterNumberCov
+In:  RMODE=3 FL_TRL0=1 FARG=1 AM=GRAD RX=Cplx:"2.074144203418786562768253113444762 i 5.007427066211174218214752886530593"
+Out: EC=0 RX=Stri:"5.420000000000000\xa2\x2175.00000000000000\x9d\x4d"
+
+Func: fnPrinterNumberCov
+In:  RMODE=0 FL_TRL0=1 FARG=1 AM=GRAD RX=Cplx:"2.074144203418786562768253113444762 i 5.007427066211174218214752886530593"
+Out: EC=0 RX=Stri:"5.42\xa2\x2175.\x9d\x4d"
+
+; The printer gives a number 17 characters, and a polar angle 18 with its unit. A longer number is rounded to the digits that fit, with its sign and its unit.
+; Print xy gives a number 11 characters, FARG 2 added. A number in FIX with a longer integer part prints in SCI.
+; Flag 0x8044 is CPXmul, the notation i×y of the rectangular case.
+; The expected digits are the decimal rounding of the stored real, and of the angle and the magnitude computed independently at 60 digits.
+Func: fnPrinterNumberCov
+In:  FL_TRL0=1 FARG=0 RX=Real:"-50.46007012200895424721722606342087"
+Out: EC=0 RX=Stri:"-50.4600701220090"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=1 FARG=1 AM=GRAD RX=Cplx:"0.2493052111229560906716093777507069 i -9.946572398885764060436507736850214"
+Out: EC=0 RX=Stri:"9.949696255392381\xa2\x21-98.4046825668070\x9d\x4d"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=0 FARG=4161 AM=GRAD RX=Cplx:"5.692839077470483754539677062446266 i 4.433527609477865784476124131508816"
+Out: EC=0 RX=Stri:"7.215579243967702\xa2\x2142.12345678901235\x9d\x4d"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=0 FL_0x8044=1 FARG=3904 AM=GRAD RX=Cplx:"0.4862796617431209005631028689738340 i 0.6984605744584852626487063347211790"
+Out: EC=0 RX=Stri:"0.486279661743121+i\x80\xd70.698460574458485"
+
+Func: fnPrinterNumberCov
+In:  FL_TRL0=0 FL_0x8044=0 FARG=530 RX=Real:"9260404952723.854489699730487071279"
+Out: EC=0 RX=Stri:"9.26040E12"
+
+; A rectangular complex number has the sign of its imaginary part between the two parts. The unit is last with CPXmul clear and before the multiply sign with CPXmul
+; set. It is j with CPXj set, flag 0x8005.
+Func: fnPrinterNumberCov
+In:  FL_0x8044=0 FL_0x8005=0 FARG=528 RX=Cplx:"2 i -3"
+Out: EC=0 RX=Stri:"2.00-3.00i"
+
+Func: fnPrinterNumberCov
+In:  FL_0x8044=0 FL_0x8005=1 FARG=528 RX=Cplx:"2 i 3"
+Out: EC=0 RX=Stri:"2.00+3.00j"
+
+Func: fnPrinterNumberCov
+In:  FL_0x8044=1 FL_0x8005=1 FARG=528 RX=Cplx:"2 i 3"
+Out: EC=0 RX=Stri:"2.00+j\x80\xd73.00"
+
+Func: fnPrinterNumberCov
+In:  FL_0x8044=1 FL_0x8005=0 FARG=528 RX=Cplx:"2 i -3"
+Out: EC=0 RX=Stri:"2.00-i\x80\xd73.00"
+
+; Print x of a complex number longer than the line: the real part, then .. and the second part with its sign. PRT omits the multiply sign.
+Func: fnP_All_Regs
+In:  FL_0xC020=1 FL_0x8044=1 DSP=FIX10 FARG=6 RX=Cplx:"1.25 i -123.456"
+Out: EC=0 PRT="1.2500000000..-i123.4560000000***"
+
+Func: fnP_All_Regs
+In:  FL_0x8044=0 DSP=FIX10 FARG=6 RX=Cplx:"1.25 i -123.456"
+Out: EC=0 PRT="1.2500000000..-123.4560000000i***"
+
+Func: fnNop
+In:  FL_0xC020=0
+Out: EC=0

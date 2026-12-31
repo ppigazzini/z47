@@ -326,6 +326,7 @@ extern var dumpDslCmds: bool;
 extern var factoryReset: bool;
 extern fn keyPushKey(data: [*c]const u8, press: bool, button: u8) void;
 extern fn keyDispatchNow() void;
+extern fn emptyKeyBuffer() bool;
 extern fn scriptInjectKeyHeadless(keyval: u32) c_int;
 extern fn scriptInjectGtkKey(keyval: u32) c_int;
 extern fn printerWindowGetText() [*:0]const u8;
@@ -769,9 +770,19 @@ fn setRemoteResult(interp: *Interp) void {
 // Helper functions not worth extracting to a separate module
 // =====================================================================
 
+/// The key a PUTK step leaves in the key buffer for the main loop. A script runs without the main loop and processes the key here.
+fn dslProcessKeyBuffer() void {
+    if (!emptyKeyBuffer()) {
+        configureKeyTimers();
+        keyDispatchNow();
+    }
+    fnTimerExec(TO_FN_EXEC); // the single press of a softkey waits for a second one; it runs now
+}
+
 /// What the main loop does after a key: a calculator that OFF switched off, or that left for the system, saves its state, as the simulator does when it
 /// closes, and the screen is pushed.
 fn dslEndOfCommand() void {
+    dslProcessKeyBuffer();
     if ((STAT_PGM_END & calc_state) != 0 or backToDMCP) {
         calc_state &= ~STAT_PGM_END;
         backToDMCP = false;
@@ -2607,6 +2618,7 @@ fn serveCmd(interp_c: [*c]Interp, argc: c_int, argv: [*c]const [*c]Obj) callconv
     while (g_get_monotonic_time() < end) {
         usbconPoll();
         serialConsoleRequestPoll();
+        dslProcessKeyBuffer();
         g_usleep(1000);
     }
     return JIM_OK;
