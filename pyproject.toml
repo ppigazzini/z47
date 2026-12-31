@@ -10,15 +10,15 @@ requires-python = ">=3.14"
 [dependency-groups]
 dev = [
     "pre-commit>=4.7.0",
-    "ruff>=0.17.6",
-    "ty>=1.2.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 # The developer docs site: zensical builds docs/ from mkdocs.yml, with the search
 # index, Mermaid, and the llms.txt and llms-full.txt exports, and its PyYAML is
 # what check-docs-site.py reads mkdocs.yml with. Run it as
 # `uv run --only-group docs zensical build --strict`.
 docs = [
-    "zensical>=0.1.5",
+    "zensical>=0.1.8",
 ]
 
 [tool.ruff]
