@@ -22,6 +22,12 @@
 /upstream/testSuite.exe
 /upstream/generate*.exe
 /upstream/ttf2RasterFonts.exe
+# The package directories that upstream's Makefile builds.
+/upstream/c47-dmcp*/
+/upstream/r47-dmcp*/
+/upstream/c47-windows*/
+/upstream/c47-macos*/
+/upstream/c47-linux*/
 backup.bin
 backup.cfg
 backupR47.cfg

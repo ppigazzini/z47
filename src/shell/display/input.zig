@@ -336,13 +336,14 @@ pub export fn fnPause(dur: u16) callconv(.c) void {
     rom.lcd_refresh();
     rom.wait_for_key_release(0);
     _ = rom.key_pop();
+    const f_key: c_int = if (is_r47) 11 else 28;
     const targetMs: u32 = rom.sys_current_ms() +% @as(u32, @intCast(duration)) *% 10;
     var i: i32 = 0;
     while ((if (dur == 99) true else i < duration) and programRunStop == PGM_PAUSED) : (i += 1) {
         var key: c_int = rom.key_pop();
         key = rom.convertKeyCode(key);
         if (key > 0) {
-            if (key == 28 or key == 11) { // f key on C47 and R47
+            if (key == f_key) { // f does not end the pause
                 rom.wait_for_key_release(0);
                 continue;
             }
